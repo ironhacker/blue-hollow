@@ -1,0 +1,1 @@
+{"type":"module","private":true,"name":"blue-hollow","scripts":{"bake":"node tools/bake.mjs","start":"python3 -m http.server 8080"}}

@@ -1,0 +1,114 @@
+import * as THREE from 'three';
+import { GRID, SHAFTS, SUN, surfacePoint } from './world.js';
+import { U, material } from './shaders.js';
+
+export async function loadCave(onProgress) {
+  const res = await fetch('assets/cave.dat'); if (!res.ok) throw Error(`Could not load the cave (HTTP ${res.status})`);
+  const total = +res.headers.get('content-length') || 1.4e7; let got = 0;
+  const counted = res.body.pipeThrough(new TransformStream({ transform(c, k) { got += c.length; onProgress(Math.min(1, got/total)); k.enqueue(c); } }));
+  const buf = await new Response(counted.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+  const len = new DataView(buf).getUint32(0, true), head = JSON.parse(new TextDecoder().decode(new Uint8Array(buf, 4, len))), base = 4 + len;
+  return { head, view: (T, at, n) => new T(buf, base + at, n) };
+}
+
+// Baked visibility: skips rock (and the scenery on it) hidden behind other rock.
+export function makeVisibility({ head, view }, objects) {
+  const { n, c, s, at } = head.pvs, bits = view(Uint8Array, at, n[0]*n[1]*n[2]*s), chunks = objects.filter(o => o.userData.cull.chunk !== undefined); let last = -1;
+  return p => { const i = [p.x,p.y,p.z].map((v,k) => Math.max(0,Math.min(n[k]-1,(v-GRID.min[k])/c|0))), o = i[0]+i[1]*n[0]+i[2]*n[0]*n[1]; if (o === last) return; last = o; const row = bits.subarray(o*s,o*s+s), all = !row.some(b => b);
+    for (const m of chunks) { const k = m.userData.cull.chunk; m.userData.seen = all || !!(row[k>>3] & 1<<(k&7)); }
+    for (const m of objects) if (m.userData.cull.chunk === undefined) { const u = m.userData.cull; m.userData.seen = all || u.c.distanceTo(p) < u.r || chunks.some(q => q.userData.seen && q.userData.cull.c.distanceTo(u.c) < u.r + 9); } };
+}
+export function buildCave({ head, view }) {
+  const group = new THREE.Group(), { n, h, at } = head.vol;
+  const t = new THREE.Data3DTexture(view(Uint8Array, at, n[0]*n[1]*n[2]*4), ...n); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  U.uVol.value = t; U.uVolMin.value.set(GRID.min[0]-h/2, GRID.min[1]-h/2, GRID.min[2]-h/2); U.uVolInv.value.set(1/(n[0]*h), 1/(n[1]*h), 1/(n[2]*h));
+
+  const mat = material({
+    uniforms: {},
+    vertex: /* glsl */`
+      attribute vec4 aNrm, aAlb, aLit; attribute vec4 aPos;
+      varying vec3 vW, vN, vA, vL; varying vec4 vX;     // vX = ao, sun visibility, glow, zone
+      void main() { vec4 w = modelMatrix * vec4(aPos.xyz, 1.); vW = w.xyz; vN = aNrm.xyz; vA = aAlb.rgb; vL = aLit.rgb;
+        vX = vec4(aNrm.w, aAlb.w, aPos.w, aLit.w*255.); gl_Position = projectionMatrix * viewMatrix * w; }`,
+    fragment: /* glsl */`
+      varying vec3 vW, vN, vA, vL; varying vec4 vX;
+      void main() {
+        vec3 N = normalize(vN), b = pow(abs(N), vec3(5.)); b /= b.x + b.y + b.z;
+        float dist = distance(vW, cameraPosition);
+        vec3 p = vW*.29;
+        vec4 tx = texture2D(uDetail, p.zy), ty = texture2D(uDetail, p.xz), tz = texture2D(uDetail, p.xy), t = tx*b.x + ty*b.y + tz*b.z;
+        if (uFine > .5) { vec3 o = vW*.107 + .31; vec4 big = texture2D(uDetail,o.yz)*b.x + texture2D(uDetail,o.zx)*b.y + texture2D(uDetail,o.yx)*b.z; t.b = mix(t.b, big.b, .5); }
+        vec3 dn = vec3(0., tx.g-.5, tx.r-.5)*b.x + vec3(ty.r-.5, 0., ty.g-.5)*b.y + vec3(tz.r-.5, tz.g-.5, 0.)*b.z;
+        float height = t.b;
+        if (uFine > .5 && dist < 14.) {                   // close-up grain
+          vec3 q = vW*1.31; float f = 1. - smoothstep(7., 14., dist);
+          vec4 a = texture2D(uDetail, q.zy)*b.x + texture2D(uDetail, q.xz)*b.y + texture2D(uDetail, q.xy)*b.z;
+          dn += f*.45*vec3(a.r-.5, a.g-.5, a.r-a.g)*(1.-b); height = mix(height, height*(.55 + .9*a.b), f);
+        }
+        float sandy = smoothstep(.8,.95,N.y);
+        N = normalize(N + dn*mix(2.3,.9,sandy));
+        vec3 alb = vA*vA*mix(.38 + 1.05*height, .85 + .3*t.a, sandy*.8);
+        float ao = clamp(vX.x, 0., 1.), cav = mix(1., smoothstep(.05,.55,height), .55*(1.-sandy));
+        vec3 L = vL*vL*4.; L *= (.72 + .28*N.y + .25*dn.x) * mix(.45,1.,ao) * cav;
+        L += sunLight(vW, vX.y, max(dot(N,uSunDir),0.));
+        L += torch(vW, N) * mix(.5,1.,ao) * cav * 3.2;
+        vec3 col = alb*L;
+        // living veins breathe slowly through the rock
+        float pulse = .55 + .45*sin(uTime*.7 + vW.x*.35 + vW.z*.27 + vW.y*.5), g = vX.z*smoothstep(.35,.75,height + vX.z*.35);
+        vec3 gc = vX.w < 2.5 ? vec3(.40,.16,1.) : mix(vec3(.02,.85,.72), vec3(.75,.10,.95), smoothstep(-.3,.6, sin(vW.x*.13 + 1.)*sin(vW.z*.11)));
+        col += gc*g*pulse*1.1*uGlow;
+        col = applyWater(col, vW);
+        if (dist > uFar*.7) col = mix(col, distance_((vW-cameraPosition)/dist), smoothstep(uFar*.7, uFar*.97, dist));
+        gl_FragColor = vec4(finish(col), 1.);
+      }`,
+  });
+  for (const c of head.chunks) {
+    const g = new THREE.BufferGeometry(), at = (name, T, off, norm) => g.setAttribute(name, new THREE.BufferAttribute(view(T, off, c.nv*4), 4, norm));
+    at('aPos', Uint16Array, c.pos, true); at('aNrm', Int8Array, c.nrm, true); at('aAlb', Uint8Array, c.alb, true); at('aLit', Uint8Array, c.lit, true);
+    g.setIndex(new THREE.BufferAttribute(view(Uint16Array, c.idx, c.ni), 1));
+    const lo = new THREE.Vector3(...c.lo), hi = new THREE.Vector3(...c.hi), mid = lo.clone().add(hi).multiplyScalar(.5);
+    g.boundingSphere = new THREE.Sphere(mid.clone().sub(lo).divideScalar(c.sz), hi.distanceTo(lo)/2/c.sz);
+    const m = new THREE.Mesh(g, mat); m.position.copy(lo); m.scale.setScalar(c.sz); m.updateMatrixWorld(); m.matrixAutoUpdate = false;
+    m.userData.cull = { c: mid, r: hi.distanceTo(lo)/2, chunk: group.children.length }; group.add(m);
+  }
+
+  // open water behind everything
+  const sea = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), material({ side: THREE.BackSide, depthWrite: false,
+    vertex: `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix*viewMatrix*vec4(position*300. + cameraPosition, 1.); gl_Position = p.xyww; }`,
+    fragment: `varying vec3 vD; void main() { vec3 d = normalize(vD); vec3 c = distance_(d); gl_FragColor = vec4(finish(c),1.); }` }));
+  sea.frustumCulled = false; sea.renderOrder = 5; group.add(sea);
+
+  // the surface, seen from below: Snell's window onto the sky, a dark mirror outside it
+  const surf = material({ side: THREE.DoubleSide,
+    vertex: `varying vec3 vW; void main() { vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+    fragment: /* glsl */`varying vec3 vW;
+      void main() {
+        vec2 q = vW.xz; float t = uTime;
+        vec2 r = texture2D(uDetail, q*.028 + t*.006).rg + texture2D(uDetail, q*.041 - vec2(t*.008,-t*.005)).gr - 1.;
+        r += .035*vec2(cos(q.x*.9 + t*1.1 + q.y*.4), cos(q.y*.8 - t*.9 + q.x*.3));
+        vec3 n = normalize(vec3(r.x*.20, -1., r.y*.20)), v = normalize(vW - cameraPosition), o = refract(v, n, 1.333);
+        vec3 mirror = vol(vW + reflect(v,n)*7.).rgb*vec3(.3,.62,.75), col = mirror;
+        if (dot(o,o) > .1) {
+          o = normalize(o); float up = max(o.y,0.), c = max(dot(o, normalize(uSunDir + vec3(0.,.2,0.))),0.);
+          vec3 sky = mix(vec3(1.35,1.75,1.8), vec3(.34,.95,1.75), pow(up,.6));
+          float leaf = texture2D(uDetail, vec2(atan(o.x,o.z)*.55, up*.9)).b, tree = smoothstep(.62,.36, up + (leaf-.5)*.45);
+          sky = mix(sky, vec3(.05,.17,.05)*(.5+leaf*1.6), tree);
+          sky += vec3(1.,.93,.75)*(pow(c,700.)*40. + pow(c,40.)*1.4 + pow(c,7.)*.35);
+          float F = pow(1. - clamp(dot(o,-n),0.,1.), 4.);
+          col = mix(sky*1.35, mirror, F);
+        }
+        gl_FragColor = vec4(finish(applyWater(col, vW)), 1.);
+      }` });
+  for (const s of SHAFTS) { const p = surfacePoint(s), m = new THREE.Mesh(new THREE.CircleGeometry(s.r + (s.zone ? 2 : 7), 40).rotateX(Math.PI/2), surf); m.position.set(p[0], 0, p[2]); group.add(m); }
+  return { group, sdf: makeSDF(head.sdf.n, view(Int8Array, head.sdf.at, head.sdf.n[0]*head.sdf.n[1]*head.sdf.n[2])) };
+}
+
+// Distance-to-rock lookup (metres, positive in water): used for collision, fauna and shafts.
+function makeSDF([nx, ny, nz], D) {
+  const c = (v, m) => v < 0 ? 0 : v > m ? m : v;
+  const f = (x, y, z) => { x = c(x-GRID.min[0], nx-1.001); y = c(y-GRID.min[1], ny-1.001); z = c(z-GRID.min[2], nz-1.001);
+    const i = x|0, j = y|0, k = z|0, o = i+j*nx+k*nx*ny, s = nx*ny; x -= i; y -= j; z -= k; const L = (a,b,t) => a+(b-a)*t;
+    return L(L(L(D[o],D[o+1],x), L(D[o+nx],D[o+nx+1],x), y), L(L(D[o+s],D[o+s+1],x), L(D[o+s+nx],D[o+s+nx+1],x), y), z)/12; };
+  const grad = (p, out) => out.set(f(p.x+.5,p.y,p.z)-f(p.x-.5,p.y,p.z), f(p.x,p.y+.5,p.z)-f(p.x,p.y-.5,p.z), f(p.x,p.y,p.z+.5)-f(p.x,p.y,p.z-.5));
+  return { at: p => f(p.x, p.y, p.z), f, grad, push(p, r) { const g = new THREE.Vector3(); for (let i = 0; i < 24; i++) { const d = f(p.x,p.y,p.z); if (d >= r) break; grad(p,g); if (g.lengthSq() < 1e-6) break; p.addScaledVector(g.normalize(), Math.min(.5, r-d+.02)); } return p; } };
+}

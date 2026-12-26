@@ -1,0 +1,55 @@
+import * as THREE from 'three';
+import { ROUTE, GRID } from './world.js';
+
+const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0,1,0), dz = v => Math.abs(v) < .15 ? 0 : v;
+export class Player {
+  constructor(renderer, scene, camera, sdf) {
+    Object.assign(this, { renderer, camera, sdf, vel: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {} });
+    this.rig = new THREE.Group(); this.rig.add(camera); scene.add(this.rig); camera.rotation.order = 'YXZ';
+    this.curve = new THREE.CatmullRomCurve3(ROUTE.map(p => new THREE.Vector3(p[0],p[1],p[2])), true, 'centripetal'); this.curve.arcLengthDivisions = 600; this.len = this.curve.getLength(); this.u = 0;
+    this.hands = [0,1].map(i => { const c = renderer.xr.getController(i), g = renderer.xr.getControllerGrip(i), h = renderer.xr.getHand(i), s = { ray: c, grip: g, hand: h, select: false, squeeze: false, last: V(), vel: V(), src: null, world: V(), speed: 0 }; this.rig.add(c, g, h);
+      c.addEventListener('connected', e => { s.src = e.data; s.fresh = true; this.on.connected?.(s); }); c.addEventListener('disconnected', () => { s.src = null; s.select = s.squeeze = false; });
+      for (const k of ['select','squeeze']) { c.addEventListener(k+'start', () => { s[k] = true; }); c.addEventListener(k+'end', () => { s[k] = false; }); } return s; });
+    renderer.xr.addEventListener('sessionstart', () => { this.place = true; this.rig.rotation.y = this.yaw; }); renderer.xr.addEventListener('sessionend', () => { this.yaw = this.rig.rotation.y; this.rig.rotation.y = 0; this.pitch = 0; });
+    const el = renderer.domElement; let drag = null;
+    addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey) return; this.keys[e.code] = true; const f = { KeyF: 'torch', KeyT: 'drift', KeyM: 'mute' }[e.code]; if (f) this.on[f]?.(); if (/^(Space|Arrow)/.test(e.code) && this.active) e.preventDefault(); });
+    addEventListener('keyup', e => { this.keys[e.code] = false; }); addEventListener('blur', () => { this.keys = {}; });
+    el.addEventListener('pointerdown', e => { drag = [e.clientX,e.clientY]; el.setPointerCapture(e.pointerId); this.looking = true; }); el.addEventListener('pointerup', () => { drag = null; this.looking = false; });
+    el.addEventListener('pointermove', e => { if (!drag) return; this.yaw += (e.clientX-drag[0])*.0035; this.pitch = THREE.MathUtils.clamp(this.pitch+(e.clientY-drag[1])*.0035,-1.5,1.5); drag = [e.clientX,e.clientY]; });
+  }
+  setDrift(on) { this.drift = on; if (!on) return; let b = 1e9; for (let i = 0; i < 400; i++) { const d = this.curve.getPointAt(i/400).distanceTo(this.head); if (d < b) { b = d; this.u = i/400; } } }
+  get source() { return Object.fromEntries(this.hands.filter(h => h.src).map(h => [h.src.handedness, h])); }
+  update(dt, t) {
+    const xr = this.renderer.xr.isPresenting, cam = this.camera, rig = this.rig, want = V(), q = new THREE.Quaternion(), fwd = V(), right = V();
+    rig.updateMatrixWorld(true);
+    if (xr) {
+      const local = cam.position.clone().applyQuaternion(rig.quaternion);
+      if (this.place) { rig.position.copy(this.head).sub(local); if (cam.position.lengthSq() > 1e-6) this.place = false; }
+      this.head.copy(rig.position).add(local); q.copy(rig.quaternion).multiply(cam.quaternion);
+    } else { cam.position.set(0,0,0); cam.rotation.set(this.pitch, this.yaw, 0); q.setFromEuler(cam.rotation); }
+    fwd.set(0,0,-1).applyQuaternion(q); right.set(1,0,0).applyQuaternion(q); const before = this.head.clone(); let turn = 0, input = false;
+    if (xr) for (const h of this.hands) if (h.src) {
+      const lp = h.ray.position; if (h.fresh) { h.last.copy(lp); h.fresh = false; } h.vel.subVectors(lp,h.last).divideScalar(Math.max(dt,.004)); h.last.copy(lp); if (h.vel.length() > 6) h.vel.set(0,0,0); h.speed += (h.vel.length()-h.speed)*Math.min(1,dt*6); h.ray.getWorldPosition(h.world);
+      const gp = h.src.gamepad, ax = gp?.axes || [], x = dz(ax[2] || 0), y = dz(ax[3] || 0), left = h.src.handedness === 'left';
+      if (!h.src.hand) {
+        if (left) want.addScaledVector(fwd,-y*2.4).addScaledVector(right,x*1.8);
+        else { want.y -= y*1.6; if (Math.abs(x) > .65 && this.snapReady) { turn = -Math.sign(x)*Math.PI/6; this.snapReady = false; } else if (Math.abs(x) < .3) this.snapReady = true; }
+        for (const [b,name] of [[4, left?'mute':'drift'],[5, left?'recentre':'torch']]) { const k = (left?'l':'r')+b, p = !!gp?.buttons[b]?.pressed; if (p && !this.buttons[k]) this.on[name]?.(); this.buttons[k] = p; }
+      }
+      if (h.select) want.add(V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(2.9));      // glide where you point
+      if (h.squeeze) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true; }   // swim stroke
+    } else { h.world.set(0,-999,0); h.speed = 0; }
+    else { const k = this.keys, a = (p,n) => (k[p]?1:0)-(k[n]?1:0), s = k.ShiftLeft ? 5.5 : 2.8; if (this.active) { want.addScaledVector(fwd,(a('KeyW','KeyS')||a('ArrowUp','ArrowDown'))*s).addScaledVector(right,(a('KeyD','KeyA')||a('ArrowRight','ArrowLeft'))*s); want.y += a('Space','KeyC')*s*.7 || a('KeyE','KeyQ')*s*.7; } }
+    if (want.lengthSq() > .02 || input) { if (this.drift) { this.drift = false; this.on.driftEnd?.(); } }
+    if (this.drift) { const tgt = this.curve.getPointAt(this.u), gap = tgt.distanceTo(this.head); if (gap < 2.5) this.u = (this.u + dt*1.25/this.len) % 1; want.subVectors(this.curve.getPointAt((this.u+2.2/this.len)%1), this.head).clampLength(0,1.35);
+      if (!xr && !this.looking) { const a = this.curve.getPointAt((this.u+7/this.len)%1).sub(this.head), y = Math.atan2(-a.x,-a.z)+.22*Math.sin(t*.13), p = Math.atan2(a.y,Math.hypot(a.x,a.z))*.6+.10*Math.sin(t*.17)+.03; let d = y-this.yaw; d = Math.atan2(Math.sin(d),Math.cos(d)); this.yaw += d*Math.min(1,dt*.7); this.pitch += (p-this.pitch)*Math.min(1,dt*.7); } }
+    if (turn) { rig.rotateOnWorldAxis(UP,turn); rig.position.copy(this.head).sub(cam.position.clone().applyQuaternion(rig.quaternion)); }
+    this.vel.lerp(want, want.lengthSq() > .02 ? Math.min(1,dt*2.2) : Math.min(1,dt*.75)); this.vel.clampLength(0,6);
+    this.head.addScaledVector(this.vel,dt);
+    // rock, surface and the edge of the open sea
+    const R = .75, g = V(); for (let i = 0; i < 4; i++) { const d = this.sdf.at(this.head); if (d >= R) break; this.sdf.grad(this.head,g); if (g.lengthSq() < 1e-6) break; g.normalize(); this.head.addScaledVector(g,Math.min(.4,R-d)); const vn = this.vel.dot(g); if (vn < 0) this.vel.addScaledVector(g,-vn); }
+    if (this.head.y > -.45) { this.head.y = -.45; this.vel.y = Math.min(0,this.vel.y); } if (this.head.z > 88) this.vel.z -= (this.head.z-88)*dt*3; this.head.z = Math.min(this.head.z, GRID.max[2]-14);
+    if (xr) rig.position.add(this.head.clone().sub(before)); else rig.position.copy(this.head);
+    this.artificial += (Math.min(1,this.head.distanceTo(before)/Math.max(dt,.004)/3)-this.artificial)*Math.min(1,dt*4); this.fwd = fwd; this.quat = q; rig.updateMatrixWorld(true);
+  }
+}

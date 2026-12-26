@@ -1,1 +1,48 @@
-# blue-hollow
+# Blue Hollow
+
+An underwater cave dive for Meta Quest 3. It runs in the headset's browser, with nothing to install, and also on a desktop.
+
+Six flooded chambers form one swimmable loop:
+
+1. **The Sunwell**: a jungle sinkhole with shafts of sun and the sky seen through the surface
+2. **Cathedral of Stone**: columns and stalactites lit by two holes in the roof
+3. **The Crystal Vault**: giant luminous crystals
+4. **The Living Dark**: bioluminescence that brightens when you reach for it. Turn your torch off
+5. **The Drowned Temple**: a ruined colonnade around a ring gate
+6. **Ocean's Edge**: a coral reef at the mouth of the cave, with mantas and a whale beyond
+
+Twelve pearls are hidden along the way. There is no timer, no air gauge and nothing hostile.
+
+## Play
+
+Open the GitHub Pages address in the Quest browser and choose **Enter VR**.
+
+To publish it: **Settings → Pages → Deploy from a branch → main, / (root)**.
+
+| | Quest 3 | Desktop |
+|---|---|---|
+| Swim | Left stick, or grip and pull with your arms | WASD, Space / C |
+| Glide where you point | Trigger (or pinch with bare hands) | |
+| Turn | Right stick (30° snap) | Drag |
+| Drift tour | A | T |
+| Torch | B | F |
+| Mute | X | M |
+| Return to start | Y | |
+
+## Run it locally
+
+```bash
+python3 -m http.server 8080
+```
+
+WebXR needs HTTPS or `localhost`. To test on a headset over USB, run `adb reverse tcp:8080 tcp:8080` and open `http://localhost:8080`.
+
+## How it works
+
+- `tools/bake.mjs` carves the caves from a density field, meshes them, path-traces sunlight and bounce light, scatters the scenery, and writes `assets/cave.dat`. The headset only has to display the result.
+- `src/world.js` holds the layout: chambers, route, roof openings, colours and exposure. **After changing it, run `npm run bake`** (about a minute; `node tools/bake.mjs 0.8 24` gives a 15-second preview).
+- `src/shaders.js` is the shared water model: colour absorption, light scattered in the water, caustics and the torch.
+- Everything else is generated in code at start-up, including textures, creatures and sound. There are no third-party art assets.
+- If frames run long, the game drops the finest rock detail, then thins the light shafts.
+
+[three.js](https://threejs.org) r188 is included in `vendor/` (MIT licence, see `vendor/LICENSE`).

@@ -1,0 +1,93 @@
+import * as THREE from 'three';
+import { ZONES, zoneWeights } from './world.js';
+import { U } from './shaders.js';
+import { causticTexture, detailTexture } from './textures.js';
+import { loadCave, buildCave, makeVisibility } from './cave.js';
+import { buildScenery, POINT_SCALE } from './scenery.js';
+import { buildFish, buildJellies, buildSwimmers } from './fauna.js';
+import { buildShafts, buildDust, buildBubbles, buildPearls, buildBeam, buildVignette } from './effects.js';
+import { Player } from './player.js';
+import * as audio from './audio.js';
+
+const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 1.75)); renderer.setSize(innerWidth, innerHeight); renderer.setClearColor(0x01141f);
+renderer.xr.enabled = true; renderer.xr.setReferenceSpaceType('local-floor'); renderer.xr.setFoveation(.7); document.body.prepend(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(72, innerWidth/innerHeight, .08, 400);
+addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.aspect = innerWidth/innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+function panel(w, h, px) {                            // a canvas you can hang in the water
+  const c = document.createElement('canvas'); c.width = px; c.height = Math.round(px*h/w); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w,h), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false, toneMapped: false })); m.renderOrder = 50; return { m, c, x: c.getContext('2d'), t };
+}
+
+async function main() {
+  U.uCaust.value = causticTexture(); U.uDetail.value = detailTexture();
+  const data = await loadCave(p => { $('bar').style.transform = `scaleX(${p})`; }), { group, sdf } = buildCave(data); scene.add(group);
+  const scenery = buildScenery(data), fish = buildFish(sdf), jellies = buildJellies(sdf), swim = buildSwimmers(sdf), shafts = buildShafts(sdf), dust = buildDust(), bubbles = buildBubbles(), pearls = buildPearls(data.head.pearls, sdf), beam = buildBeam(), vig = buildVignette();
+  scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
+  const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); }); const look = makeVisibility(data,cullable);
+  const player = new Player(renderer, scene, camera, sdf);
+
+  // ---------- hand-held kit ----------
+  const metal = new THREE.MeshBasicMaterial({ color: 0x1c2f38 }), trim = new THREE.MeshBasicMaterial({ color: 0xe8a33d }), lens = new THREE.MeshBasicMaterial({ color: 0xfff3d0 });
+  const lamp = new THREE.Group(), cyl = (r0,r1,h,z,m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,h,20).rotateX(Math.PI/2),m); c.position.z = z; lamp.add(c); }; cyl(.018,.018,.13,.03,metal); cyl(.02,.02,.012,-.03,trim); cyl(.032,.02,.05,-.06,metal); cyl(.028,.028,.004,-.087,lens);
+  const wrist = panel(.13,.085,520); wrist.m.position.set(0,.045,.05); wrist.m.rotation.x = -1.0; const title = panel(2.4,.75,1200); title.m.material.depthTest = false; title.m.visible = false; scene.add(title.m);
+  const joints = [0,1].map(() => { const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6), new THREE.MeshBasicMaterial({ color: 0x2b6470 }), 25); m.frustumCulled = false; m.visible = false; player.rig.add(m); return m; });
+  player.on.connected = h => { if (h.src.handedness === 'left') h.grip.add(wrist.m); else h.ray.add(lamp); lamp.visible = !player.hands.some(q => q.src?.hand); };
+
+  let zone = -1, found = 0, started = false, finale = 0, titleT = -1, glow = 1, wristT = 0, breathT = 0, breathIn = false, whaleT = 40, t = +(params.get('t') || 0);
+  function say(big, small) {
+    const { x, c, t: tex, m } = title; x.clearRect(0,0,c.width,c.height); x.textAlign = 'center'; x.shadowColor = 'rgba(0,20,35,.9)'; x.shadowBlur = 26; x.fillStyle = '#f2fbff'; x.font = '400 104px Georgia, serif'; x.fillText(big,c.width/2,170); x.fillStyle = '#a9dbe6'; x.font = '400 40px system-ui, sans-serif'; x.fillText(small,c.width/2,250); tex.needsUpdate = true; titleT = 0;
+    const f = player.fwd.clone(); f.y *= .4; m.position.copy(player.head).addScaledVector(f.normalize(),2.6); m.position.y += .25; m.lookAt(player.head); $('zone').textContent = big; $('line').textContent = small; $('caption').classList.add('show'); clearTimeout(say.h); say.h = setTimeout(() => $('caption').classList.remove('show'),6500);
+  }
+  const hud = () => { $('count').textContent = `${found} of ${pearls.items.length} pearls`; $('depth').textContent = `${Math.max(0,-player.head.y).toFixed(0)} m deep`; $('mode').textContent = player.drift ? 'Drifting with the current' : ''; };
+  function drawWrist() {
+    const { x, c, t: tex } = wrist, near = pearls.items.filter(p => !p.found).map(p => p.pos.distanceTo(player.head)).sort((a,b) => a-b)[0]; x.clearRect(0,0,c.width,c.height); x.fillStyle = 'rgba(3,24,34,.9)'; x.beginPath(); x.roundRect(4,4,c.width-8,c.height-8,44); x.fill(); x.strokeStyle = '#e8a33d'; x.lineWidth = 6; x.stroke();
+    x.textAlign = 'left'; x.fillStyle = '#f2fbff'; x.font = '600 92px system-ui'; x.fillText(`${(-player.head.y).toFixed(1)} m`,38,118); x.font = '400 34px system-ui'; x.fillStyle = '#a9dbe6'; x.fillText(ZONES[Math.max(0,zone)].name,40,172); x.fillStyle = '#ffd48a'; x.fillText(`Pearls ${found}/${pearls.items.length}`,40,236); x.fillStyle = '#a9dbe6'; x.fillText(near ? `Nearest ${near.toFixed(0)} m` : 'All found',40,284); x.textAlign = 'right'; x.fillText(player.drift ? 'Drift on' : 'Drift: A',c.width-38,236); x.fillText(player.torch ? 'Torch on' : 'Torch: B',c.width-38,284); tex.needsUpdate = true;
+  }
+  player.on.torch = () => { player.torch = !player.torch; }; player.on.drift = () => { player.setDrift(!player.drift); hud(); }; player.on.driftEnd = hud; player.on.mute = audio.toggleMute; player.on.recentre = () => { player.head.copy(player.curve.getPointAt(0)); player.vel.set(0,0,0); player.place = true; };
+  const buzz = s => player.hands.forEach(h => h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(s,120));
+  function collect(p) {
+    p.found = true; found++; audio.chime(found-1); buzz(.6); bubbles.emit(p.pos,12,.06); hud();
+    if (found === pearls.items.length) { finale = 1; setTimeout(() => { say('The Hollow Wakes','Every pearl found. Swim on, and watch it glow'); audio.whale(); },1800); }
+  }
+  function begin() { started = true; player.active = true; document.body.classList.add('playing'); audio.startAudio(); zone = -1; hud(); }
+
+  // ---------- frame ----------
+  const Vt = new THREE.Vector3(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), rs = new THREE.Vector2(); let slow = 0, frames = 0, last = performance.now();
+  function frame() {
+    const now = performance.now(), raw = (now-last)/1000, dt = Math.min(raw,.05); last = now; t += dt; const xr = renderer.xr.isPresenting; player.update(dt,t); U.uTime.value = t; U.uHead.value.copy(player.head);
+    const w = zoneWeights(player.head.toArray()), k = U.uFogK.value.set(0,0,0); w.forEach((a,i) => { k.x += a*ZONES[i].fog[0]; k.y += a*ZONES[i].fog[1]; k.z += a*ZONES[i].fog[2]; });
+    const ex = w.reduce((s,a,i) => s+a*ZONES[i].exposure,0); U.uExp.value += (ex-U.uExp.value)*(t < 1 || !started ? 1 : Math.min(1,dt*.9));  // eyes adapt slowly
+    U.uHaze.value = w.reduce((s,a,i) => s+a*ZONES[i].haze,0);
+    let best = 0; w.forEach((a,i) => { if (a > w[best]) best = i; }); const z = ZONES[best], inside = Math.hypot((player.head.x-z.c[0])/z.r[0],(player.head.y-z.c[1])/z.r[1],(player.head.z-z.c[2])/z.r[2]) < .95;
+    if (started && best !== zone && inside) { zone = best; audio.setZone(zone); say(z.name, zone === 3 && !xr ? 'Turn off your torch (F). Let your eyes adjust' : z.line); hud(); }
+
+    const S = player.source, R = xr && S.right, T = U.uTorchPos.value; if (R) { R.ray.getWorldPosition(Vt); R.ray.getWorldQuaternion(Q); U.uTorchDir.value.set(0,0,-1).applyQuaternion(Q); T.x = Vt.x; T.y = Vt.y; T.z = Vt.z; beam.position.copy(Vt); beam.quaternion.copy(Q); }
+    else { Vt.set(.28,-.25,.1).applyQuaternion(player.quat).add(player.head); T.x = Vt.x; T.y = Vt.y; T.z = Vt.z; U.uTorchDir.value.copy(player.fwd); beam.position.copy(Vt); beam.quaternion.copy(player.quat); }
+    T.w += ((player.torch && started ? 2.6 : 0)-T.w)*Math.min(1,dt*7); if (T.w < .01) T.w = 0; beam.visible = T.w > 0 && !!R; lens.color.setHex(T.w > .1 ? 0xfff3d0 : 0x20343c);
+    player.hands.forEach((h,i) => { const u = [U.uHandA,U.uHandB][i].value; u.set(h.world.x,h.world.y,h.world.z,Math.min(1.4,h.speed)); const jm = joints[i], on = xr && !!h.src?.hand; jm.visible = on; if (on) { let n = 0; for (const j of Object.values(h.hand.joints)) { const r = j.jointRadius || .008; if (n < 25) jm.setMatrixAt(n++, M4.compose(j.position,j.quaternion,Vt.set(r,r,r*1.2))); } jm.count = n; jm.instanceMatrix.needsUpdate = true; } });
+    glow += ((finale ? 2.1 : 1)*(player.torch ? .9 : 1.15)-glow)*Math.min(1,dt*.6); U.uGlow.value = glow; dust.userData.u.uBio.value = w[3]+w[2]*.25+finale*.6;
+
+    const range = 74+w[5]*20; U.uFar.value = range; look(player.head); for (const o of cullable) o.visible = o.userData.seen && o.userData.cull.c.distanceTo(player.head)-o.userData.cull.r < range; swim.update(t,player.head,range+10);
+    for (const p of pearls.items) { if (p.found) { const u = p.u.uK; if (u.value > 0) { u.value -= dt*.9; p.u.uC.value.lerp(player.head,dt*2.5); } else p.o.visible = false; continue; } p.pos.y = p.home.y+Math.sin(t*.8+p.i)*.12; p.u.uC.value.copy(p.pos); const d = p.pos.distanceTo(player.head); p.o.visible = d < 55; if (started && (d < 1.25 || player.hands.some(h => h.src && h.world.distanceTo(p.pos) < .4))) collect(p); }
+    if (started) { breathT -= dt; if (breathT < 0) { breathIn = !breathIn; if (breathIn) { audio.inhale(); breathT = 2.6; } else { audio.exhale(); bubbles.emit(Vt.set(0,-.22,-.22).applyQuaternion(player.quat).add(player.head),9,.05); breathT = 3.6; } } if ((whaleT -= dt) < 0) { whaleT = 50+Math.random()*50; if (w[5] > .2 || finale) audio.whale(); } if ((wristT -= dt) < 0) { wristT = .3; if (xr) drawWrist(); hud(); } }
+    bubbles.update(dt,t); if (titleT >= 0) { titleT += dt; const a = Math.min(1,titleT/1.2)*Math.min(1,Math.max(0,(6-titleT)/1.5)); title.m.material.opacity = a; title.m.visible = xr && a > 0; if (titleT > 6) titleT = -1; }
+    vig.u.value = xr ? player.artificial*.75 : 0; vig.mesh.visible = xr && vig.u.value > .03;
+    renderer.getDrawingBufferSize(rs); const eye = xr ? renderer.xr.getCamera().cameras[0] : null; POINT_SCALE.value = eye ? eye.viewport.w*.5*eye.projectionMatrix.elements[5] : rs.y*.5*camera.projectionMatrix.elements[5];
+    // if frames run long for a while, shed the least visible detail first
+    if (started && raw < .5) { slow += (raw-slow)*.02; if (++frames > 240 && slow > 1/58) { frames = 0; if (U.uFine.value) U.uFine.value = 0; else shafts.children.forEach(m => { m.geometry.instanceCount = Math.max(4,Math.ceil(m.geometry.instanceCount*.7)); }); } }
+    renderer.render(scene,camera);
+  }
+  renderer.compile(scene,camera); player.setDrift(true);
+  if (params.has('pos')) { player.drift = false; player.head.set(...params.get('pos').split(',').map(Number)); [player.yaw,player.pitch] = (params.get('look') || '0,0').split(',').map(Number); if (params.has('dark')) player.torch = false; begin(); }
+  renderer.setAnimationLoop(frame); document.body.classList.add('ready');
+
+  $('swim').onclick = () => { begin(); player.setDrift(false); }; $('tour').onclick = () => { begin(); player.setDrift(true); hud(); };
+  const vr = $('vr'), ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
+  if (ok) { vr.disabled = false; vr.textContent = 'Enter VR'; } else { vr.hidden = true; $('novr').hidden = false; }
+  vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',{ optionalFeatures: ['local-floor','hand-tracking'] }); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; begin(); s.addEventListener('end',() => document.body.classList.remove('playing')); await renderer.xr.setSession(s); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };
+  window.__game = { player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; } };
+}
+main().catch(e => { console.error(e); $('error').textContent = e.message; document.body.classList.add('failed'); });

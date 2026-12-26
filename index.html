@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Blue Hollow: an underwater cave dive for Quest 3</title>
+<meta name="description" content="Swim through six flooded caverns of light, crystal and living glow. A WebXR dive for Meta Quest 3 and desktop.">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%23052b3b'/><circle cx='16' cy='13' r='6' fill='%23ffd48a'/></svg>">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
+<style>
+:root{--ink:#f2fbff;--soft:#a9dbe6;--pearl:#ffd48a;--deep:#03202d}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#01141f;color:var(--ink);font:17px/1.5 system-ui,sans-serif}
+canvas{position:fixed;inset:0;display:block;touch-action:none}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,5vw,72px);overflow:auto;background:linear-gradient(to top,rgba(1,20,31,.88),rgba(1,20,31,.35) 55%,transparent);transition:opacity .8s}
+.playing #menu{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .8s,visibility 0s .8s}
+h1{font:400 clamp(52px,10vw,132px)/.95 Georgia,serif;letter-spacing:-.02em;margin:0 0 .2em}
+#menu p{max-width:34em;margin:0 0 1.4em;color:var(--soft)}
+.go{display:none;gap:12px;flex-wrap:wrap}.ready .go{display:flex}
+button{font:600 17px system-ui,sans-serif;padding:14px 26px;border-radius:999px;border:1px solid var(--soft);background:rgba(3,32,45,.6);color:var(--ink);cursor:pointer}
+button:hover{background:rgba(20,80,100,.7)}button:focus-visible{outline:3px solid var(--pearl);outline-offset:3px}#vr{background:var(--pearl);border-color:var(--pearl);color:#2a1a00}[hidden]{display:none!important}
+#load{width:min(320px,70vw);height:3px;background:rgba(169,219,230,.25);overflow:hidden}.ready #load,.failed #load{display:none}#bar{height:100%;background:var(--pearl);transform:scaleX(0);transform-origin:left}
+#error{color:#ffb4a0;margin:0}#error:empty{display:none}
+details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;color:var(--ink)}dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 20px;margin:12px 0 0}dt{color:var(--ink)}dd{margin:0}
+#hud{position:fixed;left:24px;right:24px;bottom:20px;display:none;gap:24px;font-size:15px;color:var(--soft);text-shadow:0 1px 6px #001;pointer-events:none}.playing #hud{display:flex}#count{color:var(--pearl)}#keys{margin-left:auto}
+#caption{position:fixed;left:0;right:0;top:16vh;text-align:center;opacity:0;transition:opacity 1.2s;pointer-events:none;text-shadow:0 2px 24px #012;padding:0 20px}#caption.show{opacity:1}#zone{font:400 clamp(34px,6vw,68px)/1.1 Georgia,serif}#line{color:var(--soft)}
+@media(max-width:700px){#keys{display:none}}
+</style>
+</head>
+<body>
+<main id="menu">
+  <h1>Blue Hollow</h1>
+  <p>Swim down through a sunlit sinkhole into six flooded caverns. Twelve pearls are hidden in the dark. There is no timer and nothing to fear.</p>
+  <div id="load"><div id="bar"></div></div>
+  <p id="error" role="alert"></p>
+  <div class="go"><button id="vr" disabled>Checking for a headset…</button><button id="swim">Swim here</button><button id="tour">Drift tour</button></div>
+  <p id="novr" hidden style="margin:14px 0 0">For VR, open this page in the Quest browser.</p>
+  <details><summary>Controls</summary><dl>
+    <dt>Trigger or pinch</dt><dd>Glide where that hand points</dd><dt>Grip and pull</dt><dd>Swim with your arms</dd><dt>Left stick</dt><dd>Swim where you look</dd><dt>Right stick</dt><dd>Snap turn, rise and sink</dd>
+    <dt>A / B</dt><dd>Drift with the current / torch</dd><dt>X / Y</dt><dd>Mute / return to the start</dd><dt>Desktop</dt><dd>WASD, drag to look, Space and C to rise and sink, Shift for speed, F torch, T drift, M mute</dd></dl></details>
+</main>
+<div id="caption" aria-live="polite"><div id="zone"></div><div id="line"></div></div>
+<div id="hud"><span id="depth"></span><span id="count"></span><span id="mode"></span><span id="keys">WASD swim · drag to look · F torch · T drift</span></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
