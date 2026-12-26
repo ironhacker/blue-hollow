@@ -19,7 +19,11 @@ vec3 openSea(vec3 d) { float t = smoothstep(-.8, .95, d.y); return mix(vec3(.004
 vec3 skyCol(vec3 d) {
   float u = max(d.y, 0.); vec3 c = mix(vec3(.80,1.05,1.25), vec3(.13,.38,.95), pow(u, .55)); float s = max(dot(d,uSunDir),0.);
   vec2 q = d.xz/(u + .22); float w = texture2D(uDetail, q*.10 + uTime*.0012).b*.6 + texture2D(uDetail, q*.23 - uTime*.0016).b*.4;
-  c = mix(c, vec3(1.45,1.45,1.42)*(.75+.45*w), smoothstep(.50,.78,w)*smoothstep(.02,.22,u)*.85); return (c + vec3(1.,.9,.7)*(pow(s,900.)*30. + pow(s,30.)*.35))*2.7; }
+  c = mix(c, vec3(1.45,1.45,1.42)*(.75+.45*w), smoothstep(.50,.78,w)*smoothstep(.02,.22,u)*.85); // a rainbow over the sea, framed for someone at the tide pools (the real sun is too high for one)
+  float deg = degrees(acos(clamp(dot(d, vec3(.150,-.208,.967)),-1.,1.))), r1 = (deg-39.5)/3.2, r2 = (52.5-deg)/4.2;
+  if (d.z > 0. && deg < 54.) { vec3 k1 = (vec3(r1)-vec3(.84,.52,.20))*3.4, k2 = (vec3(r2)-vec3(.84,.52,.20))*3.4; float up = smoothstep(-.01,.10,d.y)*(.85+.15*sin(uTime*.11));
+    c = mix(c, c*.72, .5*up*(exp(-k1.g*k1.g*.4))) + up*(.62*exp(-k1*k1) + .13*exp(-k2*k2)) + up*.05*step(deg,39.5); }
+  return (c + vec3(1.,.9,.7)*(pow(s,900.)*30. + pow(s,30.)*.35))*2.7; }
 // what you see where nothing is close enough to draw: lit haze, or the open ocean past the cave mouth
 vec3 distance_(vec3 d) {
   float tz = (104. - cameraPosition.z)/d.z, open = d.z > 0. ? smoothstep(85.,45.,tz) : 0.;

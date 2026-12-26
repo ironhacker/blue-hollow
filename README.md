@@ -10,7 +10,9 @@ Seven places form one swimmable loop:
 4. **The Living Dark**: bioluminescence that brightens when you reach for it. Turn your torch off
 5. **The Drowned Temple**: a ruined colonnade around a ring gate
 6. **Ocean's Edge**: a coral reef at the mouth of the cave, with mantas and a whale beyond
-7. **The Tide Garden**: a sunlit cove above the reef. Lift your head out of the water to look over the tide pools and watch the dolphins
+7. **The Tide Garden**: a sunlit cove above the reef. Lift your head out of the water to look over the tide pools and their crabs, with dolphins and a rainbow out to sea
+
+A mermaid is in the works. Add `?mermaid` to the address to preview her.
 
 Fourteen pearls are hidden along the way. There is no timer, no air gauge and nothing hostile.
 

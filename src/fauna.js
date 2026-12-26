@@ -5,12 +5,12 @@ import { merge } from './scenery.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 // Bodies are lofted along +z (nose) from a profile of [z, halfWidth, halfHeight, yOffset].
-function loft(profile, seg = 10) {
+export function loft(profile, seg = 10) {
   const pos = [], idx = []; for (const [z,w,h,y=0] of profile) for (let i = 0; i <= seg; i++) { const a = i/seg*6.2832; pos.push(Math.cos(a)*w, Math.sin(a)*h+y, z); }
   for (let r = 0; r < profile.length-1; r++) for (let i = 0; i < seg; i++) { const a = r*(seg+1)+i, b = a+seg+1; idx.push(a,b,a+1, a+1,b,b+1); }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
-function sheet(pts, tris) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(),3)); g.setIndex(tris.flat()); g.computeVertexNormals(); return g; }
+export function sheet(pts, tris) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(),3)); g.setIndex(tris.flat()); g.computeVertexNormals(); return g; }
 
 // Species: body height and width, fin height, tail fork, dorsal streamer, colour pattern (see the shader).
 const KINDS = {

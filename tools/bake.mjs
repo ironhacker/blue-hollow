@@ -234,6 +234,9 @@ const pearls = []; for (let z = 0; z < 7; z++) { const cand = []; for (let k = 0
     if (p[1] > (z === 6 ? -2 : -4) || p[2] > (z === 6 ? 96 : 82) || sample(...p) < .7 || (z === 4 && Math.abs(p[0]-72) < 10)) continue; const d = routeDist(p[0],p[2]); if (d > (z > 4 ? 4 : 6)) cand.push([d + 4*(1-sample(...p.map((x,i)=>x+Nrm[v][i]))), p]); }
   cand.sort((a,b) => b[0]-a[0]); const a = cand[0][1]; pearls.push(a); pearls.push(cand.map(c => c[1]).sort((p,q) => Math.hypot(...q.map((x,i)=>x-a[i])) - Math.hypot(...p.map((x,i)=>x-a[i])))[0]); }
 for (const p of pearls) lights.push({ p, c: [1.4,1.1,.6], r: 7 });
+{ const r = rng(77); COVE.pools.forEach(([px,pz,pr], i) => { const used = []; for (let k = 0; k < 90 && used.length < (pr > 1.4 ? 4 : 2); k++) {       // crabs, in the pools and on their rims (own dice, so nothing else moves)
+  const a = r()*6.283, q = pr*(used.length % 2 ? .2+r()*.45 : .75+r()*.4), x = px+Math.cos(a)*q, z = pz+Math.sin(a)*q; let y = 1.2; while (y > -1 && density(x,y,z) > 0) y -= .02; if (y < -.95 || y > .75 || used.some(u => Math.hypot(u[0]-x,u[1]-z) < .7)) continue;
+  const n = norm([density(x+.15,y,z)-density(x-.15,y,z), density(x,y+.15,z)-density(x,y-.15,z), density(x,y,z+.15)-density(x,y,z-.15)]); if (n[1] < .75) continue; used.push([x,z]); add('crab', 6, off([x,y,z],n,.0), n, .30+r()*.16, [[1,.36,.16],[1,.52,.22],[.80,.26,.42],[.42,.46,.86]][(i+used.length)%4]); } }); }
 log('scenery', Object.entries(inst).map(([k,v]) => k+'='+v.length/14).join(' '), 'lights', lights.length);
 
 // ---------- lighting ----------

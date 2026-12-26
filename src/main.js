@@ -3,6 +3,7 @@ import { ZONES, zoneWeights } from './world.js';
 import { U } from './shaders.js';
 import { causticTexture, detailTexture } from './textures.js';
 import { loadCave, buildCave, makeVisibility } from './cave.js';
+import { buildMermaids } from './mermaids.js';
 import { buildScenery, POINT_SCALE } from './scenery.js';
 import { buildFish, buildJellies, buildSwimmers } from './fauna.js';
 import { buildShafts, buildDust, buildBubbles, buildPearls, buildBeam, buildVignette } from './effects.js';
@@ -37,6 +38,7 @@ async function main() {
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
   const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); }); const look = makeVisibility(data,cullable);
   const player = new Player(renderer, scene, camera, sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
+  const mermaid = buildMermaids(sdf, player.curve, () => audio.siren(ZONES[Math.max(0,zone)].chord)); scene.add(mermaid.mesh);
 
   // ---------- hand-held kit ----------
   const metal = new THREE.MeshBasicMaterial({ color: 0x1c2f38 }), trim = new THREE.MeshBasicMaterial({ color: 0xe8a33d }), lens = new THREE.MeshBasicMaterial({ color: 0xfff3d0 });
@@ -89,7 +91,7 @@ async function main() {
     player.hands.forEach((h,i) => { const u = [U.uHandA,U.uHandB][i].value; u.set(h.world.x,h.world.y,h.world.z,Math.min(1.4,h.speed)); const jm = joints[i], on = xr && !!h.src?.hand; jm.visible = on; if (on) { let n = 0; for (const j of Object.values(h.hand.joints)) { const r = j.jointRadius || .008; if (n < 25) jm.setMatrixAt(n++, M4.compose(j.position,j.quaternion,Vt.set(r,r,r*1.2))); } jm.count = n; jm.instanceMatrix.needsUpdate = true; } });
     glow += ((finale ? 2.1 : 1)*(player.torch ? .9 : 1.15)-glow)*Math.min(1,dt*.6); U.uGlow.value = glow; dust.userData.u.uBio.value = w[3]+w[2]*.25+finale*.6;
 
-    const range = LEVELS[level].far*(1+w[5]*.27)*(player.head.y > 0 ? 1.3 : 1); U.uFar.value = range; look(player.head); for (const o of cullable) { const { seen, cull, lod } = o.userData, gap = cull.c.distanceTo(player.head)-cull.r; o.visible = seen && gap < range*(cull.reach ?? 1); if (lod && o.visible) { const near = o.geometry === lod[0]; if (near ? gap > 2 || level : gap < 0 && !level) o.geometry = lod[near ? 1 : 0]; } } swim.update(t,player.head,range+10);
+    const range = LEVELS[level].far*(1+w[5]*.27)*(player.head.y > 0 ? 1.3 : 1); U.uFar.value = range; look(player.head); for (const o of cullable) { const { seen, cull, lod } = o.userData, gap = cull.c.distanceTo(player.head)-cull.r; o.visible = seen && gap < range*(cull.reach ?? 1); if (lod && o.visible) { const near = o.geometry === lod[0]; if (near ? gap > 2 || level : gap < 0 && !level) o.geometry = lod[near ? 1 : 0]; } } swim.update(t,player.head,range+10); if (started && params.has('mermaid')) mermaid.update(dt,player.head);
     for (const p of pearls.items) { if (p.found) { const u = p.u.uK; if (u.value > 0) { u.value -= dt*.9; p.u.uC.value.lerp(player.head,dt*2.5); } else p.o.visible = false; continue; } p.pos.y = p.home.y+Math.sin(t*.8+p.i)*.12; p.u.uC.value.copy(p.pos); const d = p.pos.distanceTo(player.head); p.o.visible = d < 55; if (started && (d < 1.25 || player.hands.some(h => h.src && h.world.distanceTo(p.pos) < .4))) collect(p); }
     if (started) { breathT -= dt; if (breathT < 0) { breathIn = !breathIn; if (breathIn) { audio.inhale(); breathT = 2.6; } else { audio.exhale(); if (!wasAir) bubbles.emit(Vt.set(0,-.22,-.22).applyQuaternion(player.quat).add(player.head),9,.05); breathT = 3.6; } } if ((whaleT -= dt) < 0) { whaleT = 50+Math.random()*50; if (w[5] > .2 || finale) audio.whale(); } if ((wristT -= dt) < 0) { wristT = .3; if (xr) drawWrist(); hud(); } }
     bubbles.update(dt,t); if (titleT >= 0) { titleT += dt; const a = Math.min(1,titleT/1.2)*Math.min(1,Math.max(0,(6-titleT)/1.5)); title.m.material.opacity = a; title.m.visible = xr && a > 0; if (titleT > 6) titleT = -1; }
@@ -107,6 +109,6 @@ async function main() {
   const vr = $('vr'), ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
   if (ok) { vr.disabled = false; vr.textContent = 'Enter VR'; } else { vr.hidden = true; $('novr').hidden = false; }
   vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',{ optionalFeatures: ['local-floor','hand-tracking'] }); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; begin(); s.addEventListener('end',() => document.body.classList.remove('playing')); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) await s.updateTargetFrameRate(72).catch(() => {}); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };
-  window.__game = { scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
+  window.__game = { mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
 }
 main().catch(e => { console.error(e); $('error').textContent = e.message; document.body.classList.add('failed'); });
