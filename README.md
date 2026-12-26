@@ -23,7 +23,7 @@ Every push to `main` publishes the site (**Settings → Pages → Deploy from a 
 |---|---|---|
 | Swim | Left stick, or grip and pull with your arms | WASD, Space / C |
 | Glide where you point | Trigger (or pinch with bare hands) | |
-| Turn | Right stick (30° snap) | Drag |
+| Turn | Right stick (click it to switch between smooth and 30° snap) | Drag |
 | Drift tour | A | T |
 | Torch | B | F |
 | Mute | X | M |
