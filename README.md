@@ -40,9 +40,9 @@ WebXR needs HTTPS or `localhost`. To test on a headset over USB, run `adb revers
 ## How it works
 
 - `tools/bake.mjs` carves the caves from a density field, meshes them, path-traces sunlight and bounce light, scatters the scenery, and writes `assets/cave.dat`. The headset only has to display the result.
-- `src/world.js` holds the layout: chambers, route, roof openings, colours and exposure. **After changing it, run `npm run bake`** (about a minute; `node tools/bake.mjs 0.8 24` gives a 15-second preview).
+- `src/world.js` holds the layout: chambers, route, roof openings, colours and exposure. **After changing it, run `npm run bake`** (about a minute, for both cave files; `node tools/bake.mjs 0.8 24` gives a 15-second preview).
 - `src/shaders.js` is the shared water model: colour absorption, light scattered in the water, caustics and the torch.
 - Everything else is generated in code at start-up, including textures, creatures and sound. There are no third-party art assets.
-- If frames run long, the game drops the finest rock detail, then thins the light shafts.
+- Quest 2 and Quest Pro load a lighter cave (`assets/cave-lite.dat`), draw at a slightly lower resolution and see a little less far. Any headset that misses frames steps down through four detail levels. The wrist display shows the current frame rate and level. Add `?lite` to the address to try the lighter version on a desktop.
 
 [three.js](https://threejs.org) r188 is included in `vendor/` (MIT licence, see `vendor/LICENSE`).

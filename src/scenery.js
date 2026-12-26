@@ -15,7 +15,7 @@ const tube = (a, b, r0, r1, seg = 5) => { const d = b.clone().sub(a), g = new TH
 
 const GEO = {
   grass() { const r = rng(1); return merge(Array.from({ length: 8 }, (_, i) => ({ g: ribbon(.09+r()*.06, .6+r()*.7, 4, .15+r()*.35).rotateY(i*2.4).translate((r()-.5)*.45,0,(r()-.5)*.45), tag: (x,y) => y }))); },
-  coral() { const r = rng(4), L = [], grow = (a, d, len, rad, n) => { const b = a.clone().addScaledVector(d, len); L.push({ g: tube(a,b,rad,rad*.75), tag: () => b.y });
+  coral(lite) { const r = rng(4), L = [], grow = (a, d, len, rad, n) => { const b = a.clone().addScaledVector(d, len); L.push({ g: tube(a,b,rad,rad*.75,lite?3:5), tag: () => b.y });
       if (!n) { const s = new THREE.SphereGeometry(rad*1.05, 5, 3); s.translate(b.x,b.y,b.z); L.push({ g: s, tag: () => 1.2 }); return; }
       const k = n > 2 ? 3 : 2; for (let i = 0; i < k; i++) grow(b, d.clone().add(V(r()-.5,(r()-.2)*.5,r()-.5).multiplyScalar(1.5)).normalize(), len*(.7+r()*.2), rad*.75, n-1); };
     grow(V(0,0,0), V(0,1,0), .22, .075, 3); return merge(L); },
@@ -23,7 +23,7 @@ const GEO = {
   root() { const r = rng(6); return merge(Array.from({ length: 4 }, (_, i) => { const L = [], w = .03+r()*.04, sx = (r()-.5)*.5, sz = (r()-.5)*.5, g = new THREE.CylinderGeometry(w, w*.25, 1, 4, 9, true).translate(0,.5,0).rotateZ(Math.PI).rotateX(0), p = g.attributes.position, s = .55+r()*.45;
       for (let j = 0; j < p.count; j++) { const t = -p.getY(j); p.setXYZ(j, p.getX(j)+sx+.12*Math.sin(t*9+i), t*s, p.getZ(j)+sz+.1*Math.cos(t*7+i*2)); } g.computeVertexNormals(); return { g, tag: (x,y) => y }; })); },
   crystal() { const g = new THREE.CylinderGeometry(1, 1.05, .82, 6, 1, true).translate(0,.41,0), c = new THREE.ConeGeometry(1, .18, 6, 1, true).translate(0,.91,0); return merge([{ g: g.toNonIndexed() }, { g: c.toNonIndexed() }].map(o => { o.g.computeVertexNormals(); return { g: o.g, tag: (x,y) => y }; })); },
-  polyp() { const L = [{ g: new THREE.CylinderGeometry(.035,.07,.8,6,3,true).translate(0,.4,0), tag: (x,y) => y*.35 }, { g: new THREE.SphereGeometry(.2,12,8).scale(1,.72,1).translate(0,.88,0), tag: (x,y) => 1+Math.max(0,y-.7) }];
+  polyp(lite) { const L = [{ g: new THREE.CylinderGeometry(.035,.07,.8,6,3,true).translate(0,.4,0), tag: (x,y) => y*.35 }, { g: new THREE.SphereGeometry(.2,lite?8:12,lite?5:8).scale(1,.72,1).translate(0,.88,0), tag: (x,y) => 1+Math.max(0,y-.7) }];
     for (let i = 0; i < 9; i++) L.push({ g: ribbon(.035,.42,3,.2).rotateX(.5).translate(0,.92,.1).rotateY(i*.698), tag: (x,y) => .6+y*.4 }); return merge(L); },
   strand() { const L = [ribbon(.035,1,10), ribbon(.035,1,10).rotateY(1.57)]; return merge(L.map(g => ({ g, tag: (x,y) => y }))); },
 };
@@ -66,13 +66,17 @@ const MAT = {
       float d = distance(vW,cameraPosition); gl_FragColor = vec4(vC*(bead*wave*1.1 + .07)*uGlow*exp(-d*.045), 1.); }` }),
 };
 
-export function buildScenery({ head, view }) {
+function blocks(all, n, size = 18) {                // split instances into blocks so hidden ones can be skipped
+  const m = new Map(); for (let i = 0; i < n; i++) { const k = [0,1,2].map(a => Math.floor(all[i*14+a]/size)).join(); (m.get(k) || m.set(k,[]).get(k)).push(i); }
+  return [...m.values()].map(ids => { const d = new Float32Array(ids.length*14); ids.forEach((i,j) => d.set(all.subarray(i*14,i*14+14), j*14)); return d; });
+}
+export function buildScenery({ head, view }, lite = false) {
   const group = new THREE.Group(), geo = {}, mat = {};
-  for (const [key, { n, at }] of Object.entries(head.inst)) {
-    const kind = key.split(':')[0], data = view(Float32Array, at, n*14), box = new THREE.Box3(); for (let i = 0; i < n; i++) box.expandByPoint(V(data[i*14],data[i*14+1],data[i*14+2]));
+  for (const [key, { n: total, at }] of Object.entries(head.inst)) for (const data of blocks(view(Float32Array, at, total*14), total)) {
+    const kind = key.split(':')[0], n = data.length/14, box = new THREE.Box3(); for (let i = 0; i < n; i++) box.expandByPoint(V(data[i*14],data[i*14+1],data[i*14+2]));
     const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += 6; let m;
     if (kind === 'star') m = stars(data, n);
-    else { const src = geo[kind] ??= GEO[kind](), g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, src.attributes); g.instanceCount = n;
+    else { const src = geo[kind] ??= GEO[kind](lite), g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, src.attributes); g.instanceCount = n;
       const ib = new THREE.InstancedInterleavedBuffer(data, 14, 1); [['iPos',3,0],['iQuat',4,3],['iScl',3,7],['iCol',3,10],['iSeed',1,13]].forEach(([a,s,o]) => g.setAttribute(a, new THREE.InterleavedBufferAttribute(ib, s, o)));
       m = new THREE.Mesh(g, mat[kind] ??= MAT[kind]()); if (kind === 'strand') m.renderOrder = 20; }
     m.geometry.boundingSphere = ball; m.userData.cull = { c: ball.center.clone(), r: ball.radius }; group.add(m);

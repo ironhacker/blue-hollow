@@ -4,7 +4,7 @@ import { ROUTE, GRID } from './world.js';
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0,1,0), dz = v => Math.abs(v) < .15 ? 0 : v;
 export class Player {
   constructor(renderer, scene, camera, sdf) {
-    Object.assign(this, { renderer, camera, sdf, vel: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, snap: localStorage.getItem('turn') === 'snap' });
+    Object.assign(this, { renderer, camera, sdf, vel: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, turnMax: 1.22, snap: localStorage.getItem('turn') === 'snap' });
     this.rig = new THREE.Group(); this.rig.add(camera); scene.add(this.rig); camera.rotation.order = 'YXZ';
     this.curve = new THREE.CatmullRomCurve3(ROUTE.map(p => new THREE.Vector3(p[0],p[1],p[2])), true, 'centripetal'); this.curve.arcLengthDivisions = 600; this.len = this.curve.getLength(); this.u = 0;
     this.hands = [0,1].map(i => { const c = renderer.xr.getController(i), g = renderer.xr.getControllerGrip(i), h = renderer.xr.getHand(i), s = { ray: c, grip: g, hand: h, select: false, squeeze: false, last: V(), vel: V(), src: null, world: V(), speed: 0 }; this.rig.add(c, g, h);
@@ -33,7 +33,7 @@ export class Player {
       const gp = h.src.gamepad, ax = gp?.axes || [], x = dz(ax[2] || 0), y = dz(ax[3] || 0), left = h.src.handedness === 'left';
       if (!h.src.hand) {
         if (left) want.addScaledVector(fwd,-y*2.4).addScaledVector(right,x*1.8);
-        else { want.y -= y*1.6; if (!this.snap) steer = -Math.sign(x)*Math.max(0,(Math.abs(x)-.15)/.85)**1.6; else if (Math.abs(x) > .65 && this.snapReady) { turn = -Math.sign(x)*Math.PI/6; this.snapReady = false; } else if (Math.abs(x) < .3) this.snapReady = true; }
+        else { want.y -= y*1.6; if (!this.snap) steer = -Math.sign(x)*Math.max(0,(Math.abs(x)-.15)/.85)**1.9; else if (Math.abs(x) > .65 && this.snapReady) { turn = -Math.sign(x)*Math.PI/6; this.snapReady = false; } else if (Math.abs(x) < .3) this.snapReady = true; }
         for (const [b,name] of [[4, left?'mute':'drift'],[5, left?'recentre':'torch'],[3, left?'':'turnStyle']]) { const k = (left?'l':'r')+b, p = !!gp?.buttons[b]?.pressed; if (p && !this.buttons[k]) this.on[name]?.(); this.buttons[k] = p; }
       }
       if (h.select) want.add(V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(2.9));      // glide where you point
@@ -43,8 +43,8 @@ export class Player {
     if (want.lengthSq() > .02 || input) { if (this.drift) { this.drift = false; this.on.driftEnd?.(); } }
     if (this.drift) { const tgt = this.curve.getPointAt(this.u), gap = tgt.distanceTo(this.head); if (gap < 2.5) this.u = (this.u + dt*1.25/this.len) % 1; want.subVectors(this.curve.getPointAt((this.u+2.2/this.len)%1), this.head).clampLength(0,1.35);
       if (!xr && !this.looking) { const a = this.curve.getPointAt((this.u+7/this.len)%1).sub(this.head), y = Math.atan2(-a.x,-a.z)+.22*Math.sin(t*.13), p = Math.atan2(a.y,Math.hypot(a.x,a.z))*.6+.10*Math.sin(t*.17)+.03; let d = y-this.yaw; d = Math.atan2(Math.sin(d),Math.cos(d)); this.yaw += d*Math.min(1,dt*.7); this.pitch += (p-this.pitch)*Math.min(1,dt*.7); } }
-    // steer like a small sub: the turn eases in, holds, and settles (up to 70 degrees a second)
-    this.turnRate += (steer*1.22-this.turnRate)*Math.min(1,dt*(steer ? 4 : 6)); if (Math.abs(this.turnRate) < .002) this.turnRate = 0; if (xr) turn += this.turnRate*dt;
+    // steer like a small sub: the turn eases in, holds, and settles (top speed set per headset)
+    this.turnRate += (steer*this.turnMax-this.turnRate)*Math.min(1,dt*(steer ? 4 : 6)); if (Math.abs(this.turnRate) < .002) this.turnRate = 0; if (xr) turn += this.turnRate*dt;
     if (turn) { rig.rotateOnWorldAxis(UP,turn); rig.position.copy(this.head).sub(cam.position.clone().applyQuaternion(rig.quaternion)); }
     this.vel.lerp(want, want.lengthSq() > .02 ? Math.min(1,dt*2.2) : Math.min(1,dt*.75)); this.vel.clampLength(0,6);
     this.head.addScaledVector(this.vel,dt);
@@ -52,6 +52,6 @@ export class Player {
     const R = .75, g = V(); for (let i = 0; i < 4; i++) { const d = this.sdf.at(this.head); if (d >= R) break; this.sdf.grad(this.head,g); if (g.lengthSq() < 1e-6) break; g.normalize(); this.head.addScaledVector(g,Math.min(.4,R-d)); const vn = this.vel.dot(g); if (vn < 0) this.vel.addScaledVector(g,-vn); }
     if (this.head.y > -.45) { this.head.y = -.45; this.vel.y = Math.min(0,this.vel.y); } if (this.head.z > 88) this.vel.z -= (this.head.z-88)*dt*3; this.head.z = Math.min(this.head.z, GRID.max[2]-14);
     if (xr) rig.position.add(this.head.clone().sub(before)); else rig.position.copy(this.head);
-    this.artificial += (Math.min(1,this.head.distanceTo(before)/Math.max(dt,.004)/3 + Math.abs(this.turnRate)*.35)-this.artificial)*Math.min(1,dt*4); this.fwd = fwd; this.quat = q; rig.updateMatrixWorld(true);
+    this.artificial += (Math.min(1,this.head.distanceTo(before)/Math.max(dt,.004)/3 + Math.abs(this.turnRate)*.7)-this.artificial)*Math.min(1,dt*4); this.fwd = fwd; this.quat = q; rig.updateMatrixWorld(true);
   }
 }

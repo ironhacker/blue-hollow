@@ -2,8 +2,8 @@ import * as THREE from 'three';
 import { GRID, SHAFTS, SUN, surfacePoint } from './world.js';
 import { U, material } from './shaders.js';
 
-export async function loadCave(onProgress) {
-  const res = await fetch('assets/cave.dat'); if (!res.ok) throw Error(`Could not load the cave (HTTP ${res.status})`);
+export async function loadCave(onProgress, file = 'cave.dat') {
+  const res = await fetch(`assets/${file}`); if (!res.ok) throw Error(`Could not load the cave (HTTP ${res.status})`);
   const total = +res.headers.get('content-length') || 1.4e7; let got = 0;
   const counted = res.body.pipeThrough(new TransformStream({ transform(c, k) { got += c.length; onProgress(Math.min(1, got/total)); k.enqueue(c); } }));
   const buf = await new Response(counted.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
@@ -16,7 +16,7 @@ export function makeVisibility({ head, view }, objects) {
   const { n, c, s, at } = head.pvs, bits = view(Uint8Array, at, n[0]*n[1]*n[2]*s), chunks = objects.filter(o => o.userData.cull.chunk !== undefined); let last = -1;
   return p => { const i = [p.x,p.y,p.z].map((v,k) => Math.max(0,Math.min(n[k]-1,(v-GRID.min[k])/c|0))), o = i[0]+i[1]*n[0]+i[2]*n[0]*n[1]; if (o === last) return; last = o; const row = bits.subarray(o*s,o*s+s), all = !row.some(b => b);
     for (const m of chunks) { const k = m.userData.cull.chunk; m.userData.seen = all || !!(row[k>>3] & 1<<(k&7)); }
-    for (const m of objects) if (m.userData.cull.chunk === undefined) { const u = m.userData.cull; m.userData.seen = all || u.c.distanceTo(p) < u.r || chunks.some(q => q.userData.seen && q.userData.cull.c.distanceTo(u.c) < u.r + 9); } };
+    for (const m of objects) if (m.userData.cull.chunk === undefined) { const u = m.userData.cull; m.userData.seen = all || u.c.distanceTo(p) < u.r || chunks.some(q => q.userData.seen && q.userData.cull.c.distanceTo(u.c) < u.r + 16); } };
 }
 export function buildCave({ head, view }) {
   const group = new THREE.Group(), { n, h, at } = head.vol;
@@ -58,7 +58,6 @@ export function buildCave({ head, view }) {
         vec3 gc = vX.w < 2.5 ? vec3(.40,.16,1.) : mix(vec3(.02,.85,.72), vec3(.75,.10,.95), smoothstep(-.3,.6, sin(vW.x*.13 + 1.)*sin(vW.z*.11)));
         col += gc*g*pulse*1.1*uGlow;
         col = applyWater(col, vW);
-        if (dist > uFar*.7) col = mix(col, distance_((vW-cameraPosition)/dist), smoothstep(uFar*.7, uFar*.97, dist));
         gl_FragColor = vec4(finish(col), 1.);
       }`,
   });

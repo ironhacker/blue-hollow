@@ -1,6 +1,6 @@
 // Offline baker: carves the cave from a density field, meshes it, path-traces its lighting,
 // scatters the scenery, and packs everything into assets/cave.dat (gzip).
-//   node tools/bake.mjs [cellSize=0.45] [rays=64]
+//   node tools/bake.mjs [cellSize=0.45] [rays=64] [file=cave.dat]
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
 import { SUN, GRID, ZONES, ROUTE, SHAFTS, TEMPLE, LIGHT_SCALE, norm, surfacePoint, zoneWeights, rng } from '../src/world.js';
@@ -267,5 +267,5 @@ for (const [k,v] of Object.entries(inst)) head.inst[k] = { n: v.length/14, at: p
   const out = new Uint8Array(raw.length); for (let k = 0; k < C[2]; k++) for (let j = 0; j < C[1]; j++) for (let i = 0; i < C[0]; i++) { const o = at3(i,j,k); for (let c = -1; c < 2; c++) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) { const I = i+a, J = j+b, K = k+c; if (I < 0 || J < 0 || K < 0 || I >= C[0] || J >= C[1] || K >= C[2]) continue; const q = at3(I,J,K); for (let s = 0; s < S; s++) out[o*S+s] |= raw[q*S+s]; } }
   head.pvs = { n: C, c: VC, s: S, at: put(out) }; log('visibility'); }
 let j = JSON.stringify(head); while (Buffer.byteLength(j)%4) j += ' '; const len = Buffer.alloc(4); len.writeUInt32LE(Buffer.byteLength(j));
-const out = gzipSync(Buffer.concat([len, Buffer.from(j), ...parts]), { level: 9 }); writeFileSync(new URL('../assets/cave.dat', import.meta.url), out);
-log('wrote assets/cave.dat', (out.length/1e6).toFixed(1)+' MB', head.chunks.length, 'chunks');
+const out = gzipSync(Buffer.concat([len, Buffer.from(j), ...parts]), { level: 9 }); writeFileSync(new URL('../assets/' + (process.argv[4] || 'cave.dat'), import.meta.url), out);
+log('wrote assets/' + (process.argv[4] || 'cave.dat'), (out.length/1e6).toFixed(1)+' MB', head.chunks.length, 'chunks');
