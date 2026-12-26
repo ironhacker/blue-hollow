@@ -1,0 +1,19 @@
+{
+ "news": "Updated Dec 26: mermaids now come from the way you're facing",
+ "files": {
+  "src/audio.js": "04911be984",
+  "src/cave.js": "110fec6b21",
+  "src/effects.js": "2068c2e04f",
+  "src/fauna.js": "45b98aaa1c",
+  "src/main.js": "074f062d6d",
+  "src/mermaids.js": "0fb026b96a",
+  "src/player.js": "818ee61abf",
+  "src/scenery.js": "6cbe44d792",
+  "src/shaders.js": "1d092aaac1",
+  "src/textures.js": "6515460bbb",
+  "src/world.js": "5d8b27c580",
+  "assets/cave-lite.dat": "27ba33b1e3",
+  "assets/cave.dat": "6b35b58eb4",
+  "assets/mermaid-faces.jpg": "4e70f4363e"
+ }
+}

@@ -40,6 +40,10 @@ python3 -m http.server 8080
 
 WebXR needs HTTPS or `localhost`. To test on a headset over USB, run `adb reverse tcp:8080 tcp:8080` and open `http://localhost:8080`.
 
+## Publish
+
+Run `npm run stamp -- "what changed"` before each push. It writes `version.json`, which lets headsets pick up the update at once and shows the note on the start screen.
+
 ## How it works
 
 - `tools/bake.mjs` carves the caves from a density field, meshes them, path-traces sunlight and bounce light, scatters the scenery, and writes `assets/cave.dat`. The headset only has to display the result.

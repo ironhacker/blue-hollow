@@ -5,7 +5,6 @@
 <title>Blue Hollow: an underwater cave dive for Quest 3</title>
 <meta name="description" content="Swim through seven flooded places of light, crystal, reef and living glow. A WebXR dive for Meta Quest 3 and desktop.">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%23052b3b'/><circle cx='16' cy='13' r='6' fill='%23ffd48a'/></svg>">
-<script type="importmap">{"imports":{"three":"./vendor/three.module.js"}}</script>
 <style>
 :root{--ink:#f2fbff;--soft:#a9dbe6;--pearl:#ffd48a;--deep:#03202d}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#01141f;color:var(--ink);font:17px/1.5 system-ui,sans-serif}
@@ -33,12 +32,22 @@ details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;
   <p id="error" role="alert"></p>
   <div class="go"><button id="vr" disabled>Checking for a headset…</button><button id="swim">Swim here</button><button id="tour">Drift tour</button></div>
   <p id="novr" hidden style="margin:14px 0 0">For VR, open this page in the Quest browser.</p>
+  <p id="news" style="margin:14px 0 0;font-size:15px;color:var(--soft)"></p>
   <details><summary>Controls</summary><dl>
     <dt>Trigger or pinch</dt><dd>Glide where that hand points</dd><dt>Grip and pull</dt><dd>Swim with your arms</dd><dt>Left stick</dt><dd>Swim where you look</dd><dt>Right stick</dt><dd>Turn smoothly, rise and sink. Click it to switch to snap turns</dd>
     <dt>A / B</dt><dd>Drift with the current / torch</dd><dt>X / Y</dt><dd>Mute / return to the start</dd><dt>Desktop</dt><dd>WASD, drag to look, Space and C to rise and sink, Shift for speed, F torch, T drift, M mute</dd></dl></details>
 </main>
 <div id="caption" aria-live="polite"><div id="zone"></div><div id="line"></div></div>
 <div id="hud"><span id="depth"></span><span id="count"></span><span id="mode"></span><span id="keys">WASD swim · drag to look · F torch · T drift</span></div>
-<script type="module" src="src/main.js"></script>
+<script>
+// Browsers may keep files for ten minutes. version.json is always fetched fresh and holds a hash of every file, so an update shows at once and unchanged files are not downloaded again.
+fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).catch(() => ({ files: {} })).then(v => {
+  window.fileURL = f => f + (v.files[f] ? '?v=' + v.files[f] : '');
+  const imports = { three: './vendor/three.module.js' }; for (const f in v.files) if (f.startsWith('src/')) imports['./' + f] = './' + fileURL(f);
+  const map = document.createElement('script'); map.type = 'importmap'; map.textContent = JSON.stringify({ imports }); document.head.append(map);
+  if (v.news) document.getElementById('news').textContent = v.news;
+  const main = document.createElement('script'); main.type = 'module'; main.src = fileURL('src/main.js'); document.body.append(main);
+});
+</script>
 </body>
 </html>

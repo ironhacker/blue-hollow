@@ -3,7 +3,7 @@ import { GRID, SHAFTS, SUN, surfacePoint } from './world.js';
 import { U, material } from './shaders.js';
 
 export async function loadCave(onProgress, file = 'cave.dat') {
-  const res = await fetch(`assets/${file}`); if (!res.ok) throw Error(`Could not load the cave (HTTP ${res.status})`);
+  const res = await fetch(fileURL(`assets/${file}`)); if (!res.ok) throw Error(`Could not load the cave (HTTP ${res.status})`);
   const total = +res.headers.get('content-length') || 1.4e7; let got = 0;
   const counted = res.body.pipeThrough(new TransformStream({ transform(c, k) { got += c.length; onProgress(Math.min(1, got/total)); k.enqueue(c); } }));
   const buf = await new Response(counted.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();

@@ -1,1 +1,1 @@
-{"type":"module","private":true,"name":"blue-hollow","scripts":{"bake":"node tools/bake.mjs & node tools/bake.mjs 0.68 48 cave-lite.dat; wait","start":"python3 -m http.server 8080"}}
+{"type":"module","private":true,"name":"blue-hollow","scripts":{"bake":"node tools/bake.mjs & node tools/bake.mjs 0.68 48 cave-lite.dat; wait","stamp":"node tools/stamp.mjs","start":"python3 -m http.server 8080"}}

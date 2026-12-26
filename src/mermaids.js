@@ -62,12 +62,12 @@ const SKIN = [[0.820,0.476,0.325], [0.334,0.139,0.074], [0.652,0.339,0.201]];
 const LOOKS = [ // face, hair, tail, tail shimmer
   [0,[.62,.56,.78],[.16,.05,.42],[.95,.50,.90]], [1,[.030,.018,.030],[.22,.035,.24],[1,.66,.20]], [2,[.012,.060,.085],[.010,.10,.36],[.20,.85,1]], [0,[.50,.22,.26],[.03,.16,.40],[.72,.70,1]], [1,[.10,.035,.02],[.01,.20,.17],[.95,.80,.35]], [2,[.040,.022,.015],[.42,.09,.07],[1,.72,.45]],
 ];
-export function buildMermaids(sdf, curve, onNear) {
+export function buildMermaids(sdf, curve, onNear, bubble) {
   // Her road: the swim route, dropped below the diver wherever there is room.
-  const n = Math.round(curve.getLength()/4), P = []; for (let i = 0; i < n; i++) { const p = curve.getPointAt(i/n); p.y = Math.min(p.y,-1.8); const y0 = p.y; while (y0-p.y < 2.6) { p.y -= .1; if (sdf.at(p) < 1.15) { p.y += .1; break; } } P.push(p); }
+  const n = Math.round(curve.getLength()/4), P = []; for (let i = 0; i < n; i++) { const p = curve.getPointAt(i/n); p.y = Math.min(p.y,-1.8); const y0 = p.y; while (y0-p.y < 1.7) { p.y -= .1; if (sdf.at(p) < 1.15) { p.y += .1; break; } } P.push(p); }
   const Y = P.map(p => p.y); P.forEach((p,i) => { p.y = (Y[(i+n-1)%n]+2*Y[i]+Y[(i+1)%n])/4; sdf.push(p,.95); p.y = Math.min(p.y,-1.5); });
   const road = new THREE.CatmullRomCurve3(P, true, 'centripetal'); road.arcLengthDivisions = 600; const len = road.getLength();
-  const u = { uSkin: { value: V() }, uHair: { value: V() }, uTail: { value: V() }, uShim: { value: V() }, uShow: { value: 0 }, uBeat: { value: 0 }, uFace: { value: new THREE.TextureLoader().load('assets/mermaid-faces.jpg') }, uFaceX: { value: 0 } }; u.uFace.value.anisotropy = 4;
+  const u = { uSkin: { value: V() }, uHair: { value: V() }, uTail: { value: V() }, uShim: { value: V() }, uShow: { value: 0 }, uBeat: { value: 0 }, uFace: { value: new THREE.TextureLoader().load(fileURL('assets/mermaid-faces.jpg')) }, uFaceX: { value: 0 } }; u.uFace.value.anisotropy = 4;
   const mesh = new THREE.Mesh(body(), material({ side: THREE.DoubleSide, uniforms: u,
     vertex: /* glsl */`attribute float aTag; uniform float uBeat; varying vec3 vW,vN,vP; varying float vT; void main() { vec3 p = position, n = normal; vT = aTag; vP = p;
       float k = smoothstep(.75,-1.6,p.z), A = .40*k*k + .012, ph = uBeat + p.z*2.3; p.y += A*sin(ph); n.z -= A*2.3*cos(ph)*n.y;
@@ -92,19 +92,21 @@ export function buildMermaids(sdf, curve, onNear) {
       vec3 H = normalize(V+uSunDir); L += gloss*pow(max(dot(N,H),0.),24.)*(sunLight(vW,v.a,.6)*.5+v.rgb*2.) / max(alb,vec3(.10))*.09;
       gl_FragColor = vec4(finish(applyWater(alb*L + emi + v.rgb*.12*f, vW)),1.); }` }));
   mesh.rotation.order = 'YXZ'; mesh.scale.setScalar(1.15); mesh.visible = false; mesh.frustumCulled = false;
-  const a = V(), b = V(), c = V(), g = V(); let wait = 18+Math.random()*12, s = 0, dir = 1, gone = 0, roll = 0, rollAt = 0, sang = false, look = Math.floor(Math.random()*LOOKS.length);
+  const a = V(), b = V(), c = V(), g = V(); let wait = 9, trail = 0, s = 0, dir = 1, gone = 0, roll = 0, rollAt = 0, sang = false, look = Math.floor(Math.random()*LOOKS.length);
   const nearest = head => { let k = 0, m = 1e9; for (let i = 0; i < n; i++) { const d = P[i].distanceToSquared(head); if (d < m) { m = d; k = i; } } return k/n*len; };
   const at = (x, o) => road.getPointAt((((x/len)%1)+1)%1, o);
-  function start(head, from = 34, pick) { dir = Math.random() < .5 ? 1 : -1; s = nearest(head)-dir*from; gone = 0; sang = false; roll = 0; rollAt = from-3+Math.random()*9; look = (look+1+Math.floor(Math.random()*(LOOKS.length-1)))%LOOKS.length; look = pick ?? look;
+  function start(head, from = 24, pick, fwd) {     // she comes from wherever the diver is looking
+    const s0 = nearest(head); dir = Math.random() < .5 ? 1 : -1; if (fwd) { at(s0+12,a).sub(head).normalize(); at(s0-12,b).sub(head).normalize(); dir = a.dot(fwd) > b.dot(fwd) ? -1 : 1; } s = s0-dir*from; gone = 0; sang = false; roll = 0; rollAt = from-3+Math.random()*9; look = (look+1+Math.floor(Math.random()*(LOOKS.length-1)))%LOOKS.length; look = pick ?? look;
     const [k,h,t,m] = LOOKS[look]; u.uSkin.value.set(...SKIN[k]); u.uFaceX.value = FACE[k]; u.uHair.value.set(...h); u.uTail.value.set(...t); u.uShim.value.set(...m); u.uShow.value = 0; mesh.visible = true; }
-  return { mesh, road, start, get travelled() { return gone; }, update(dt, head) {
-    if (!mesh.visible) { if ((wait -= dt) < 0) start(head); return; }
-    at(s,a); const d = a.distanceTo(head), v = 1.75 + .9*THREE.MathUtils.smoothstep(d,6,24); s += dir*v*dt; gone += v*dt; u.uBeat.value += dt*(1.6+v*1.1);
+  return { mesh, road, start, get travelled() { return gone; }, update(dt, head, fwd) {
+    if (!mesh.visible) { if ((wait -= dt) < 0) start(head, 24, undefined, fwd); return; }
+    at(s,a); const d = a.distanceTo(head), v = 1.25 + 1.3*THREE.MathUtils.smoothstep(d,5,18); s += dir*v*dt; gone += v*dt; u.uBeat.value += dt*(1.6+v*1.1);
     at(s,a); at(s+dir*.9,b); at(s+dir*2.6,c); mesh.position.copy(a); const near = a.distanceTo(head); if (near < 2.2) { g.subVectors(a,head); if (g.lengthSq() < .01) g.set(0,-1,0); g.y -= .4; mesh.position.addScaledVector(g.normalize(), 2.2-near); sdf.push(mesh.position,.45); }   // in tight places she slips around you
      b.sub(a).normalize(); c.sub(a).normalize(); const yaw = Math.atan2(b.x,b.z); let turn = Math.atan2(c.x,c.z)-yaw; turn = Math.atan2(Math.sin(turn),Math.cos(turn));
     if (gone > rollAt && roll < 6.2832) roll = Math.min(6.2832, roll+dt*1.9);                 // one lazy barrel roll as she passes
     mesh.rotation.set(-Math.asin(b.y), yaw, -turn*.8 + roll-Math.sin(roll)*.6);
-    if (!sang && d < 15) { sang = true; onNear?.(); }
-    const leaving = gone > 78 || (gone > 40 && d > 34); u.uShow.value = Math.min(1, Math.max(0, u.uShow.value + (leaving ? -dt : dt)*.4)); if (leaving && u.uShow.value <= 0) { mesh.visible = false; wait = 25+Math.random()*55; }
+    if ((trail -= dt) < 0) { trail = .35+Math.random()*.5; bubble?.(mesh.position); }
+    if (!sang && d < 22) { sang = true; onNear?.(); }
+    const leaving = gone > 70 || (gone > 34 && d > 30); u.uShow.value = Math.min(1, Math.max(0, u.uShow.value + (leaving ? -dt : dt)*.4)); if (leaving && u.uShow.value <= 0) { mesh.visible = false; wait = 25+Math.random()*55; }
   } };
 }
