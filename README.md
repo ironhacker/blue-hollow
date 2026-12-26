@@ -15,7 +15,7 @@ Twelve pearls are hidden along the way. There is no timer, no air gauge and noth
 
 ## Play
 
-Open the GitHub Pages address in the Quest browser and choose **Enter VR**.
+Open **https://ironhacker.github.io/blue-hollow/** in the Quest browser and choose **Enter VR**.
 
 To publish it: **Settings → Pages → Deploy from a branch → main, / (root)**.
 
