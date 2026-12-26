@@ -74,15 +74,20 @@ export function buildCave({ head, view }) {
   // open water behind everything
   const sea = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), material({ side: THREE.BackSide, depthWrite: false,
     vertex: `varying vec3 vD; void main() { vD = position; vec4 p = projectionMatrix*viewMatrix*vec4(position*300. + cameraPosition, 1.); gl_Position = p.xyww; }`,
-    fragment: `varying vec3 vD; void main() { vec3 d = normalize(vD); vec3 c = distance_(d); gl_FragColor = vec4(finish(c),1.); }` }));
+    fragment: `varying vec3 vD; void main() { vec3 d = normalize(vD); vec3 c; if (cameraPosition.y > 0.) { c = skyCol(normalize(vec3(d.x,max(d.y,.0),d.z))); float az = atan(d.x,d.z), h = .035*texture2D(uDetail,vec2(az*.35,.2)).b*smoothstep(.35,.6,texture2D(uDetail,vec2(az*.11,.7)).b); if (d.y < h) c = mix(vec3(.16,.34,.42), vec3(.62,.86,1.05), .55)*2.6; c = mix(c, mix(vec3(1.9,2.6,3.2), vec3(.03,.32,.55), smoothstep(.0,.07,-d.y)), smoothstep(0.,.003,-d.y)); } else c = distance_(d); gl_FragColor = vec4(finish(c),1.); }` }));
   sea.frustumCulled = false; sea.renderOrder = 5; group.add(sea);
 
   // the surface, seen from below: Snell's window onto the sky, a dark mirror outside it
-  const surf = material({ side: THREE.DoubleSide,
+  const surf = material({ side: THREE.DoubleSide, transparent: true,
     vertex: `varying vec3 vW; void main() { vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragment: /* glsl */`varying vec3 vW;
       void main() {
         vec2 q = vW.xz; float t = uTime;
+        if (cameraPosition.y > 0.) {                      // from the air: clear at your feet, sky towards the horizon
+          float far = distance(vW,cameraPosition), soft = 1./(1.+far*.05); vec2 r = (texture2D(uDetail, q*.05 + t*.012).rg + texture2D(uDetail, q*.083 - vec2(t*.014,-t*.010)).gr - 1.)*soft; r += .02*soft*vec2(cos(q.x*1.7+t*1.4+q.y*.6), cos(q.y*1.5-t*1.2+q.x*.5));
+          vec3 n = normalize(vec3(r.x*.30,1.,r.y*.30)), v = normalize(vW-cameraPosition), h = reflect(v,n); h.y = abs(h.y); float F = .03 + .97*pow(1.-max(dot(-v,n),0.),4.5);
+          vec3 c = skyCol(h); float a = clamp(F + smoothstep(12.,60.,far)*.9, 0., 1.); c = mix(c, vec3(.05,.50,.80)+c*.25, smoothstep(12.,60.,far)*(1.-F)); c = mix(c, vec3(1.9,2.6,3.2), 1.-exp(-far*.0035));
+          gl_FragColor = vec4(finish(c), a); return; }
         vec2 r = texture2D(uDetail, q*.028 + t*.006).rg + texture2D(uDetail, q*.041 - vec2(t*.008,-t*.005)).gr - 1.;
         r += .035*vec2(cos(q.x*.9 + t*1.1 + q.y*.4), cos(q.y*.8 - t*.9 + q.x*.3));
         vec3 n = normalize(vec3(r.x*.20, -1., r.y*.20)), v = normalize(vW - cameraPosition), o = refract(v, n, 1.333);
@@ -98,7 +103,8 @@ export function buildCave({ head, view }) {
         }
         gl_FragColor = vec4(finish(applyWater(col, vW)), 1.);
       }` });
-  for (const s of SHAFTS) { const p = surfacePoint(s), m = new THREE.Mesh(new THREE.CircleGeometry(s.r + (s.zone ? 2 : 7), 40).rotateX(Math.PI/2), surf); m.position.set(p[0], 0, p[2]); group.add(m); }
+  { const m = new THREE.Mesh(new THREE.PlaneGeometry(700,400,1,1).rotateX(Math.PI/2), surf); m.position.set(33,0,267); m.renderOrder = 10; group.add(m); }
+  for (const s of SHAFTS) { const p = surfacePoint(s), m = new THREE.Mesh(new THREE.CircleGeometry(s.r + (s.zone ? 2 : 7), 40).rotateX(Math.PI/2), surf); m.position.set(p[0], 0, p[2]); m.renderOrder = 10; group.add(m); }
   return { group, sdf: makeSDF(head.sdf.n, view(Int8Array, head.sdf.at, head.sdf.n[0]*head.sdf.n[1]*head.sdf.n[2])) };
 }
 

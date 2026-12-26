@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ROUTE, GRID } from './world.js';
+import { ROUTE, GRID, openAir } from './world.js';
 
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0,1,0), dz = v => Math.abs(v) < .15 ? 0 : v;
 export class Player {
@@ -50,7 +50,9 @@ export class Player {
     this.head.addScaledVector(this.vel,dt);
     // rock, surface and the edge of the open sea
     const R = .75, g = V(); for (let i = 0; i < 4; i++) { const d = this.sdf.at(this.head); if (d >= R) break; this.sdf.grad(this.head,g); if (g.lengthSq() < 1e-6) break; g.normalize(); this.head.addScaledVector(g,Math.min(.4,R-d)); const vn = this.vel.dot(g); if (vn < 0) this.vel.addScaledVector(g,-vn); }
-    if (this.head.y > -.45) { this.head.y = -.45; this.vel.y = Math.min(0,this.vel.y); } if (this.head.z > 88) this.vel.z -= (this.head.z-88)*dt*3; this.head.z = Math.min(this.head.z, GRID.max[2]-14);
+    const cap = openAir(this.head.x, this.head.z) ? 1.6 : -.45; if (this.head.y > cap) { this.head.y = Math.max(cap, this.head.y-dt*2.5); this.vel.y = Math.min(0,this.vel.y); }
+    if (Math.abs(this.head.y) < .32) this.head.y += (Math.abs(this.vel.y) > .08 ? Math.sign(this.vel.y) : Math.sign(this.head.y || 1))*dt*1.1;   // never linger with the waterline across the eyes
+    if (this.head.z > 93) this.vel.z -= (this.head.z-93)*dt*3; this.head.z = Math.min(this.head.z, 98);
     if (xr) rig.position.add(this.head.clone().sub(before)); else rig.position.copy(this.head);
     this.artificial += (Math.min(1,this.head.distanceTo(before)/Math.max(dt,.004)/3 + Math.abs(this.turnRate)*.7)-this.artificial)*Math.min(1,dt*4); this.fwd = fwd; this.quat = q; rig.updateMatrixWorld(true);
   }

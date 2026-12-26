@@ -16,6 +16,10 @@ uniform float uTime, uGlow, uFine, uExp, uHaze, uFar, uLite; uniform sampler3D u
 uniform vec4 uTorchPos, uHandA, uHandB; uniform sampler2D uCaust, uDetail;
 vec4 vol(vec3 p) { vec4 c = texture(uVol, (p - uVolMin) * uVolInv); return vec4(c.rgb * c.rgb * ${LIGHT_SCALE.toFixed(1)}, c.a); }
 vec3 openSea(vec3 d) { float t = smoothstep(-.8, .95, d.y); return mix(vec3(.004,.045,.14), vec3(.10,.55,.86), t*t); }
+vec3 skyCol(vec3 d) {
+  float u = max(d.y, 0.); vec3 c = mix(vec3(.80,1.05,1.25), vec3(.13,.38,.95), pow(u, .55)); float s = max(dot(d,uSunDir),0.);
+  vec2 q = d.xz/(u + .22); float w = texture2D(uDetail, q*.10 + uTime*.0012).b*.6 + texture2D(uDetail, q*.23 - uTime*.0016).b*.4;
+  c = mix(c, vec3(1.45,1.45,1.42)*(.75+.45*w), smoothstep(.50,.78,w)*smoothstep(.02,.22,u)*.85); return (c + vec3(1.,.9,.7)*(pow(s,900.)*30. + pow(s,30.)*.35))*2.7; }
 // what you see where nothing is close enough to draw: lit haze, or the open ocean past the cave mouth
 vec3 distance_(vec3 d) {
   float tz = (104. - cameraPosition.z)/d.z, open = d.z > 0. ? smoothstep(85.,45.,tz) : 0.;
@@ -25,7 +29,12 @@ vec3 distance_(vec3 d) {
   return mix(haze, openSea(d) + vec3(.16,.42,.50)*s*smoothstep(0.,.9,d.y)*.8, open);
 }
 vec3 applyWater(vec3 col, vec3 wp) {
-  vec3 d = wp - cameraPosition; float l = length(d);
+  vec3 a = cameraPosition, d = wp - a; float l;
+  if (a.y > 0.) {                                    // looking from the air: only the stretch below the surface is water
+    if (wp.y >= 0.) { l = length(d); return mix(col, vec3(1.9,2.6,3.2), 1.-exp(-l*.003)); }
+    a += d*(a.y/(a.y - wp.y)); d = wp - a; l = length(d); vec3 k = uFogK*.8; return (col*exp(-k*l) + vol(a + d*.6).rgb*vec3(.22,.80,1.)*(1.-exp(-l*.045)))*(1. + .9*smoothstep(0.,2.5,l));
+  }
+  l = length(d);
   vec3 s = vol(cameraPosition + d*(uLite > .5 ? .6 : .4)).rgb; if (uLite < .5) s = s*.55 + vol(wp).rgb*.45;
   // light scattered towards the eye picks up the colour of the water it crossed
   s *= vec3(.36,.80,1.0) * exp(-uFogK*l*.35);
@@ -41,9 +50,9 @@ vec3 torch(vec3 wp, vec3 n) {
 float caustic(vec3 p) {
   vec2 q = p.xz - uSunDir.xz/uSunDir.y*p.y; float t = uTime;
   float a = texture2D(uCaust, q*.105 + vec2(t*.013, t*.009)).r, b = texture2D(uCaust, q*.127 - vec2(t*.011, -t*.012) + .37).r;
-  return .22 + 3.6*min(a,b);
+  return mix(.22 + 3.6*min(a,b), 1., smoothstep(-.05,.1,p.y));
 }
-vec3 sunLight(vec3 p, float vis, float ndl) { if (vis*ndl < .004) return vec3(0.); return vec3(4.9,4.9,4.2) * vis * ndl * caustic(p) * exp(p.y*.018); }
+vec3 sunLight(vec3 p, float vis, float ndl) { if (vis*ndl < .004) return vec3(0.); return vec3(4.9,4.9,4.2) * vis * ndl * caustic(p) * exp(min(p.y,0.)*.018); }
 `;
 const FINISH = /* glsl */`
 vec3 finish(vec3 c) {

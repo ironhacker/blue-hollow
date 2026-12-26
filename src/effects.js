@@ -31,7 +31,7 @@ export function buildDust() {                         // marine snow; in the dar
     vertex: /* glsl */`uniform float uPx, uBio; attribute float aS; varying vec3 vC; void main() { float B = ${B.toFixed(1)}; vec3 p = position + vec3(sin(uTime*.13+aS*30.)*.5, -uTime*.035*(.5+aS), cos(uTime*.11+aS*20.)*.5) + uTime*vec3(.03,0.,.02);
       p = mod(p - uHead, B) - B*.5; float e = 1. - smoothstep(B*.32,B*.5,length(p)); p += uHead; vec4 v = viewMatrix*vec4(p,1.); float d = length(v.xyz); vec4 L = vol(p); vec3 t = torch(p, normalize(uTorchPos.xyz-p));
       float ha = distance(p,uHandA.xyz), hb = distance(p,uHandB.xyz), stir = uHandA.w*exp(-ha*ha*3.) + uHandB.w*exp(-hb*hb*3.);
-      vC = L.rgb*.55 + sunLight(p,L.a,.35)*.22 + t*.8 + mix(vec3(.1,.8,1.),vec3(.4,1.,.5),aS)*(uBio*(.10 + .3*pow(.5+.5*sin(uTime*(.4+aS)+aS*60.),8.)) + stir*1.8)*uGlow; vC *= e*smoothstep(.15,.6,d);
+      vC = L.rgb*.55 + sunLight(p,L.a,.35)*.22 + t*.8 + mix(vec3(.1,.8,1.),vec3(.4,1.,.5),aS)*(uBio*(.10 + .3*pow(.5+.5*sin(uTime*(.4+aS)+aS*60.),8.)) + stir*1.8)*uGlow; vC *= e*smoothstep(.15,.6,d)*step(p.y,-.03);
       gl_Position = projectionMatrix*v; gl_PointSize = clamp(uPx*(.010+.018*aS*aS + .02*min(stir,1.))/d, 1.2, 26.); }`,
     fragment: `varying vec3 vC; void main() { float q = length(gl_PointCoord-.5)*2.; if (q > 1.) discard; gl_FragColor = vec4(vC*(1.-q)*(1.-q)*.75, 1.); }` }));
   m.frustumCulled = false; m.renderOrder = 25; m.userData.u = u; return m;

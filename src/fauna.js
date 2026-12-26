@@ -12,41 +12,61 @@ function loft(profile, seg = 10) {
 }
 function sheet(pts, tris) { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts.flat(),3)); g.setIndex(tris.flat()); g.computeVertexNormals(); return g; }
 
-const SCHOOLS = [ // centre, count, spread, orbit, size, colour A, colour B, speed
-  [[-4,-9,-3], 70, 1.5, 7, .26, [1,.62,.12], [.95,.85,.5], 1.1], [[5,-15,4], 90, 2.0, 8, .20, [.35,.6,.95], [.8,.95,1], 1.5], [[0,-5,2], 40, 1.2, 9, .32, [.75,.8,.85], [.95,.9,.6], 1.3],
-  [[14,-28,-54], 50, 1.8, 10, .24, [.7,.75,.85], [1,.95,.9], .9], [[56,-37,-84], 34, 1.6, 7, .17, [.5,.3,1], [.3,.9,1], .7], [[84,-49,-30], 44, 2.2, 9, .16, [.1,.8,.8], [.5,1,.9], .6],
-  [[72,-44,16], 70, 1.9, 8, .28, [.9,.85,.55], [.3,.55,.6], 1.0], [[72,-48,30], 40, 1.5, 6, .2, [1,.35,.2], [1,.8,.6], .9],
-  [[34,-31,66], 130, 3.0, 11, .30, [.45,.65,.85], [.95,1,1], 1.7], [[28,-37,70], 80, 1.8, 7, .22, [1,.5,.15], [1,.9,.3], 1.0], [[42,-35,60], 60, 1.6, 6, .2, [.95,.25,.55], [1,.85,.4], .9], [[30,-27,82], 110, 3.2, 10, .42, [.4,.55,.7], [.85,.95,1], 1.9],
+// Species: body height and width, fin height, tail fork, dorsal streamer, colour pattern (see the shader).
+const KINDS = {
+  silver: { h: .72, w: .8, fin: .10, fork: .55, pat: 0 }, reef: { h: 1.05, w: 1, fin: .13, fork: .2, pat: 0 }, idol: { h: 1.75, w: .75, fin: .20, fork: .1, streamer: 1, pat: 1 },
+  clown: { h: 1.0, w: 1.15, fin: .12, fork: -.2, pat: 2 }, tang: { h: 1.38, w: .75, fin: .13, fork: .25, pat: 3 }, parrot: { h: 1.12, w: 1.15, fin: .11, fork: .1, pat: 4 }, butterfly: { h: 1.6, w: .7, fin: .15, fork: .05, pat: 5 },
+};
+const SCHOOLS = [ // centre, count, spread, orbit, size, colour A, colour B, speed, species
+  [[-4,-9,-3], 46, 1.5, 7, .30, [1,.80,.12], [1,.97,.85], 1.0, 'butterfly'], [[5,-15,4], 90, 2.0, 8, .20, [.35,.6,.95], [.8,.95,1], 1.5, 'silver'], [[0,-5,2], 26, 1.4, 9, .42, [.15,.75,.72], [.98,.50,.60], .9, 'parrot'],
+  [[14,-28,-54], 50, 1.8, 10, .24, [.7,.75,.85], [1,.95,.9], .9, 'silver'], [[56,-37,-84], 34, 1.6, 7, .17, [.55,.75,1], [.9,1,1], .7, 'silver'], [[84,-49,-30], 44, 2.2, 9, .16, [.1,.8,.8], [.5,1,.9], .6, 'silver'],
+  [[72,-44,16], 34, 1.9, 8, .40, [1,.86,.25], [1,1,.96], .8, 'idol'], [[72,-48,30], 40, 1.5, 6, .2, [1,.45,.25], [1,.85,.65], .9, 'reef'],
+  [[34,-31,66], 130, 3.0, 11, .30, [.45,.65,.85], [.95,1,1], 1.7, 'silver'], [[26,-36,74], 40, 1.8, 7, .34, [.08,.26,.95], [1,.86,.12], 1.0, 'tang'], [[42,-35,62], 26, 1.6, 6, .40, [1,.86,.25], [1,1,.96], .8, 'idol'], [[30,-27,82], 90, 3.2, 10, .34, [.4,.55,.7], [.85,.95,1], 1.9, 'silver'],
+  [[33,-9,90], 44, 1.6, 7, .32, [1,.82,.15], [1,.98,.88], .9, 'butterfly'], [[36,-5,92], 34, 1.5, 7, .32, [.08,.28,1], [1,.86,.12], 1.0, 'tang'], [[29,-12,89], 24, 1.6, 7, .46, [.12,.78,.74], [1,.52,.66], .8, 'parrot'], [[32,-3.5,89], 90, 1.8, 8, .16, [.45,.75,.95], [.95,1,1], 1.3, 'silver'],
 ];
-export function buildFish(sdf) {
-  const body = merge([
-    { g: loft([[-.5,.012,.05],[-.32,.05,.11],[-.08,.11,.21],[.16,.125,.24],[.34,.09,.17],[.46,.045,.08],[.5,.002,.004]], 8) },
-    { g: sheet([[0,0,-.46],[0,.24,-.78],[0,.03,-.66],[0,-.24,-.78]], [[0,1,2],[0,2,3]]), tag: () => 1 },
-    { g: sheet([[0,.2,.2],[0,.36,-.02],[0,.12,-.28]], [[0,1,2]]), tag: () => 1 }, { g: sheet([[0,-.2,.05],[0,-.32,-.12],[0,-.1,-.3]], [[0,1,2]]), tag: () => 1 },
-    { g: sheet([[.1,-.03,.2],[.27,-.12,.02],[.11,-.08,.08]], [[0,1,2]]), tag: () => 1 }, { g: sheet([[-.1,-.03,.2],[-.27,-.12,.02],[-.11,-.08,.08]], [[0,1,2]]), tag: () => 1 } ]);
+function fishBody({ h, w, fin, fork, streamer }, sides) {
+  const P = [[-.5,.012,.045],[-.40,.03,.07],[-.27,.062,.125],[-.12,.10,.19],[.04,.122,.222],[.18,.122,.215],[.30,.10,.17],[.40,.066,.108],[.47,.03,.05],[.5,.002,.004]].map(([z,a,b]) => [z, a*w, b*(z < -.38 ? 1+(h-1)*.3 : z > .42 ? 1+(h-1)*.35 : h)]);
+  const top = z => { for (let i = 1; i < P.length; i++) if (z <= P[i][0]) { const t = (z-P[i-1][0])/(P[i][0]-P[i-1][0]); return P[i-1][2]+(P[i][2]-P[i-1][2])*t; } return 0; };
+  const strip = (z0, z1, sgn, H, sweep, tall = 0) => { const p = [], t = [], n = 8; for (let i = 0; i <= n; i++) { const u = i/n, z = z0+(z1-z0)*u, b = top(z)*.93, k = H*Math.sin(Math.PI*Math.min(1,u*.86+.12))**.7 + tall*Math.exp(-((u-.28)**2)*50); p.push([0,sgn*b,z],[0,sgn*(b+k),z-sweep*k/H*.12-tall*Math.exp(-((u-.28)**2)*50)*.75]); if (i) { const a = i*2; t.push([a-2,a-1,a],[a-1,a+1,a]); } } return { g: sheet(p,t), tag: () => 1 }; };
+  const tp = [[0,0,-.44]], tt = []; for (let i = 0; i <= 10; i++) { const a = (i/10-.5)*2, L = .30*(1-fork*(1-Math.abs(a))**1.0)*(1-.12*a**4); tp.push([0,Math.sin(a*.88)*L*1.05,-.46-Math.cos(a*.88)*L]); if (i) tt.push([0,i,i+1]); }
+  const pec = s => { const p = [[s*.105*w,-.035,.17]], t = []; for (let i = 0; i <= 5; i++) { const a = -.9+i*.36; p.push([s*(.11*w+.13*Math.cos(a*.6)),-.05-.10*Math.sin(a+.5),.13-.17*Math.cos(a*.7)]); if (i) t.push([0,i,i+1]); } return { g: sheet(p,t), tag: () => 1 }; };
+  return merge([{ g: loft(P, sides) }, { g: sheet(tp,tt), tag: () => 1 }, strip(.22,-.38,1,fin,1,streamer?.55:0), strip(.02,-.38,-1,fin*.85,1), pec(1), pec(-1)]);
+}
+export function buildFish(sdf, data, older) {
+  const bodies = {};
   const mat = material({ side: THREE.DoubleSide,
     vertex: /* glsl */`attribute float aTag; attribute vec4 iA, iB; attribute vec3 iC1, iC2; varying vec3 vW, vN, vP, vC1, vC2; varying float vT;
       // iA = centre, orbit radius; iB = phase, vertical offset, radial offset, size*sign(speed)
-      uniform float uSpeed;
+      uniform float uSpeed, uTight;
       vec3 path(float t) { float a = t*uSpeed/iA.w + iB.x; float r = iA.w*(.72 + .22*sin(a*2.+iA.x) ) + iB.z;
-        return iA.xyz + vec3(cos(a)*r, iB.y + sin(a*1.7+iA.z)*1.3 + .15*sin(t*.9+iB.x*50.), sin(a)*r*.85); }
+        return iA.xyz + vec3(cos(a)*r, iB.y + sin(a*1.7+iA.z)*1.3*uTight + .15*sin(t*.9+iB.x*50.), sin(a)*r*.85); }
       void main() { vec3 p = position*iB.w; float t = uTime; vec3 c = path(t), d = normalize(path(t+.08)-c);
         vec3 away = c - uHead; float n = exp(-dot(away,away)*.22); c += normalize(away+.001)*n*1.6;            // part around the diver
         vec3 r = normalize(cross(vec3(0.,1.,0.),d)), u = cross(d,r); float w = sin(t*(7.+uSpeed*3.) + iB.x*60. + position.z*5.)*(.02+.16*pow(.5-position.z,2.))*iB.w; p.x += w;
         vN = normalize(r*normal.x + u*normal.y + d*normal.z); vW = c + r*p.x + u*p.y + d*p.z; vP = position; vT = aTag; vC1 = iC1; vC2 = iC2; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-    fragment: /* glsl */`varying vec3 vW, vN, vP, vC1, vC2; varying float vT; void main() { vec3 N = normalize(vN), V = normalize(cameraPosition-vW); if (dot(N,V)<0.) N = -N; vec4 v = vol(vW);
-        float band = smoothstep(-.05,.10,vP.y + .03*sin(vP.z*22.)); vec3 alb = mix(vC2*.8, vC1, band); alb = mix(alb, vC1*.55, vT*.7);
-        if (vT < .5) alb *= smoothstep(.028,.045,length(vP.yz-vec2(.045,.34))) + .02; alb *= alb;
+    fragment: /* glsl */`uniform float uPat; varying vec3 vW, vN, vP, vC1, vC2; varying float vT; void main() { vec3 N = normalize(vN), V = normalize(cameraPosition-vW); if (dot(N,V)<0.) N = -N; vec4 v = vol(vW);
+        float z = vP.z, y = vP.y, band = smoothstep(-.05,.10,y + .03*sin(z*22.)); vec3 alb;
+        #define BAR(c,w) smoothstep(w,(w)*.72,abs(z + .10*y*y*8. - (c)))
+        if (uPat < .5) { alb = mix(vC2*.8, vC1, band); alb = mix(alb, vC1*.65, vT*.6); }
+        else if (uPat < 1.5) { alb = mix(vC2, vC1, smoothstep(.02,-.30,z)); alb = mix(alb, vec3(.03), max(BAR(.25,.085), max(BAR(-.20,.085), step(z,-.52)*step(-.60,z)))); if (vT > .5 && y > .5) alb = vC2; }
+        else if (uPat < 2.5) { alb = vC1; float w = max(BAR(.25,.055), max(BAR(-.02,.065), BAR(-.36,.04))), e = max(BAR(.25,.08), max(BAR(-.02,.09), BAR(-.36,.06))); alb = mix(alb, vec3(.03), e); alb = mix(alb, vec3(1.), w); alb = mix(alb, vec3(.03), vT*smoothstep(-.66,-.72,z)); }
+        else if (uPat < 3.5) { alb = vC1; float q = y - .07 - .07*sin(z*6.+1.); alb = mix(alb, vec3(.012,.015,.08), smoothstep(.055,.035,abs(q))*step(-.40,z)*step(z,.30)*(1.-vT)); alb = mix(alb, vC2, vT*step(z,-.46)); }
+        else if (uPat < 4.5) { float sc = .8+.35*texture2D(uDetail, vP.zy*3.).b; alb = mix(vC2, vC1, smoothstep(-.12,.12,y+.05*sin(z*14.)))*sc; alb = mix(alb, vec3(1.,.72,.25), smoothstep(.36,.42,z)*.8); alb = mix(alb, mix(vC2,vC1,.5+.5*sin(y*40.)), vT*.8); }
+        else { alb = mix(vC1, vC2, smoothstep(.05,-.22,y)*.7); alb = mix(alb, vC2, smoothstep(.10,.30,z)*.75); alb = mix(alb, vec3(.03), max(BAR(.34,.045), BAR(-.40,.035))); alb *= 1. - .25*smoothstep(.35,.5,abs(fract((y+z*.6)*16.)-.5))*(1.-vT); }
+        if (vT < .5) { float eye = length((vP.yz-vec2(.035,.36))*vec2(1.,1.)); alb = mix(alb, vec3(.95,.9,.7), smoothstep(.040,.034,eye)); alb = mix(alb, vec3(.01), smoothstep(.028,.022,eye)); } else alb *= .8+.35*abs(sin(atan(y,z+.42)*26.));
+        alb *= alb;
         float sh = pow(max(dot(reflect(-V,N), normalize(vec3(.2,1.,.1))),0.),10.);
-        vec3 L = v.rgb*(1.3+.7*N.y) + sunLight(vW,v.a,.15+.45*max(N.y,0.)) + torch(vW,N)*3.; vec3 c = alb*L + sh*(v.rgb*1.6 + torch(vW,N)*.8) + vC1*vC1*v.rgb*.35; gl_FragColor = vec4(finish(applyWater(c,vW)),1.); }`,
-    uniforms: { uSpeed: { value: 1 } } });
+        vec3 L = v.rgb*(1.3+.7*N.y) + sunLight(vW,v.a,.15+.45*max(N.y,0.)) + torch(vW,N)*3.; vec3 c = alb*L + sh*(v.rgb*1.6 + torch(vW,N)*.8) + alb*v.rgb*.8; gl_FragColor = vec4(finish(applyWater(c,vW)),1.); }`,
+    uniforms: { uSpeed: { value: 1 }, uTight: { value: 1 }, uPat: { value: 0 } } });
   const g = new THREE.Group(), r = rng(77);
-  for (const [c, n, spread, orbit, size, a, b, speed] of SCHOOLS) {
-    const p = sdf.push(V(...c), 4), R = Math.min(orbit, Math.max(2.5, sdf.at(p)*1.05)), A = [], B = [], C = [], D = [];
-    for (let i = 0; i < n; i++) { const q = () => (r()+r()+r()-1.5)*spread; A.push(p.x,p.y,p.z,R); B.push(q()*.42/spread*2.2+(i%3)*.12, q()*.55, q()*.6, size*(.7+r()*.6)); const k = .85+r()*.3; C.push(...a.map(x=>x*k)); D.push(...b.map(x=>x*k)); }
+  // a clownfish family for some of the reef anemones
+  const homes = []; for (const k of ['anem:5','anem:6']) { const o = data.head.inst[k]; if (!o) continue; const d = data.view(Float32Array, o.at, o.n*14); let got = 0; for (let i = 0; i < o.n && got < 9; i++) if (d[i*14+7] > .7) { got++; homes.push([[d[i*14],d[i*14+1]+.75,d[i*14+2]], 4, .35, .5, .15, [1,.36,.04], [1,1,1], .35, 'clown']); } }
+  for (const [c, all, spread, orbit, size, a, b, speed, kind] of [...SCHOOLS, ...homes]) {
+    const n = older && all > 10 ? Math.round(all*.65) : all, K = KINDS[kind], body = bodies[kind] ??= fishBody(K, older ? 7 : 9), home = kind === 'clown', p = home ? V(...c) : sdf.push(V(...c), 4), R = home ? orbit : Math.min(orbit, Math.max(2.5, sdf.at(p)*1.05)), A = [], B = [], C = [], D = [];
+    for (let i = 0; i < n; i++) { const q = () => (r()+r()+r()-1.5)*spread; A.push(p.x,p.y,p.z,R); B.push(home ? i*1.7 : q()*.42/spread*2.2+(i%3)*.12, q()*.55, q()*.6, size*(.7+r()*.6)); const k = .85+r()*.3; C.push(...a.map(x=>x*k)); D.push(...b.map(x=>x*k)); }
     const geo = new THREE.InstancedBufferGeometry(); geo.index = body.index; Object.assign(geo.attributes, body.attributes); geo.instanceCount = n;
     [['iA',A,4],['iB',B,4],['iC1',C,3],['iC2',D,3]].forEach(([k,v,s]) => geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(v), s)));
-    geo.boundingSphere = new THREE.Sphere(p, R+5); const m = mat.clone(); for (const k in mat.uniforms) if (k !== 'uSpeed') m.uniforms[k] = mat.uniforms[k]; m.uniforms.uSpeed = { value: speed };
+    geo.boundingSphere = new THREE.Sphere(p, R+5); const m = mat.clone(); for (const k in mat.uniforms) if (!['uSpeed','uTight','uPat'].includes(k)) m.uniforms[k] = mat.uniforms[k]; m.uniforms.uSpeed = { value: speed }; m.uniforms.uTight = { value: home ? .12 : 1 }; m.uniforms.uPat = { value: K.pat };
     const mesh = new THREE.Mesh(geo, m); mesh.userData.cull = { c: p, r: R+4 }; g.add(mesh);
   }
   return g;
@@ -105,6 +125,16 @@ function turtleGeo() {
   const bk = s => ({ g: sheet([[s*.22,0,-.4],[s*.32,0,-.3],[s*.52,0,-.62],[s*.4,0,-.7]], [[0,1,2],[0,2,3]]), tag: () => .5 });
   return merge([{ g: shell }, { g: loft([[.45,.09,.08],[.6,.10,.09,.02],[.75,.12,.11,.03],[.88,.08,.07,.03],[.95,.01,.01,.02]],10) }, fl(1), fl(-1), bk(1), bk(-1)]);
 }
+function dolphinGeo() {
+  const flat = (s, tag, pts, tris) => ({ g: sheet(pts.map(([x,y,z]) => [x*s,y,z]), tris), tag: () => tag });
+  return merge([{ g: loft([[-1.2,.015,.05],[-1.0,.045,.085],[-.7,.10,.14],[-.35,.165,.20],[0,.205,.235],[.3,.205,.225],[.55,.165,.185],[.72,.125,.145,.01],[.83,.085,.095,-.02],[.89,.05,.05,-.05],[1.02,.038,.032,-.062],[1.12,.02,.018,-.065],[1.15,.002,.002,-.065]],16) },
+    { g: sheet([[0,0,-1.12],[.16,0,-1.18],[.36,0,-1.38],[.13,0,-1.33],[0,0,-1.28],[-.16,0,-1.18],[-.36,0,-1.38],[-.13,0,-1.33]], [[0,1,3],[1,2,3],[0,3,4],[0,7,5],[5,7,6],[0,4,7]]) },
+    { g: sheet([[0,.20,.12],[0,.29,-.02],[0,.37,-.17],[0,.30,-.16],[0,.21,-.16]], [[0,1,4],[1,3,4],[1,2,3]]) }, ...[1,-1].map(s => flat(s,.12,[[.16,-.10,.42],[.30,-.20,.27],[.40,-.27,.10],[.27,-.19,.14],[.17,-.12,.24]],[[0,1,4],[1,3,4],[1,2,3]]))]);
+}
+function gullGeo() {
+  const wing = s => ({ g: sheet([[s*.05,.02,.12],[s*.45,.07,.14],[s*1.05,.05,-.06],[s*.5,.05,-.05],[s*.05,.02,-.12]], [[0,1,3],[0,3,4],[1,2,3]]), tag: () => 1 });
+  return merge([{ g: loft([[-.42,.03,.01],[-.25,.05,.045],[0,.085,.08],[.2,.07,.07],[.3,.05,.055,.01],[.36,.02,.02],[.43,.002,.002]],8) }, wing(1), wing(-1)]);
+}
 export function buildSwimmers(sdf) {
   const g = new THREE.Group(), list = [], manta = mantaGeo(), turtle = turtleGeo(), q = V();
   const add = (m, fn, s, spd) => { m.scale.setScalar(s); g.add(m); list.push({ m, fn, spd, r: 8*s }); };
@@ -114,6 +144,9 @@ export function buildSwimmers(sdf) {
   for (const [c, R, ph] of [[[0,-8,0],[7,6],0],[[-2,-13,2],[8,8],3],[[70,-43,20],[8,9],1]]) add(swimmer(turtle, { top: [.20,.17,.07], belly: [.42,.36,.20], spots: .35, amp: .45, freq: 1.5, size: 1.2 }), ring(c,R,1.1,ph), 1, .06);
   const whale = swimmer(whaleGeo(), { top: [.05,.075,.11], belly: [.5,.56,.6], spots: .25, amp: .10, freq: .55, bend: .12, size: 14 });
   add(whale, (t, o) => o.set(30+Math.cos(t)*34, -27+Math.sin(t*2)*3, 108+Math.sin(t)*17), 1.15, .035);
+  const dolphin = dolphinGeo(), gull = gullGeo();
+  for (let i = 0; i < 4; i++) add(swimmer(dolphin, { top: [.16,.22,.29], belly: [.80,.84,.86], amp: .25, freq: 3.4+i*.2, bend: .35, size: 2.3 }), (t, o) => { const q = t+i*.16; return o.set(33+Math.cos(q)*(17+i%2*2), -2.1+3.1*Math.sin(q*5), 104.2+Math.sin(q)*4.2+(i%2)*1.1); }, 1.15, .19);
+  for (const [c, R, ph] of [[[33,7,94],[13,9],0],[[33,8.5,98],[17,8],2],[[31,6,92],[9,7],4],[[0,8.6,0],[8,8],1]]) add(swimmer(gull, { top: [.72,.74,.77], belly: [.95,.96,.97], amp: .45, freq: 3.2+ph*.2, size: .9 }), ring(c,R,.7,ph), .75, .22);
   const a = V(), b = V();
   return { group: g, whale, update(t, head, range) { for (const s of list) { s.fn(t*s.spd, a); s.m.visible = a.distanceTo(head)-s.r < range; if (!s.m.visible) continue; s.fn(t*s.spd+.02, b); s.m.position.copy(a); q.subVectors(b,a).normalize();
       const yaw = Math.atan2(q.x,q.z); s.fn(t*s.spd+.1, b).sub(a).normalize(); let turn = Math.atan2(b.x,b.z)-yaw; turn = Math.atan2(Math.sin(turn),Math.cos(turn)); s.m.rotation.set(-Math.asin(q.y), yaw, -turn*3.5); } } };

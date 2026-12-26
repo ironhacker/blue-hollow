@@ -2,16 +2,17 @@
 
 An underwater cave dive for Meta Quest 3. It runs in the headset's browser, with nothing to install, and also on a desktop.
 
-Six flooded chambers form one swimmable loop:
+Seven places form one swimmable loop:
 
-1. **The Sunwell**: a jungle sinkhole with shafts of sun and the sky seen through the surface
+1. **The Sunwell**: a jungle sinkhole with shafts of sun and the sky above. You can surface here
 2. **Cathedral of Stone**: columns and stalactites lit by two holes in the roof
-3. **The Crystal Vault**: giant luminous crystals
+3. **The Crystal Vault**: milky selenite beams, modelled on the real Cave of the Crystals at Naica, Mexico
 4. **The Living Dark**: bioluminescence that brightens when you reach for it. Turn your torch off
 5. **The Drowned Temple**: a ruined colonnade around a ring gate
 6. **Ocean's Edge**: a coral reef at the mouth of the cave, with mantas and a whale beyond
+7. **The Tide Garden**: a sunlit cove above the reef. Lift your head out of the water to look over the tide pools and watch the dolphins
 
-Twelve pearls are hidden along the way. There is no timer, no air gauge and nothing hostile.
+Fourteen pearls are hidden along the way. There is no timer, no air gauge and nothing hostile.
 
 ## Play
 
