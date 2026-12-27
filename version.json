@@ -1,10 +1,10 @@
 {
- "news": "Updated Dec 27: anemones flow and close when touched, softer coral, and your pearls are saved",
+ "news": "Updated Dec 27: many more anemones to touch, with clownfish at home in them",
  "files": {
   "src/audio.js": "04911be984",
   "src/cave.js": "110fec6b21",
   "src/effects.js": "2068c2e04f",
-  "src/fauna.js": "11b279eebb",
+  "src/fauna.js": "373d797425",
   "src/main.js": "a9349d23ee",
   "src/mermaids.js": "846739e774",
   "src/models.js": "6ca8ca9f8a",
@@ -13,8 +13,8 @@
   "src/shaders.js": "78cf56aa75",
   "src/textures.js": "6515460bbb",
   "src/world.js": "5d8b27c580",
-  "assets/cave-lite.dat": "ad28ed54ac",
-  "assets/cave.dat": "9947ed5ce7",
+  "assets/cave-lite.dat": "bdc5a85106",
+  "assets/cave.dat": "d744162c85",
   "assets/crab-far.dat": "b6909c9a15",
   "assets/crab-lite.dat": "fee46894e8",
   "assets/crab-n.webp": "2f04e9ab71",

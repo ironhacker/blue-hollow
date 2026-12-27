@@ -75,7 +75,7 @@ export function buildFish(sdf, data, older) {
     uniforms: { uSpeed: { value: 1 }, uTight: { value: 1 }, uPat: { value: 0 }, uMap: { value: null } } });
   const g = new THREE.Group(), r = rng(77);
   // a clownfish family for some of the reef anemones
-  const homes = []; for (const k of ['anem:5','anem:6']) { const o = data.head.inst[k]; if (!o) continue; const d = data.view(Float32Array, o.at, o.n*14); let got = 0; for (let i = 0; i < o.n && got < 9; i++) if (d[i*14+7] > .7) { got++; homes.push([[d[i*14],d[i*14+1]+.7*d[i*14+7],d[i*14+2]], 4, .35, .5, .15, [1,.36,.04], [1,1,1], .35, 'clown']); } }
+  const homes = []; for (const k of ['anem:5','anem:6']) { const o = data.head.inst[k]; if (!o) continue; const d = data.view(Float32Array, o.at, o.n*14); let got = 0; for (let i = 0; i < o.n && got < 12; i++) if (d[i*14+7] > .7) { got++; homes.push([[d[i*14],d[i*14+1]+.7*d[i*14+7],d[i*14+2]], 4, .35, .5, .15, [1,.36,.04], [1,1,1], .35, 'clown']); } }
   for (const [c, all, spread, orbit, size, a, b, speed, kind] of [...SCHOOLS, ...homes]) {
     const n = older && all > 10 ? Math.round(all*.65) : all, K = KINDS[kind], body = bodies[kind] ??= fishBody(K, older ? 7 : 9), home = kind === 'clown', p = home ? V(...c) : sdf.push(V(...c), 4), R = home ? orbit : Math.min(orbit, Math.max(2.5, sdf.at(p)*1.05)), A = [], B = [], C = [], D = [];
     for (let i = 0; i < n; i++) { const q = () => (r()+r()+r()-1.5)*spread; A.push(p.x,p.y,p.z,R); B.push(home ? i*1.7 : q()*.42/spread*2.2+(i%3)*.12, q()*.55, q()*.6, size*(.7+r()*.6)); const k = .85+r()*.3; C.push(...a.map(x=>x*k)); D.push(...b.map(x=>x*k)); }

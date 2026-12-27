@@ -219,7 +219,13 @@ for (const k in inst) if (k[0] === '~') delete inst[k];
       for (let t = 0; t < 70; t++) { const v = pk(near), p = P[v], n = Nrm[v], d = Math.hypot(p[0]-c[0],p[1]-c[1],p[2]-c[2])/reach; if (n[1] < face[k] || (!edge && d > .35+.65*i/list.length+.1) || used.some(u => Math.hypot(u[0]-p[0],u[1]-p[1],u[2]-p[2]) < (u[3]+f)*.66)) continue;
         used.push([...p,f]); const up = k === 'brain' ? n : k === 'fan' ? [n[0]*.7,1,n[2]*.7] : [n[0]*.45,1,n[2]*.45], g = rnd(.88,1.1), sc = k === 'brain' ? [s,s*rnd(.75,1),s] : [s,s*rnd(.9,1.12),s];
         (inst[k+':'+Zone[v]] ??= []).push(...off(p,n,-.09*s), ...spin(quat(norm(up)), Q()*6.283), ...sc, ...col.map(x => Math.min(1,x*g)), Q()); break; } }); }
-  log('gardens', mid.length); }
+  log('gardens', mid.length);
+  // big anemones within easy reach of the route, on clear ground between the corals; first in the list, so clownfish choose them
+  const taken = []; for (const k in inst) { const [kind, z] = k.split(':'); if (FOOT[kind] && (z === '5' || z === '6')) for (let i = 0; i < inst[k].length; i += 14) taken.push([inst[k][i],inst[k][i+1],inst[k][i+2],FOOT[kind]*inst[k][i+7],kind]); }
+  const Z = rng(909), extra = { 5: [], 6: [] }, want = thin ? 11 : 18; for (let t = 0; t < 60000 && (extra[5].length < want*14 || extra[6].length < want*14); t++) { const v = all[Z()*all.length|0], p = P[v], n = Nrm[v], z = Zone[v], s = 1.05+Z()*.4, f = FOOT.anem*s, d = routeDist(p[0],p[2],p[1]);
+    if (extra[z].length >= want*14 || n[1] < (z === 6 ? .1 : .35) || p[2] > 96 || d > (z === 6 ? 13 : 7.5) || taken.some(u => Math.hypot(u[0]-p[0],u[1]-p[1],u[2]-p[2]) < Math.max((u[3]+f)*.72, u[4] === 'anem' && u[3] > .4 ? 2.4 : 0))) continue;
+    const c = ANEM[Z()*ANEM.length|0], g = .88+Z()*.22; taken.push([...p,f,'anem']); extra[z].push(...off(p,n,-.09*s), ...spin(quat(norm([n[0]*.45,1,n[2]*.45])), Z()*6.283), s,s*(.9+Z()*.2),s, ...c.map(x => Math.min(1,x*g)), Z()); }
+  for (const z of [5,6]) inst['anem:'+z] = [...extra[z], ...(inst['anem:'+z] ?? [])]; log('reachable anemones', extra[5].length/14, extra[6].length/14); }
 // above the water: ferns and vines on the walls, palms on the rim
 for (const z of [0, 5, 6]) {
   scatter(z, z ? 60 : 130, 1.2, (p,n) => p[1] > 1.2 && n[1] > -.2 && (z === 0 ? Math.hypot(p[0],p[2]) < 20 : p[2] > 66), (p,n) => add('fern', z, off(p,n,-.1), [n[0]*.8,.8,n[2]*.8], .7+R()*1.2, [.12+R()*.12,.40+R()*.2,.09]));

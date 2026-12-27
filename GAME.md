@@ -36,7 +36,7 @@ Fourteen pearls are hidden, two in each place. Found pearls are remembered on th
 
 **Touch.** Anemones, sea fans, grass and crabs react to hands. A touched anemone shuts with a small buzz, stays shut while the hand is there, then opens again over about four seconds.
 
-**Current.** One slow swell crosses the whole reef, so neighbours move in turn (`swell` in `src/shaders.js`). Anemone tentacles also ripple one by one. Stony corals stay still, as real ones do.
+**Current.** One slow swell crosses the whole reef, so neighbours move in turn (`swell` in `src/shaders.js`). Anemone tentacles also ripple one by one. There are about 70 large anemones; 36 of them were planted near the route so they are easy to reach, and clownfish live in some of these. Stony corals stay still, as real ones do.
 
 ## 3. Characters
 
@@ -128,6 +128,9 @@ Add these to the web address.
 - Places that inspire us: the Nā Pali Coast (Kauaʻi) and Kealakekua Bay, by the Captain Cook monument (Hawaiʻi). Names to be confirmed
 - Stay close to the caves, which are the heart of the game. Sea caves could link the two
 
+- **A hidden second cave system** (recorded to pick up later, not designed yet). Among the crabs and tide pools of the Tide Garden, a diver who searches hard enough finds a small tunnel of water in the ground. Going through it leads into a second underwater cave system
+- The same idea, a secret way through that rewards careful looking, could be used wherever it suits best; some places will be more suitable than others
+
 **To find out**
 
 - The frame rate at the reef on a Quest 3 (shown on the wrist display)
@@ -138,6 +141,7 @@ Add these to the web address.
 
 | Date | Change |
 |---|---|
+| Dec 27, 2026 | 36 more large anemones near the route at Ocean's Edge and the Tide Garden, with clownfish; hidden cave idea recorded |
 | Dec 27, 2026 | Anemones ripple in a shared current and close when touched; smooth sea fan edges; smoother table coral; pearls saved between visits; start screen scrolls on small screens |
 | Dec 27, 2026 | Sculpted coral gardens, whale shark, this document |
 | Dec 2026 | Manta rays, seagulls, crabs and reef fish redrawn |
