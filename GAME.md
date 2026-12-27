@@ -34,6 +34,19 @@ Metres; the water surface is height 0. The seven places form one closed swimming
 
 Fourteen pearls are hidden, two in each place. Found pearls are remembered on that headset between visits; **Hide the pearls again** on the start screen begins a new hunt.
 
+**Creature book.** 18 animals to meet. One is added when you look at it, close by with nothing in between, for about a second; anemones also count when touched. Unmet animals show as shapes with a hint of where to look. Open it by tapping the wrist display with the right hand, by clicking the left stick, or with B on a desktop. Meeting everyone gives the rainbow torch.
+
+**Treasures** unlock at the most pearls ever held, so hiding the pearls again never takes them away:
+
+| Pearls | Treasure |
+|---|---|
+| 3 | Torch colours: sunlight, sea green, violet, rose |
+| 7 | Glowing trail behind the hands |
+| 10 | Dolphin friend: a young dolphin that swims along, and chirps when stroked |
+| 14 | Manta ride: a manta carries you round the whole loop in about 3½ minutes |
+
+The trail and dolphin can be switched off in the book. Everything is saved on the headset.
+
 **Touch.** Anemones, sea fans, grass and crabs react to hands. A touched anemone shuts with a small buzz, stays shut while the hand is there, then opens again over about four seconds.
 
 **Current.** One slow swell crosses the whole reef, so neighbours move in turn (`swell` in `src/shaders.js`). Anemone tentacles also ripple one by one. There are about 70 large anemones; 36 of them were planted near the route so they are easy to reach, and clownfish live in some of these. Stony corals stay still, as real ones do.
@@ -76,6 +89,7 @@ Mermaid rules: no scales on the upper body, cloth tops, and a fish-like swim.
 2. Turn it into 3D with Tripo (40 credits). Its key is saved in the cloud environment and is never written here. `tools/dev/models/submit.sh`, then `fetch.py`.
 3. Simplify and pack it: `prep.mjs`, then `pack-animals.py`, `pack-corals.py` or `pack-crab.py`.
    If simplifying leaves shards or a jagged rim, `soften.py` repairs the packed file.
+   For a new animal, add it to `CREATURES` in `src/book.js` and repaint the pictures with `book-pictures.cjs`.
 4. Add it to the game: animals in `src/fauna.js` with `animal()`, coral and crabs in `src/scenery.js`.
 
 Tips: paint anything that should come in many colours in one strong orange with cream details, and the game recolours the orange. Animals must face +z. Sharks and fish use `fishlike` (side-to-side tail); whales and dolphins do not. These scripts are working tools, run from a folder holding the pictures and models; expect to adjust names inside them.
@@ -90,13 +104,15 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/scenery.js` | Plants, coral, crabs, crystals, temple |
 | `src/fauna.js`, `src/models.js`, `src/mermaids.js` | Animals, how models are loaded and moved, mermaids |
 | `src/shaders.js`, `src/effects.js`, `src/textures.js` | Water, light, surface, dust, patterns |
+| `src/book.js` | Creature book: the page, the animals, what counts as a meeting |
+| `src/friends.js` | Treasures you can see: trail, dolphin friend, manta ride |
 | `src/audio.js` | Sound and music, all made by code |
 | `tools/bake.mjs` | Builds the cave files, and plants the scenery |
 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `headsets.cjs "Quest 2"` and `"Quest 3"`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `headsets.cjs "Quest 2"` and `"Quest 3"`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
 4. Update this document and the README.
@@ -135,12 +151,14 @@ Add these to the web address.
 
 - The frame rate at the reef on a Quest 3 (shown on the wrist display)
 - Whether the new or the original crabs are preferred
+- Whether the creature book is easy to read and point at, and the manta ride is comfortable
 - Whether the anemones' movement and touch feel right in the headset
 
 ## 8. Change log
 
 | Date | Change |
 |---|---|
+| Dec 27, 2026 | Creature book with 18 animals; treasures at 3, 7, 10 and 14 pearls |
 | Dec 27, 2026 | 36 more large anemones near the route at Ocean's Edge and the Tide Garden, with clownfish; hidden cave idea recorded |
 | Dec 27, 2026 | Anemones ripple in a shared current and close when touched; smooth sea fan edges; smoother table coral; pearls saved between visits; start screen scrolls on small screens |
 | Dec 27, 2026 | Sculpted coral gardens, whale shark, this document |

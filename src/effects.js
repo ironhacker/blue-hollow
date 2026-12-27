@@ -61,7 +61,7 @@ export function buildPearls(list, sdf) {
 export function buildBeam() {                         // faint cone of torchlight in the water
   const g = new THREE.CylinderGeometry(.03, 1.15, 6, 28, 1, true).translate(0,-3,0).rotateX(Math.PI/2);
   const m = new THREE.Mesh(g, material({ ...ADD, side: THREE.DoubleSide, vertex: `varying vec3 vW,vN; varying float vZ; void main() { vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; vN = mat3(modelMatrix)*normal; vZ = -position.z/6.; gl_Position = projectionMatrix*viewMatrix*w; }`,
-    fragment: `varying vec3 vW,vN; varying float vZ; void main() { float f = abs(dot(normalize(vN),normalize(cameraPosition-vW))); gl_FragColor = vec4(vec3(.75,.9,.85)*f*f*pow(1.-vZ,2.5)*.085*step(.01,uTorchPos.w),1.); }` })); m.renderOrder = 21; m.frustumCulled = false; return m;
+    fragment: `varying vec3 vW,vN; varying float vZ; void main() { float f = abs(dot(normalize(vN),normalize(cameraPosition-vW))); gl_FragColor = vec4(mix(vec3(.75,.9,.85),uTorchCol*vec3(.75,1.,1.15),.85)*f*f*pow(1.-vZ,2.5)*.085*step(.01,uTorchPos.w),1.); }` })); m.renderOrder = 21; m.frustumCulled = false; return m;
 }
 export function buildVignette() {
   const u = { uV: { value: 0 } }, m = new THREE.Mesh(new THREE.SphereGeometry(.4,32,16), new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,

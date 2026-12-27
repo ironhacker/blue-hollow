@@ -21,6 +21,8 @@ button:hover{background:rgba(20,80,100,.7)}button:focus-visible{outline:3px soli
 details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;color:var(--ink)}dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 20px;margin:12px 0 0}dt{color:var(--ink)}dd{margin:0}
 #hud{position:fixed;left:24px;right:24px;bottom:20px;display:none;gap:24px;font-size:15px;color:var(--soft);text-shadow:0 1px 6px #001;pointer-events:none}.playing #hud{display:flex}#count{color:var(--pearl)}#keys{margin-left:auto}
 #caption{position:fixed;left:0;right:0;top:16vh;text-align:center;opacity:0;transition:opacity 1.2s;pointer-events:none;text-shadow:0 2px 24px #012;padding:0 20px}#caption.show{opacity:1}#zone{font:400 clamp(34px,6vw,68px)/1.1 Georgia,serif}#line{color:var(--soft)}
+#book{position:fixed;inset:0;display:grid;place-items:center;padding:12px;background:rgba(1,20,31,.45)}#book canvas{position:static;width:min(1000px,96vw,115vh);height:auto;cursor:pointer}#book canvas:focus-visible{outline:3px solid var(--pearl);outline-offset:3px;border-radius:36px}
+#toast{position:fixed;left:50%;bottom:64px;transform:translateX(-50%);padding:10px 22px;border-radius:999px;background:rgba(3,32,45,.85);border:1px solid var(--pearl);opacity:0;transition:opacity .5s;pointer-events:none;text-align:center}#toast.show{opacity:1}
 @media(max-width:700px){#keys{display:none}}
 </style>
 </head>
@@ -36,10 +38,12 @@ details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;
   <p id="news" style="margin:14px 0 0;font-size:15px;color:var(--soft)"></p>
   <details><summary>Controls</summary><dl>
     <dt>Trigger or pinch</dt><dd>Glide where that hand points</dd><dt>Grip and pull</dt><dd>Swim with your arms</dd><dt>Left stick</dt><dd>Swim where you look</dd><dt>Right stick</dt><dd>Turn smoothly, rise and sink. Click it to switch to snap turns</dd>
-    <dt>A / B</dt><dd>Drift with the current / torch</dd><dt>X / Y</dt><dd>Mute / return to the start</dd><dt>Desktop</dt><dd>WASD, drag to look, Space and C to rise and sink, Shift for speed, F torch, T drift, M mute</dd></dl></details>
+    <dt>A / B</dt><dd>Drift with the current / torch</dd><dt>Left stick click</dt><dd>Open the creature book. Or tap the display on your left wrist with your other hand</dd><dt>X / Y</dt><dd>Mute / return to the start</dd><dt>Desktop</dt><dd>WASD, drag to look, Space and C to rise and sink, Shift for speed, F torch, T drift, B creature book, M mute</dd></dl></details>
 </main>
 <div id="caption" aria-live="polite"><div id="zone"></div><div id="line"></div></div>
-<div id="hud"><span id="depth"></span><span id="count"></span><span id="mode"></span><span id="keys">WASD swim · drag to look · F torch · T drift</span></div>
+<div id="hud"><span id="depth"></span><span id="count"></span><span id="mode"></span><span id="keys">WASD swim · drag to look · F torch · T drift · B book</span></div>
+<div id="toast" role="status"></div>
+<div id="book" hidden></div>
 <script>
 // Browsers may keep files for ten minutes. version.json is always fetched fresh and holds a hash of every file, so an update shows at once and unchanged files are not downloaded again.
 fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).catch(() => ({ files: {} })).then(v => {

@@ -82,7 +82,7 @@ export function buildFish(sdf, data, older) {
     const geo = new THREE.InstancedBufferGeometry(); geo.index = body.index; Object.assign(geo.attributes, body.attributes); geo.instanceCount = n;
     [['iA',A,4],['iB',B,4],['iC1',C,3],['iC2',D,3]].forEach(([k,v,s]) => geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(v), s)));
     geo.boundingSphere = new THREE.Sphere(p, R+5); const m = mat.clone(); for (const k in mat.uniforms) if (!['uSpeed','uTight','uPat','uMap'].includes(k)) m.uniforms[k] = mat.uniforms[k]; m.uniforms.uSpeed = { value: speed }; m.uniforms.uTight = { value: home ? .12 : 1 }; m.uniforms.uPat = { value: K.pat }; m.uniforms.uMap = { value: null };
-    const mesh = new THREE.Mesh(geo, m); mesh.userData.cull = { c: p, r: R+4 }; g.add(mesh);
+    const mesh = new THREE.Mesh(geo, m); mesh.userData.school = kind; mesh.userData.cull = { c: p, r: R+4 }; g.add(mesh);
     if (PAINTED.includes(kind)) (painted[kind] ??= Promise.all([older ? null : modelGeo('fish-'+kind), modelGeo(`fish-${kind}-lite`), modelMap('fish-'+kind, true)])).then(([near, far, map]) => {
       const wear = src => { const q = new THREE.InstancedBufferGeometry(); q.index = src.index; Object.assign(q.attributes, geo.attributes, src.attributes); q.instanceCount = n; q.boundingSphere = geo.boundingSphere; return q; };
       mesh.geometry = wear(near ?? far); if (near) mesh.userData.lod = [mesh.geometry, wear(far)]; m.uniforms.uMap.value = map; m.defines = { ...m.defines, PICTURE: 1 }; m.needsUpdate = true; }).catch(e => console.warn(e));
@@ -140,6 +140,6 @@ export function buildSwimmers(sdf, lite) {
   for (let i = 0; i < 4; i++) add(animal('dolphin', { unit: 1.4603, size: 2.9, flap: [.2,3.4+i*.2,.62], alb: .52, shine: .22, lite }), (t, o) => { const q = t+i*.16; return o.set(33+Math.cos(q)*(17+i%2*2), -2.1+3.1*Math.sin(q*5), 104.2+Math.sin(q)*4.2+(i%2)*1.1); }, 1, .19);
   for (const [c, R, ph] of [[[33,7,94],[13,9],0],[[33,8.5,98],[17,8],2],[[31,6,92],[9,7],4],[[0,8.6,0],[8,8],1]]) add(animal('gull', { unit: .8508, size: 1.7, flap: [.46,3.2+ph*.2,0], alb: .8, shine: .03, lite }), ring(c,R,.7,ph), .75, .22);
   const a = V(), b = V();
-  return { group: g, whale, update(t, head, range) { for (const s of list) { s.fn(t*s.spd, a); s.m.visible = a.distanceTo(head)-s.r < range; if (!s.m.visible) continue; s.fn(t*s.spd+.02, b); s.m.position.copy(a); q.subVectors(b,a).normalize();
+  return { group: g, list, whale, update(t, head, range) { for (const s of list) { s.fn(t*s.spd, a); s.m.visible = a.distanceTo(head)-s.r < range; if (!s.m.visible) continue; s.fn(t*s.spd+.02, b); s.m.position.copy(a); q.subVectors(b,a).normalize();
       const yaw = Math.atan2(q.x,q.z); s.fn(t*s.spd+.1, b).sub(a).normalize(); let turn = Math.atan2(b.x,b.z)-yaw; turn = Math.atan2(Math.sin(turn),Math.cos(turn)); s.m.rotation.set(-Math.asin(q.y), yaw, -turn*3.5); } } };
 }
