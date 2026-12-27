@@ -1,5 +1,6 @@
 // Instanced scenery: plants, coral, crystals, glowing life and the temple.
 import * as THREE from 'three';
+import { modelGeo, modelMap, BUMP } from './models.js';
 import { TEMPLE, rng } from './world.js';
 import { INSTANCE, material } from './shaders.js';
 
@@ -106,12 +107,35 @@ const MAT = {
       float d = distance(vW,cameraPosition); gl_FragColor = vec4(vC*(bead*wave*1.1 + .07)*uGlow*exp(-d*.045), 1.); }` }),
 };
 
+// The tide pool crabs come in two designs. To go back to the first one everywhere, set this to 'classic' (or try it with ?crabs=classic).
+const CRABS = new URLSearchParams(location.search).get('crabs') ?? 'sculpted';
+const crabMaterial = (map, nor) => material({ uniforms: { uMap: { value: map }, uNor: { value: nor } }, defines: nor ? { BUMPY: 1 } : {},
+  vertex: 'varying vec2 vUv;' + VERT(FADE + `float part = floor(aTag*4.+.02), k = clamp((aTag*4.-part)/.9,0.,1.); vUv = uv;   // 1 legs, 2 claws, 3 eyes
+      float cu = uTime*(.16+.10*iSeed) + iSeed*17., ck = floor(cu), cf = smoothstep(0.,.22,fract(cu)), go = step(fract(cu),.22), side = sign(position.x);
+      float x0 = fract(sin(ck*12.99+iSeed*78.)*4375.), x1 = fract(sin((ck+1.)*12.99+iSeed*78.)*4375.), tuck = clamp(exp(-3.*dot(iPos-uHandA.xyz,iPos-uHandA.xyz)) + exp(-3.*dot(iPos-uHandB.xyz,iPos-uHandB.xyz)),0.,1.);
+      if (part == 1.) p.y += iScl.y*.11*go*k*max(0.,sin(uTime*24. + floor(position.z*3.+.5)*2.1 + side*1.6));
+      if (part == 2.) { float wv = max(0.,sin(uTime*2.2+iSeed*20.+step(0.,position.x)*1.6))*(1.-go); p.y += iScl.y*k*(.13*wv + .20*tuck); p.x += iScl.x*side*k*.05*sin(uTime*4.4+iSeed*20.)*wv; }
+      if (part == 3.) p.x += iScl.x*k*.035*sin(uTime*1.1+iSeed*31.);
+      p.x += (mix(x0,x1,cf)-.5)*.42; p.y += iScl.y*(go*.02*sin(uTime*48.) + .012*(1.-go)*sin(uTime*1.9+iSeed*9.)*step(.3,position.y)); w = qrot(iQuat,p)*(1.-smoothstep(uFar*.45,uFar*.55,distance(iPos,cameraPosition)));`),
+  fragment: 'uniform sampler2D uMap,uNor; varying vec2 vUv;' + BUMP + lit(`
+      #ifdef BUMPY
+      N = bump(uNor,N,vW,vUv,1.);
+      #endif
+      vec3 px = texture2D(uMap,vUv).rgb; float hi = max(px.r,max(px.g,px.b)), sat = 1.-min(px.r,min(px.g,px.b))/max(hi,.01), lum = dot(px,vec3(.3,.6,.1));      // the painted shell takes this crab's own colour; cream and eyes stay
+      alb = mix(px*.8, vC*vC*(.16+2.5*lum), smoothstep(.62,.88,sat)*smoothstep(.03,.12,hi)); alb += .12*texture2D(uCaust, vP.xz*1.4+vS).r*step(.45,vP.y)*alb;
+      emi = alb*v.rgb*.4 + vec3(1.1)*(1.-smoothstep(.04,.10,hi))*step(.2,vP.z)*smoothstep(.028,.020,length(vP.xy-vec2(sign(vP.x)*.164+.026,.835)));`, '.45') });
+async function sculptCrabs(meshes, lite) {
+  const [near, far, map, nor] = await Promise.all([modelGeo(lite ? 'crab-lite' : 'crab'), lite ? null : modelGeo('crab-far'), modelMap('crab', true), lite ? null : modelMap('crab-n')]), mat = crabMaterial(map, nor);
+  const wear = (old, src) => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, old.attributes, src.attributes); g.instanceCount = old.instanceCount; g.boundingSphere = old.boundingSphere; return g; };
+  for (const m of meshes) { const old = m.geometry; m.geometry = wear(old, near); if (far) m.userData.lod = [m.geometry, wear(old, far)]; m.material = mat; }
+}
+
 function blocks(all, n, size = 18) {                // split instances into blocks so hidden ones can be skipped
   const m = new Map(); for (let i = 0; i < n; i++) { const k = [0,1,2].map(a => Math.floor(all[i*14+a]/size)).join(); (m.get(k) || m.set(k,[]).get(k)).push(i); }
   return [...m.values()].map(ids => { const d = new Float32Array(ids.length*14); ids.forEach((i,j) => d.set(all.subarray(i*14,i*14+14), j*14)); return d; });
 }
 export function buildScenery({ head, view }, lite = false) {
-  const group = new THREE.Group(), geo = {}, far = {}, mat = {};
+  const group = new THREE.Group(), geo = {}, far = {}, mat = {}, crabs = [];
   for (const [key, { n: total, at }] of Object.entries(head.inst)) for (const data of blocks(view(Float32Array, at, total*14), total)) {
     const kind = key.split(':')[0], n = data.length/14, box = new THREE.Box3(); for (let i = 0; i < n; i++) box.expandByPoint(V(data[i*14],data[i*14+1],data[i*14+2]));
     const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += kind === 'palm' ? 7 : 5; let m;
@@ -119,8 +143,9 @@ export function buildScenery({ head, view }, lite = false) {
     else { const ib = new THREE.InstancedInterleavedBuffer(data, 14, 1), make = src => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, src.attributes); g.instanceCount = n; [['iPos',3,0],['iQuat',4,3],['iScl',3,7],['iCol',3,10],['iSeed',1,13]].forEach(([a,s,o]) => g.setAttribute(a, new THREE.InterleavedBufferAttribute(ib, s, o))); g.boundingSphere = ball; return g; };
       const g = make(geo[kind] ??= GEO[kind](lite)); m = new THREE.Mesh(g, mat[kind] ??= MAT[kind]()); if (kind === 'strand') m.renderOrder = 20;
       if (!lite && GEO[kind].length) m.userData.lod = [g, make(far[kind] ??= GEO[kind](true))]; }   // simpler shapes in the distance
-    m.geometry.boundingSphere = ball; m.userData.cull = { c: ball.center.clone(), r: ball.radius, reach: SMALL.includes(kind) ? .55 : 1 }; group.add(m);
+    m.geometry.boundingSphere = ball; m.userData.cull = { c: ball.center.clone(), r: ball.radius, reach: SMALL.includes(kind) ? .55 : 1 }; group.add(m); if (kind === 'crab') crabs.push(m);
   }
+  if (CRABS !== 'classic') sculptCrabs(crabs, lite).catch(e => console.warn(e));
   group.add(temple()); return group;
 }
 
