@@ -108,14 +108,14 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/shaders.js`, `src/effects.js`, `src/textures.js` | Water, light, surface, dust, patterns |
 | `src/book.js` | Creature book: the page, the animals, what counts as a meeting |
 | `src/friends.js` | Treasures you can see: trail, dolphin friend, manta ride |
-| `src/caves.js` | What stands in the hidden caves |
+| `src/caves.js` | What stands in the hidden caves: the lost ship, lantern and octopus |
 | `src/audio.js` | Sound and music, all made by code |
 | `tools/bake.mjs` | Builds the cave files, and plants the scenery |
 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `headsets.cjs "Quest 2"` and `"Quest 3"`. For the hidden caves: `caves`, `caves lite`, `caves-view`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `headsets.cjs "Quest 2"` and `"Quest 3"`. For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -163,7 +163,7 @@ Add these to the web address.
 - Places that inspire us: the Nā Pali Coast (Kauaʻi) and Kealakekua Bay, by the Captain Cook monument (Hawaiʻi). Names to be confirmed
 - Stay close to the caves, which are the heart of the game. Sea caves could link the two
 
-- **A hidden second cave system** (dug, still bare, only with `?caves`: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)). Among the crabs and tide pools of the Tide Garden, a diver who searches hard enough finds a small tunnel of water in the ground. Going through it leads into a second underwater cave system
+- **A hidden second cave system** (dug, with its ship in place, only with `?caves`: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)). Among the crabs and tide pools of the Tide Garden, a diver who searches hard enough finds a small tunnel of water in the ground. Going through it leads into a second underwater cave system
 - The same idea, a secret way through that rewards careful looking, could be used wherever it suits best; some places will be more suitable than others
 
 **To find out**
@@ -177,6 +177,7 @@ Add these to the web address.
 
 | Date | Change |
 |---|---|
+| Dec 27, 2026 | The whole lost ship stands in the hidden cavern (`?caves`): stern, mast, wheel, lantern, lit lamps, a hull you can swim into, and an octopus that watches you. The normal game is unchanged |
 | Dec 27, 2026 | Notes from playing, and the magical look added to the principles; the game itself is unchanged |
 | Dec 27, 2026 | The lost ship's bow, as a test, in the hidden cavern (`?caves`) |
 | Dec 27, 2026 | Hidden caves dug behind `?caves`: pool, squeeze, starry grotto, drop, cavern and slide. The normal game is unchanged |

@@ -39,9 +39,9 @@ async function main() {
   const data = await loadCave(p => { $('bar').style.transform = `scaleX(${p})`; }, (CAVES ? 'caves' : 'cave') + (older ? '-lite.dat' : '.dat')), { group, sdf } = buildCave(data); scene.add(group);
   const scenery = buildScenery(data, older), fish = buildFish(sdf, data, older), jellies = buildJellies(sdf), swim = buildSwimmers(sdf, older), shafts = buildShafts(sdf), dust = buildDust(), bubbles = buildBubbles(), pearls = buildPearls(data.head.pearls, sdf), beam = buildBeam(), vig = buildVignette();
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
-  if (CAVES) scene.add(buildHiddenCaves(sdf, older));
+  const lair = CAVES && buildHiddenCaves(sdf, older); if (lair) scene.add(lair);
   const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); }); const look = makeVisibility(data,cullable);
-  const player = new Player(renderer, scene, camera, sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
+  const player = new Player(renderer, scene, camera, lair ? lair.userData.solid : sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
   const mermaid = buildMermaids(sdf, player.curve, () => audio.siren(ZONES[Math.max(0,zone)].chord), p => bubbles.emit(p,3,.12), older); scene.add(mermaid.mesh);
 
   const trail = buildTrail(), friend = buildDolphinFriend(sdf, older), ride = buildRide(older), spotter = buildSpotter({ sdf, swim, fish, jellies, scenery, mermaid }); scene.add(trail.mesh, friend.group, ride.group);
@@ -141,6 +141,7 @@ async function main() {
     glow += ((finale ? 2.1 : 1)*(player.torch ? .9 : 1.15)-glow)*Math.min(1,dt*.6); U.uGlow.value = glow; dust.userData.u.uBio.value = w[3]+w[2]*.25+finale*.6;
 
     const range = LEVELS[level].far*(1+w[5]*.27)*(player.head.y > 0 ? 1.3 : 1); U.uFar.value = range; look(player.head); for (const o of cullable) { const { seen, cull, lod } = o.userData, gap = cull.c.distanceTo(player.head)-cull.r, turn = gap+(o.userData.closer ?? 0); o.visible = seen && gap < range*(cull.reach ?? 1); if (lod && o.visible) { const near = o.geometry === lod[0]; if (near ? turn > 2 || level >= (o.userData.nearTo ?? 1) : turn < 0 && level < (o.userData.nearTo ?? 1)) o.geometry = lod[near ? 1 : 0]; } } scenery.userData.touch(dt, started ? player.hands.map(h => h.world) : [], i => { player.hands[i].src?.gamepad?.hapticActuators?.[0]?.pulse?.(.25,60); meet('anem'); }); swim.update(t,player.head,range+10); if (started && (cave < .3 || mermaid.mesh.visible)) mermaid.update(dt,player.head,Vt.set(0,0,-1).applyQuaternion(player.quat));
+    if (cave > 0) lair.userData.update(dt,player.head);
     if (started) { spotter.update(dt,player.head,player.fwd,life.met,meet); if (xr) readBook(dt); } showNotes(dt,xr); treasures(dt,xr);
     for (const p of pearls.items) { if (p.found) { const u = p.u.uK; if (u.value > 0) { u.value -= dt*.9; p.u.uC.value.lerp(player.head,dt*2.5); } else p.o.visible = false; continue; } p.pos.y = p.home.y+Math.sin(t*.8+p.i)*.12; p.u.uC.value.copy(p.pos); const d = p.pos.distanceTo(player.head); p.o.visible = d < 55; if (started && (d < 1.25 || player.hands.some(h => h.src && h.world.distanceTo(p.pos) < .4))) collect(p); }
     if (started) { breathT -= dt; if (breathT < 0) { breathIn = !breathIn; if (breathIn) { audio.inhale(); breathT = 2.6; } else { audio.exhale(); if (!wasAir) bubbles.emit(Vt.set(0,-.22,-.22).applyQuaternion(player.quat).add(player.head),9,.05); breathT = 3.6; } } if ((whaleT -= dt) < 0) { whaleT = 50+Math.random()*50; if (w[5] > .2 || finale) audio.whale(); } if ((wristT -= dt) < 0) { wristT = .3; if (xr) drawWrist(); hud(); } }

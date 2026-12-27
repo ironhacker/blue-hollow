@@ -32,6 +32,16 @@ export const SECRET = {
   cavern: { c: [-8,-33,68], r: [13,12.5,18], floor: -44.5 },
   slide: [[-6,-39.5,81,2.4],[-3,-43,88,2.2],[4,-48,88,2.1],[6.5,-53,80,2.1],[2,-55.5,70,2.1],[-5,-55.5,61,2.1],[-4,-52.5,52.5,2.1],[3,-47.5,50,2.1],[8.5,-42.5,55,2.1],[12,-39,62,2.2],[18,-37,67,2.6]],
 };
+// The lost ship: where its middle rests, and its lean (pitch, yaw, roll). Its lamps, in its own frame, light the cavern in the bake.
+export const SHIP = { at: [-8,-45.4,68], rot: [-.05,Math.PI+.12,.12], lamps: [
+  { p: [0,2.9,-9.9], c: [3.0,1.4,.45], r: 13 }, { p: [.2,2.6,-1.2], c: [1.5,.80,.30], r: 11 }, { p: [0,4.5,3.3], c: [2.0,1.15,.45], r: 11 }, { p: [1.7,5.5,-3.5], c: [1.1,.62,.25], r: 9 }, { p: [-1.7,5.5,-3.5], c: [1.1,.62,.25], r: 9 }, { p: [0,3.2,11.6], c: [1.3,.85,.42], r: 8 }] };
+export function shipPoint([x, y, z]) {               // ship frame to world: roll, then pitch, then yaw
+  const [a, b, c] = SHIP.rot; [x, y] = [x*Math.cos(c)-y*Math.sin(c), x*Math.sin(c)+y*Math.cos(c)]; [y, z] = [y*Math.cos(a)-z*Math.sin(a), y*Math.sin(a)+z*Math.cos(a)]; [x, z] = [x*Math.cos(b)+z*Math.sin(b), z*Math.cos(b)-x*Math.sin(b)];
+  return [x+SHIP.at[0], y+SHIP.at[1], z+SHIP.at[2]];
+}
+export function shipLocal(p) {                       // and back again
+  const [a, b, c] = SHIP.rot; let [x, y, z] = p.map((v,i) => v-SHIP.at[i]); [x, z] = [x*Math.cos(b)-z*Math.sin(b), z*Math.cos(b)+x*Math.sin(b)]; [y, z] = [y*Math.cos(a)+z*Math.sin(a), z*Math.cos(a)-y*Math.sin(a)]; [x, y] = [x*Math.cos(c)+y*Math.sin(c), y*Math.cos(c)-x*Math.sin(c)]; return [x, y, z];
+}
 if (CAVES) ZONES.push(
   { name: 'The Starry Grotto', line: 'A pocket of air, and a sky of its own', carve: false,
     c: [-9,-1,70], r: [11,8,11], floor: -5.4, fog: [.075,.026,.020], chord: [146.8,220,293.7,370], exposure: 1.15, haze: .5, fill: [.002,.008,.015] },

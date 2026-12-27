@@ -3,9 +3,9 @@
 //   node tools/bake.mjs [cellSize=0.45] [rays=64] [file=cave.dat]
 // With CAVES=1 it also digs the hidden caves (see SECRET in src/world.js). Everything else is planted first, on the
 // undisturbed rock, so the rest of the game comes out the same.
-import { writeFileSync } from 'node:fs';
-import { gzipSync } from 'node:zlib';
-import { SUN, GRID, ZONES, ROUTE, SHAFTS, TEMPLE, COVE, LIGHT_SCALE, CAVES, SECRET, inSecretBox, tubeDepth, norm, surfacePoint, zoneWeights, rng } from '../src/world.js';
+import { writeFileSync, readFileSync } from 'node:fs';
+import { gzipSync, gunzipSync } from 'node:zlib';
+import { SUN, GRID, ZONES, ROUTE, SHAFTS, TEMPLE, COVE, LIGHT_SCALE, CAVES, SECRET, SHIP, shipPoint, shipLocal, inSecretBox, tubeDepth, norm, surfacePoint, zoneWeights, rng } from '../src/world.js';
 
 const H = +(process.argv[2] || 0.45), RAYS = +(process.argv[3] || 64);
 const R = rng(20077), T0 = Date.now();
@@ -293,6 +293,7 @@ if (CAVES) {
   const n3 = sow(60, .7, (p,n) => inTube(p,S.drop) && p[1] < -6 && p[1] > -23, (p,n) => { plant('star', 8, off(p,n,.08), n, .5+Q()*.6, WORM[Q()*3|0]); if (Q() < .35) lights.push({ p: off(p,n,.8), c: [.07,.18,.32], r: 8 }); });
   const n4 = sow(150, .7, (p,n) => inTube(p,S.slide) && p[0] < 12 && p[1] < -41, (p,n) => { plant('star', 8, off(p,n,.08), n, .5+Q()*.8, WORM[Q()*3|0]); if (Q() < .35) lights.push({ p: off(p,n,.8), c: [.05,.22,.28], r: 8 }); });
   const n5 = sow(260, .5, (p,n) => p[1] > -30 && p[1] < -21 && n[1] < -.2 && !inTube(p,S.drop), (p,n) => { plant('star', 8, off(p,n,.12), n, 1+Q()*Q()*2.4, WORM[Q()*3|0]); if (Q() < .12) lights.push({ p: off(p,n,1.2), c: [.22,.58,.85], r: 15 }); });
+  for (const l of SHIP.lamps) lights.push({ ...l, p: shipPoint(l.p) });
   log('hidden caves', near.length, 'verts; glow-worms', n1, n2, n3, n4, n5);
 }
 
@@ -331,6 +332,11 @@ const fillAt = p => { const w = zoneWeights(p); return [0,1,2].map(k => ZONES.re
 for (let v = 0; v < nv; v++) { const f = fillAt(P[v]), u = .55+.45*Nrm[v][1]; for (let k = 0; k < 3; k++) Ind[v*3+k] += f[k]*(.6+u)*(.3+.7*AO[v])*2.2; }
 // denoise along mesh edges
 const Lgt = Ind.map((x,i) => x+Loc[i]); for (let it = 0; it < 2; it++) { const s = Lgt.slice(), c = new Float32Array(nv).fill(1); for (const q of quads) for (let e = 0; e < 4; e++) { const a = q[e], b = q[(e+1)&3]; for (let k = 0; k < 3; k++) { s[a*3+k] += Lgt[b*3+k]; s[b*3+k] += Lgt[a*3+k]; } c[a]++; c[b]++; } for (let v = 0; v < nv; v++) for (let k = 0; k < 3; k++) Lgt[v*3+k] = s[v*3+k]/c[v]; }
+
+if (CAVES) {                                         // the ship stands in soft shadow: darker the nearer the wood, and under her
+  const b = gunzipSync(readFileSync(new URL('../assets/ship-solid.dat', import.meta.url))), o = [0,4,8,12].map(i => b.readFloatLE(i)), n = [16,20,24].map(i => b.readUInt32LE(i));
+  for (let v = 0; v < nv; v++) { const q = shipLocal(P[v]).map((x,i) => Math.round((x-o[i])/o[3])); if (q.some((x,i) => x < 0 || x >= n[i])) continue; let s = 0, m = 0; for (const u of [0,1,2,3]) if (q[1]+u < n[1]) { s += Math.min(1,b[28+q[0]+(q[1]+u)*n[0]+q[2]*n[0]*n[1]]/150/1.5); m++; } const k = .30+.70*(s/m)**1.3; for (let c = 0; c < 3; c++) Lgt[v*3+c] *= k; }
+}
 
 // ---------- light volume: what the water itself glows with ----------
 const VH = 3, VN = [0,1,2].map(i => Math.ceil((GRID.max[i]-GRID.min[i])/VH)+1), VT = VN[0]*VN[1]*VN[2], Vol = new Float32Array(VT*4), Has = new Uint8Array(VT);

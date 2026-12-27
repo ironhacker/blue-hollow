@@ -1,13 +1,13 @@
 # Hidden caves: handoff
 
-Written Dec 27, 2026. Read [GAME.md](../GAME.md) first, then this. **The caves are dug, but still bare, and only appear with `?caves`.** The creature book and treasures are finished and live.
+Written Dec 27, 2026. Read [GAME.md](../GAME.md) first, then this. **The caves are dug and the lost ship stands in them. They only appear with `?caves`.** The creature book and treasures are finished and live.
 
 ## Where it stands
 
 - **Asked for:** in the Tide Garden, a diver who searches hard enough finds a small tunnel of water in the ground, leading to a second underwater cave system.
 - **Chosen (Dec 27, 2026):** several clues for the pool; the ship, if the bow test looks good (the stone dragon is the fallback); golden pearls and the captain's lantern as the prize.
 - **Dug:** all five parts exist behind `?caves` and can be swum from end to end: pool, squeeze, grotto with air, drop, empty cavern, slide. The normal game's cave file is unchanged, byte for byte.
-- **Bow made and standing in the cavern** (`src/caves.js`), from [ship-bow.jpg](ship-bow.jpg). Seen in a headset and loved: **the ship is chosen**. The balance is now 280 credits.
+- **The whole ship is made and in place** (Dec 27, 2026): bow, stern, mast, wheel, lantern and octopus from Tripo, and the broken middle of the hull from code. It is solid, its lamps are lit, and you can swim into the hull from above or through the hole in its right-hand side. The octopus moves its arms, turns to look at you and brightens as you come near. **80 Tripo credits are left**, enough for two do-overs; none was needed so far.
 - **Live since Dec 27, 2026**, behind `?caves`: https://ironhacker.github.io/blue-hollow/?caves
 - **Tried in a headset:** the way in, as far as the ship. No word yet on the comfort of the squeeze or the slide. The manta ride has not been tried.
 
@@ -38,7 +38,12 @@ The Tripo balance was 320 credits on Dec 27, 2026, at 40 a model. Tripo models a
 
 That is 240, leaving 80 for two do-overs. Broken planks, sand and coral can hide the joins.
 
-**The bow** is 8.5 m long, 4.6 m wide and open at the back, so the coded middle of the hull can join on there. Its steps: `submit.sh bow`, `fetch.py bow` (Tripo's site refuses plain `curl` downloads; this uses their own SDK), `prep-ship.mjs`, `pack-ship.py`. **Ask before spending more Tripo credits.**
+**How it was done.** Pictures: [bow](ship-bow.jpg), [stern](ship-stern.jpg), [mast](ship-mast.jpg), [wheel](ship-wheel.jpg), [lantern](ship-lantern.jpg), [octopus](ship-octopus.jpg). For each: `submit.sh <part>`, `fetch.py <part>` (Tripo's site refuses plain `curl` downloads; this uses their own SDK), `prep-ship.mjs <part>`. Then `pack-ship.py <assets folder>` packs them all, builds the middle of the hull from planks painted with the stern's own wood, and writes `ship-solid.dat`, the shape the diver bumps into. **Ask before spending more Tripo credits.**
+
+- The ship is about 20 m long. Where she lies, how she leans and where her lamps are is `SHIP` in `src/world.js`. Her parts are placed in `src/caves.js`; if one moves, move it in `PLACE` in `pack-ship.py` too, and pack again.
+- Her lamplight and soft shadow are baked, so **bake the caves again after moving her or her lamps**.
+- In her pictures, blue near zero means "this glows". Everything else is kept above that.
+- `tools/dev/ship.cjs` (add `lite`) checks that she is solid and that you can get in and out. She adds about 4.3 MB to download, 1.4 MB on Quest 2, only with `?caves`.
 
 ## Building it
 
@@ -70,14 +75,15 @@ Measured: 1 MB more to download (15.4 MB instead of 14.4). The caves draw less t
 
 Still to do that is easy to forget:
 
-- You can swim through the bow's planks: it has no solid shape yet.
-- The ship is dark without the torch. Its own lamps should light it.
+- The lantern stands in the hull but cannot be picked up yet, and the golden pearls are not made.
+- The octopus is not in the creature book, and does not answer to touch.
+- The cavern has no fish yet.
 - The pool is simply open. It should look like any other pool until touched, and stay open once found.
 - The slide's exit is a visible hole at Ocean's Edge; decide whether to disguise it, and what happens to someone who swims up it.
 - The names The Starry Grotto and The Lost Ship show on entering; the start screen and the tour do not mention them.
 
 ## Start here
 
-1. Get the pictures approved, then make their models (40 credits each): [stern](ship-stern.jpg), [mast](ship-mast.jpg), [wheel](ship-wheel.jpg), [lantern](ship-lantern.jpg), [octopus](ship-octopus.jpg). Only seven of the octopus's arms show; count them on the model.
+1. Ask how the finished ship looks in a headset: its size, brightness, and whether swimming into the hull is comfortable.
 2. Ask how the squeeze and the slide felt in a headset, at `?caves`.
 3. Hide the pool: the plug that opens on touch, then the clues (glow, bubbles, crabs).
