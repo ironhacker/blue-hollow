@@ -8,6 +8,7 @@ import { buildScenery, POINT_SCALE } from './scenery.js';
 import { buildFish, buildJellies, buildSwimmers } from './fauna.js';
 import { buildShafts, buildDust, buildBubbles, buildPearls, buildBeam, buildVignette } from './effects.js';
 import { Player } from './player.js';
+import { buildHiddenCaves } from './caves.js';
 import { buildBook, buildSpotter, CREATURES, TREASURES, TORCHES } from './book.js';
 import { buildTrail, buildDolphinFriend, buildRide } from './friends.js';
 import * as audio from './audio.js';
@@ -38,6 +39,7 @@ async function main() {
   const data = await loadCave(p => { $('bar').style.transform = `scaleX(${p})`; }, (CAVES ? 'caves' : 'cave') + (older ? '-lite.dat' : '.dat')), { group, sdf } = buildCave(data); scene.add(group);
   const scenery = buildScenery(data, older), fish = buildFish(sdf, data, older), jellies = buildJellies(sdf), swim = buildSwimmers(sdf, older), shafts = buildShafts(sdf), dust = buildDust(), bubbles = buildBubbles(), pearls = buildPearls(data.head.pearls, sdf), beam = buildBeam(), vig = buildVignette();
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
+  if (CAVES) scene.add(buildHiddenCaves(sdf, older));
   const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); }); const look = makeVisibility(data,cullable);
   const player = new Player(renderer, scene, camera, sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
   const mermaid = buildMermaids(sdf, player.curve, () => audio.siren(ZONES[Math.max(0,zone)].chord), p => bubbles.emit(p,3,.12), older); scene.add(mermaid.mesh);
