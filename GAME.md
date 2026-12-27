@@ -112,7 +112,8 @@ Tips: paint anything that should come in many colours in one strong orange with 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `headsets.cjs "Quest 2"` and `"Quest 3"`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `headsets.cjs "Quest 2"` and `"Quest 3"`. For the hidden caves: `caves`, `caves lite`, `caves-view`.
+   The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
 4. Update this document and the README.
@@ -128,6 +129,7 @@ Add these to the web address.
 | `?crabs=classic` | The original crabs, a favourite. `CRABS` in `src/scenery.js` brings them back for everyone |
 | `?coral=classic` | The earlier, simpler coral shapes, in the new gardens |
 | `?lite` | The Quest 2 version |
+| `?caves` | The hidden caves, unfinished: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
 | `?q=0` to `?q=3` | Fixed starting detail, finest to lightest |
 
 ## 7. Next
@@ -144,7 +146,7 @@ Add these to the web address.
 - Places that inspire us: the Nā Pali Coast (Kauaʻi) and Kealakekua Bay, by the Captain Cook monument (Hawaiʻi). Names to be confirmed
 - Stay close to the caves, which are the heart of the game. Sea caves could link the two
 
-- **A hidden second cave system** (planned, not built: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)). Among the crabs and tide pools of the Tide Garden, a diver who searches hard enough finds a small tunnel of water in the ground. Going through it leads into a second underwater cave system
+- **A hidden second cave system** (dug, still bare, only with `?caves`: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)). Among the crabs and tide pools of the Tide Garden, a diver who searches hard enough finds a small tunnel of water in the ground. Going through it leads into a second underwater cave system
 - The same idea, a secret way through that rewards careful looking, could be used wherever it suits best; some places will be more suitable than others
 
 **To find out**
@@ -158,6 +160,7 @@ Add these to the web address.
 
 | Date | Change |
 |---|---|
+| Dec 27, 2026 | Hidden caves dug behind `?caves`: pool, squeeze, starry grotto, drop, cavern and slide. The normal game is unchanged |
 | Dec 27, 2026 | Plan and handoff for the hidden caves; the game itself is unchanged |
 | Dec 27, 2026 | Creature book with 18 animals; treasures at 3, 7, 10 and 14 pearls |
 | Dec 27, 2026 | 36 more large anemones near the route at Ocean's Edge and the Tide Garden, with clownfish; hidden cave idea recorded |

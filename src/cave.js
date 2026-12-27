@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { GRID, SHAFTS, SUN, surfacePoint } from './world.js';
+import { GRID, SHAFTS, SUN, CAVES, SECRET, surfacePoint } from './world.js';
 import { U, material } from './shaders.js';
 
 export async function loadCave(onProgress, file = 'cave.dat') {
@@ -82,6 +82,7 @@ export function buildCave({ head, view }) {
     vertex: `varying vec3 vW; void main() { vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragment: /* glsl */`varying vec3 vW;
       void main() {
+        ${CAVES ? 'if (vW.x < 9. && vW.z < 97.) discard;' : ''}
         vec2 q = vW.xz; float t = uTime;
         if (cameraPosition.y > 0.) {                      // from the air: clear at your feet, sky towards the horizon
           float far = distance(vW,cameraPosition), soft = 1./(1.+far*.05); vec2 r = (texture2D(uDetail, q*.05 + t*.012).rg + texture2D(uDetail, q*.083 - vec2(t*.014,-t*.010)).gr - 1.)*soft; r += .02*soft*vec2(cos(q.x*1.7+t*1.4+q.y*.6), cos(q.y*1.5-t*1.2+q.x*.5));
@@ -104,6 +105,17 @@ export function buildCave({ head, view }) {
         gl_FragColor = vec4(finish(applyWater(col, vW)), 1.);
       }` });
   { const m = new THREE.Mesh(new THREE.PlaneGeometry(700,400,1,1).rotateX(Math.PI/2), surf); m.position.set(33,0,267); m.renderOrder = 10; group.add(m); }
+  if (CAVES) {                                         // still black water in the grotto, holding a reflection of its glow-worms
+    const { c, r } = SECRET.grotto, m = new THREE.Mesh(new THREE.CircleGeometry(r[0]+2.5, 48).rotateX(Math.PI/2), material({ side: THREE.DoubleSide, transparent: true,
+      vertex: `varying vec3 vW; void main() { vec4 w = modelMatrix*vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+      fragment: /* glsl */`varying vec3 vW;
+        vec3 worms(vec3 d) { vec2 q = d.xz/(abs(d.y)+.35)*7., i = floor(q), f = fract(q)-.5; float h = fract(sin(dot(i,vec2(127.1,311.7)))*43758.5), k = fract(h*57.3); vec2 o = vec2(h,k)*.6-.3;
+          return vec3(.30,.75,1.)*step(.55,h)*exp(-dot(f-o,f-o)*60.)*(.5+.5*sin(uTime*(.5+k)+h*40.))*smoothstep(.05,.4,abs(d.y)); }
+        void main() { float t = uTime; vec2 q = vW.xz, r = texture2D(uDetail, q*.05 + t*.006).rg + texture2D(uDetail, q*.083 - vec2(t*.007,-t*.005)).gr - 1.;
+          bool dry = cameraPosition.y > 0.; vec3 n = vec3(r.x*.05, dry ? 1. : -1., r.y*.05), v = normalize(vW-cameraPosition); n = normalize(n); vec3 h = reflect(v,n); float F = .05 + .95*pow(1.-max(dot(-v,n),0.),4.5);
+          if (dry) { vec3 c = vol(vW+vec3(h.x,abs(h.y),h.z)*3.).rgb*.5 + worms(h)*1.6*uGlow; gl_FragColor = vec4(finish(c), clamp(F+.18,0.,1.)); return; }
+          vec3 o = refract(v,n,1.333), mirror = vol(vW+h*4.).rgb*vec3(.3,.62,.75), c = dot(o,o) > .1 ? mix(vol(vW+vec3(0.,2.,0.)).rgb*.6 + worms(normalize(o))*2.2*uGlow, mirror, pow(1.-clamp(dot(normalize(o),-n),0.,1.),4.)) : mirror;
+          gl_FragColor = vec4(finish(applyWater(c,vW)),1.); }` })); m.position.set(c[0],0,c[2]); m.renderOrder = 10; m.userData.cull = { c: new THREE.Vector3(...c), r: r[0]+2.5 }; group.add(m); }
   for (const s of SHAFTS) { const p = surfacePoint(s), m = new THREE.Mesh(new THREE.CircleGeometry(s.r + (s.zone ? 2 : 7), 40).rotateX(Math.PI/2), surf); m.position.set(p[0], 0, p[2]); m.renderOrder = 10; group.add(m); }
   return { group, sdf: makeSDF(head.sdf.n, view(Int8Array, head.sdf.at, head.sdf.n[0]*head.sdf.n[1]*head.sdf.n[2])) };
 }

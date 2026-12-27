@@ -7,13 +7,13 @@ export const U = {
   uTime: { value: 0 }, uVol: { value: null }, uVolMin: { value: new THREE.Vector3(...GRID.min) }, uVolInv: { value: new THREE.Vector3() },
   uFogK: { value: new THREE.Vector3(.085, .026, .021) }, uTorchPos: { value: new THREE.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new THREE.Vector3(0, 0, -1) }, uTorchCol: { value: new THREE.Vector3(1, .90, .74) },
   uGlow: { value: 1 }, uCaust: { value: null }, uDetail: { value: null }, uSunDir: { value: new THREE.Vector3(...SUN) }, uHead: { value: new THREE.Vector3() },
-  uHandA: { value: new THREE.Vector4(0, -999, 0, 0) }, uHandB: { value: new THREE.Vector4(0, -999, 0, 0) }, uFine: { value: 1 }, uExp: { value: 1 }, uHaze: { value: 1 }, uFar: { value: 74 }, uLite: { value: 0 },
+  uHandA: { value: new THREE.Vector4(0, -999, 0, 0) }, uHandB: { value: new THREE.Vector4(0, -999, 0, 0) }, uFine: { value: 1 }, uExp: { value: 1 }, uHaze: { value: 1 }, uFar: { value: 74 }, uLite: { value: 0 }, uCave: { value: 0 },
   uTouch: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) },   // touched anemones: where, and how far closed
 };
 
 export const COMMON = /* glsl */`
 precision highp sampler3D;
-uniform float uTime, uGlow, uFine, uExp, uHaze, uFar, uLite; uniform sampler3D uVol; uniform vec3 uVolMin, uVolInv, uFogK, uTorchDir, uTorchCol, uSunDir, uHead;
+uniform float uTime, uGlow, uFine, uExp, uHaze, uFar, uLite, uCave; uniform sampler3D uVol; uniform vec3 uVolMin, uVolInv, uFogK, uTorchDir, uTorchCol, uSunDir, uHead;
 uniform vec4 uTorchPos, uHandA, uHandB; uniform sampler2D uCaust, uDetail;
 vec4 vol(vec3 p) { vec4 c = texture(uVol, (p - uVolMin) * uVolInv); return vec4(c.rgb * c.rgb * ${LIGHT_SCALE.toFixed(1)}, c.a); }
 vec3 openSea(vec3 d) { float t = smoothstep(-.8, .95, d.y); return mix(vec3(.004,.045,.14), vec3(.10,.55,.86), t*t); }
@@ -36,7 +36,7 @@ vec3 distance_(vec3 d) {
 vec3 applyWater(vec3 col, vec3 wp) {
   vec3 a = cameraPosition, d = wp - a; float l;
   if (a.y > 0.) {                                    // looking from the air: only the stretch below the surface is water
-    if (wp.y >= 0.) { l = length(d); return mix(col, vec3(1.9,2.6,3.2), 1.-exp(-l*.003)); }
+    if (wp.y >= 0.) { l = length(d); return mix(col, vec3(1.9,2.6,3.2), (1.-exp(-l*.003))*(1.-uCave)); }
     a += d*(a.y/(a.y - wp.y)); d = wp - a; l = length(d); vec3 k = uFogK*.8; return (col*exp(-k*l) + vol(a + d*.6).rgb*vec3(.22,.80,1.)*(1.-exp(-l*.045)))*(1. + .9*smoothstep(0.,2.5,l));
   }
   l = length(d);

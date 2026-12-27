@@ -21,8 +21,35 @@ export const ZONES = [
     c: [33, -4, 90], r: [24, 9, 17], floor: .28, fog: [0.070, 0.022, 0.016], chord: [130.8, 196, 261.6, 329.6], exposure: 0.8, haze: .5, fill: [0, 0, 0] },
 ];
 export const COVE = { x: 33, z: 90, pools: [[17,84,1.9],[21,79,1.6],[26,76.5,2.1],[33,75.5,1.7],[40,77,2.2],[46,80.5,1.7],[50,85.5,2.0],[14.5,89.5,1.5],[52,91,1.6],[29.5,74,1.1],[44,76,1.2]] };
+
+// The hidden caves, kept out of the normal game until they are finished: ?caves in the web address, or CAVES=1 for the baker.
+// Everything about them is in this block; the rest of the world is the same with or without it.
+export const CAVES = globalThis.location ? new URLSearchParams(location.search).has('caves') : !!globalThis.process?.env.CAVES;
+export const SECRET = {
+  squeeze: [[14.5,.6,89.5,1.6],[14,-2.5,89.2,1.75],[11.2,-5.2,87,1.8],[6.5,-6.4,83.5,1.75],[1,-6.4,79.5,1.75],[-3.5,-5,75.5,1.9],[-7,-3.4,72,2.2]],
+  grotto: { c: [-9,0,70], r: [9.5,6.4,9.5], floor: -5.4 },
+  drop: [[-8.5,-4,67,2.6],[-6,-10,64,2.3],[-6.5,-15,61,2.4],[-9.5,-20,62,2.5],[-8.5,-26,66,3]],
+  cavern: { c: [-8,-33,68], r: [13,12.5,18], floor: -44.5 },
+  slide: [[-6,-39.5,81,2.4],[-3,-43,88,2.2],[4,-48,88,2.1],[6.5,-53,80,2.1],[2,-55.5,70,2.1],[-5,-55.5,61,2.1],[-4,-52.5,52.5,2.1],[3,-47.5,50,2.1],[8.5,-42.5,55,2.1],[12,-39,62,2.2],[18,-37,67,2.6]],
+};
+if (CAVES) ZONES.push(
+  { name: 'The Starry Grotto', line: 'A pocket of air, and a sky of its own', carve: false,
+    c: [-9,-1,70], r: [11,8,11], floor: -5.4, fog: [.075,.026,.020], chord: [146.8,220,293.7,370], exposure: 1.15, haze: .5, fill: [.002,.008,.015] },
+  { name: 'The Lost Ship', line: 'She came to rest here, and left a light on', carve: false,
+    c: [-8,-33,68], r: [15,14,20], floor: -44.5, fog: [.070,.026,.021], chord: [103.8,155.6,207.7,261.6], exposure: 1.7, haze: .8, fill: [.012,.040,.062] });
+const seg = (p, a, b) => { const d = [0,1,2].map(i => b[i]-a[i]), t = Math.max(0, Math.min(1, ((p[0]-a[0])*d[0]+(p[1]-a[1])*d[1]+(p[2]-a[2])*d[2])/(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]))); return a[3]+(b[3]-a[3])*t - Math.hypot(p[0]-a[0]-d[0]*t, p[1]-a[1]-d[1]*t, p[2]-a[2]-d[2]*t); };
+const oval = (p, o) => { const q = p.map((v,i) => (v-o.c[i])/o.r[i]), k = Math.hypot(...q); return k < .001 ? Math.min(...o.r) : k*(1-k)/Math.hypot(...q.map((v,i) => v/o.r[i])); };
+export const inSecretBox = (x, z) => CAVES && x < 9 && z > 46 && z < 97;   // rock overhead: here the waterline is no way out to the sky
+export const tubeDepth = (p, tube) => { let m = -1e3; for (let i = 0; i+1 < tube.length; i++) m = Math.max(m, seg(p,tube[i],tube[i+1])); return m; };
+// How much a point belongs to the hidden caves, 0 to 1. Fades out towards both ways in.
+export function secretness(p) {
+  if (!CAVES || p[0] > 15 || p[2] < 44 || p[2] > 96) return 0;
+  const d = Math.max(oval(p,SECRET.grotto), oval(p,SECRET.cavern), tubeDepth(p,SECRET.squeeze), tubeDepth(p,SECRET.drop), tubeDepth(p,SECRET.slide)), k = Math.max(0,Math.min(1,(d+3.5)/3)), e = Math.max(0,Math.min(1,(15-p[0])/6));
+  return k*k*(3-2*k)*e*e*(3-2*e);
+}
+
 // Places where a diver may lift their head out of the water.
-export const openAir = (x, z) => Math.hypot(x, z) < 11.8 || (Math.abs(x-COVE.x) < 23 && z > 72);
+export const openAir = (x, z) => Math.hypot(x, z) < 11.8 || (Math.abs(x-COVE.x) < 23 && z > 72) || (CAVES && Math.hypot(x-SECRET.grotto.c[0], z-SECRET.grotto.c[2]) < 8.5);
 
 // Route through the caves: [x, y, z, tunnel radius]
 export const ROUTE = [
@@ -50,9 +77,14 @@ export function surfacePoint(s) {                   // where a shaft crosses y =
   const t = -s.at[1] / SUN[1];
   return [s.at[0] + SUN[0] * t, 0, s.at[2] + SUN[2] * t];
 }
-export function zoneWeights(p) {
+export function zoneWeights(p, plain) {              // plain: as if the hidden caves were not there
+  const s = plain ? 0 : secretness(p), n = 7, open = weigh(p, ZONES.slice(0,n)); if (!CAVES) return open;
+  if (!s) return [...open, ...ZONES.slice(n).map(() => 0)];
+  return [...open.map(v => v*(1-s)), ...weigh(p, ZONES.slice(n)).map(v => v*s)];
+}
+function weigh(p, zones) {
   let sum = 0;
-  const w = ZONES.map(z => {
+  const w = zones.map(z => {
     const k = Math.hypot((p[0]-z.c[0])/z.r[0], (p[1]-z.c[1])/z.r[1], (p[2]-z.c[2])/z.r[2]);
     const v = Math.exp(-Math.max(0, k - 0.7) * 5); sum += v; return v;
   });

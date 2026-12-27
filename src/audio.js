@@ -13,8 +13,8 @@ export function startAudio() {
     const lfo = ac.createOscillator(), lg = ac.createGain(); lfo.frequency.value = .04+i*.017; lg.gain.value = .022; lfo.connect(lg).connect(g.gain); lfo.start(); g.connect(f).connect(p).connect(wet); pad.push(os); }
 }
 export const setZone = i => ac && pad.forEach((os,k) => os.forEach(o => o.frequency.setTargetAtTime(ZONES[i].chord[k], ac.currentTime, 2.5)));
-export function setAir(on) {                          // cross the surface: rumble and bubbles give way to surf and birds
-  if (!ac || on === air) return; air = on; const t = ac.currentTime; deep[0].gain.setTargetAtTime(on?.10:.55,t,.12); surf[0].gain.setTargetAtTime(on?.34:0,t,.2); splash();
+export function setAir(on, cave) {                          // cross the surface: rumble and bubbles give way to surf and birds
+  if (!ac || on === air) return; air = on; const t = ac.currentTime; deep[0].gain.setTargetAtTime(on?.10:.55,t,.12); surf[0].gain.setTargetAtTime(on?(cave?.05:.34):0,t,.2); splash();
 }
 function splash() { const t = ac.currentTime, b = ac.createBufferSource(), n = ac.createBuffer(1,ac.sampleRate*.6,ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1)*Math.exp(-i/d.length*6); b.buffer = n; const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'bandpass'; f.frequency.value = 1400; g.gain.value = .22; b.connect(f).connect(g).connect(out); b.start(t); }
 export function bird() { if (!ac || !air) return; const t = ac.currentTime, f = 1700+Math.random()*1400, n = 2+Math.random()*4|0; for (let i = 0; i < n; i++) { const o = ac.createOscillator(), g = ac.createGain(), s = t+i*.16; o.frequency.setValueAtTime(f*(.85+Math.random()*.3),s); o.frequency.exponentialRampToValueAtTime(f*(1.1+Math.random()*.4),s+.09); env(g,s,.015,.018,.1); o.connect(g); g.connect(out); g.connect(wet); o.start(s); o.stop(s+.2); } }

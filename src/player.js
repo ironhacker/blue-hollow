@@ -1,10 +1,19 @@
 import * as THREE from 'three';
-import { ROUTE, GRID, openAir } from './world.js';
+import { ROUTE, GRID, CAVES, SECRET, openAir } from './world.js';
 
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0,1,0), dz = v => Math.abs(v) < .15 ? 0 : v;
+// The water slide: a current that only runs inside its own tunnel, easing in at the top and out at the end.
+const SLIDE = { speed: 3.6, ease: 5 };
+function slideFlow(head, out) {
+  out.set(0,0,0); const S = SECRET.slide; let best = 1e9, run = 0, total = 0, at = 0, r = 0, k = 0; const c = V(), a = V(), b = V(), d = V();
+  for (let i = 0; i+1 < S.length; i++) { a.set(...S[i]); b.set(...S[i+1]); d.subVectors(b,a); const l = d.length(), t = THREE.MathUtils.clamp(head.clone().sub(a).dot(d)/(l*l),0,1), q = a.addScaledVector(d,t), m = q.distanceTo(head); if (m < best) { best = m; c.copy(q); at = run+t*l; r = S[i][3]; k = i+t; } run += l; } total = run;
+  if (best > r+.4) return out; const p = j => { const i = Math.min(S.length-2,Math.floor(j)), f = Math.min(1,j-i); return V().set(...S[i]).lerp(b.set(...S[i+1]),f); };
+  const power = THREE.MathUtils.smoothstep(at,.5,SLIDE.ease+.5)*THREE.MathUtils.smoothstep(total-at,0,SLIDE.ease);
+  out.subVectors(p(Math.min(S.length-1,k+.35)),p(Math.max(0,k-.15))).normalize().multiplyScalar(SLIDE.speed*power).addScaledVector(c.sub(head),.9*power); return out;      // looks a little ahead, so bends are smooth, and keeps you off the walls
+}
 export class Player {
   constructor(renderer, scene, camera, sdf) {
-    Object.assign(this, { renderer, camera, sdf, vel: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, turnMax: 1.22, snap: localStorage.getItem('turn') === 'snap' });
+    Object.assign(this, { renderer, camera, sdf, vel: V(), flow: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, turnMax: 1.22, snap: localStorage.getItem('turn') === 'snap' });
     this.rig = new THREE.Group(); this.rig.add(camera); scene.add(this.rig); camera.rotation.order = 'YXZ';
     this.curve = new THREE.CatmullRomCurve3(ROUTE.map(p => new THREE.Vector3(p[0],p[1],p[2])), true, 'centripetal'); this.curve.arcLengthDivisions = 600; this.len = this.curve.getLength(); this.u = 0;
     this.hands = [0,1].map(i => { const c = renderer.xr.getController(i), g = renderer.xr.getControllerGrip(i), h = renderer.xr.getHand(i), s = { ray: c, grip: g, hand: h, select: false, squeeze: false, last: V(), vel: V(), src: null, world: V(), speed: 0 }; this.rig.add(c, g, h);
@@ -48,6 +57,7 @@ export class Player {
     if (turn) { rig.rotateOnWorldAxis(UP,turn); rig.position.copy(this.head).sub(cam.position.clone().applyQuaternion(rig.quaternion)); }
     this.vel.lerp(want, want.lengthSq() > .02 ? Math.min(1,dt*2.2) : Math.min(1,dt*.75)); this.vel.clampLength(0,6);
     this.head.addScaledVector(this.vel,dt);
+    if (CAVES) { this.flow.lerp(slideFlow(this.head,V()),Math.min(1,dt*2.5)); this.head.addScaledVector(this.flow,dt); }
     // rock, surface and the edge of the open sea
     const R = .75, g = V(); for (let i = 0; i < 4; i++) { const d = this.sdf.at(this.head); if (d >= R) break; this.sdf.grad(this.head,g); if (g.lengthSq() < 1e-6) break; g.normalize(); this.head.addScaledVector(g,Math.min(.4,R-d)); const vn = this.vel.dot(g); if (vn < 0) this.vel.addScaledVector(g,-vn); }
     const cap = openAir(this.head.x, this.head.z) ? 1.6 : -.45; if (this.head.y > cap) { this.head.y = Math.max(cap, this.head.y-dt*2.5); this.vel.y = Math.min(0,this.vel.y); }

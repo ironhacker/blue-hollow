@@ -1,0 +1,23 @@
+// The hidden caves (?caves): can a diver get all the way through, back out, and never stick? Add lite for the Quest 2 version.
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:160,height:100}}),errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text().slice(0,300))});
+await p.goto('http://localhost:8080/?caves'+(process.argv[2]==='lite'?'&lite':''));await p.waitForFunction('window.__game',null,{timeout:60000});await p.click('#swim');
+console.log(JSON.stringify(await p.evaluate(async()=>{const T=await import('three'),{SECRET:S,ROUTE,secretness}=await import('./src/world.js'),g=__game,P=g.player,s=P.sdf,out={};g.renderer.setAnimationLoop(null);P.setDrift(false);const r1=v=>v.toArray().map(x=>+x.toFixed(1));let t=0;
+ const V=a=>new T.Vector3(a[0],a[1],a[2]),lines={squeeze:S.squeeze,drop:S.drop,slide:S.slide};
+ // room along each passage: the diver needs .75 m
+ out.room={};for(const k in lines){let m=9,at;const L=lines[k].map(V);for(let i=0;i+1<L.length;i++)for(let j=0;j<=20;j++){const q=L[i].clone().lerp(L[i+1],j/20);if(q.y>-.6)continue;const d=s.at(q);if(d<m){m=d;at=r1(q)}}out.room[k]=[+m.toFixed(2),at]}
+ // swim towards each point in turn with the sticks, as a diver would
+ const swim=(pts,cap=60)=>{let i=0,secs=0,stuck=0,last=P.head.clone();P.keys.KeyW=true;while(i<pts.length&&secs<cap){const d=pts[i].clone().sub(P.head);if(d.length()<1.3){i++;continue}P.yaw=Math.atan2(-d.x,-d.z);P.pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));P.update(1/72,t+=1/72);secs+=1/72;if(Math.floor(secs/2)!==Math.floor((secs-1/72)/2)){if(P.head.distanceTo(last)<.5)stuck++;last.copy(P.head)}}P.keys={};return{done:i===pts.length,secs:+secs.toFixed(0),stuck,at:r1(P.head)}};
+ P.head.set(20,1.1,88);const sq=S.squeeze.map(V),gr=V(S.grotto.c),dr=S.drop.map(V),cv=V(S.cavern.c),sl=S.slide.map(V);
+ out.goIn=swim([V([14.5,.9,89.5]),...sq.slice(1)]);out.turnBack=swim([...sq.slice(1).reverse(),V([14.5,.9,89.5])]);out.goInAgain=swim(sq.slice(1));
+ P.head.copy(gr).setY(-1);P.keys.Space=true;let top=-9;for(let i=0;i<500;i++){P.update(1/72,t+=1/72);top=Math.max(top,P.head.y)}P.keys={};out.grottoAir=+top.toFixed(2);
+ out.drop=swim([V([-8.5,-4,67]),...dr.slice(1),cv]);out.dropBack=swim([...dr.slice().reverse(),V([-9,-1.5,70])]);
+ out.toSlide=swim([...dr,cv,sl[0]]);let v=0,secs=0,far=false;const mid=[];while(secs<60){const q=P.head.clone();P.update(1/72,t+=1/72);secs+=1/72;v=Math.max(v,P.head.distanceTo(q)*72);if(secs%3<1/72)mid.push(r1(P.head));if(P.head.distanceTo(sl.at(-1))<2.5){far=true;break}
+   if(P.head.distanceTo(sl[0])<4&&secs<4){const d=sl[1].clone().sub(P.head);P.yaw=Math.atan2(-d.x,-d.z);P.pitch=Math.atan2(d.y,Math.hypot(d.x,d.z));P.keys.KeyW=true}else P.keys={}}out.slide={out:far,secs:+secs.toFixed(1),topSpeed:+v.toFixed(1),path:mid};
+ out.toRoute=swim([V([24,-33,66])]);
+ // hostile swimming inside: random headings at sprint must never end inside rock
+ let worst=9,where,frozen=0,last=P.head.clone();P.keys.KeyW=P.keys.ShiftLeft=true;const starts=[...sq.slice(1),...dr,cv,...sl];for(let i=0;i<14000;i++){if(i%30===0){P.yaw=Math.random()*6.28;P.pitch=(Math.random()-.5)*2.8}if(i%700===0)P.head.copy(starts[Math.random()*starts.length|0]);P.update(.03,t+=.03);const d=s.at(P.head);if(i%700>12&&d<worst){worst=d;where=r1(P.head)}}P.keys={};out.randomWorst=[+worst.toFixed(2),where];
+ // the caves must be sealed: the only ways out are the pool and the slide
+ const {loadCave}=await import('./src/cave.js'),N=await loadCave(()=>{},g.older?'cave-lite.dat':'cave.dat'),[nx,ny,nz]=N.head.sdf.n,D=N.view(Int8Array,N.head.sdf.at,nx*ny*nz),was=(x,y,z)=>D[Math.round(x+24)+Math.round(y+68)*nx+Math.round(z+112)*nx*ny]/12;
+ const key=(x,y,z)=>x+','+y+','+z,seen=new Set(),Q=[[-8,-33,68]],leak=[];seen.add(key(...Q[0]));while(Q.length){const [x,y,z]=Q.pop();for(const [a,b,c] of [[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1]]){const n=[x+a,y+b,z+c],k=key(...n);if(seen.has(k)||s.f(...n)<=0)continue;seen.add(k);if(n[0]<-23||n[1]>8||was(...n)>0){leak.push(n);continue}Q.push(n)}}
+ const nearA=q=>Math.hypot(q[0]-14.5,q[2]-89.5)<4&&q[1]>-8,nearB=q=>Math.hypot(q[0]-13.5,q[1]+38.5,q[2]-63)<7;out.waysOut={pool:leak.filter(nearA).length,slide:leak.filter(nearB).length,other:leak.filter(q=>!nearA(q)&&!nearB(q)).slice(0,5)};out.volume=seen.size;
+ out.routeSecret=Math.max(...Array.from({length:800},(_,i)=>secretness(P.curve.getPointAt(i/800).toArray())));return out}),null,1).replace(/\n\s+(?=[-\d\]])/g,' '));console.log('errors',errs.length,errs.slice(0,3));await b.close()})().catch(e=>{console.log('FAIL',e.message);process.exit(1)});

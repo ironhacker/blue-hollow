@@ -1,9 +1,11 @@
 // Offline baker: carves the cave from a density field, meshes it, path-traces its lighting,
 // scatters the scenery, and packs everything into assets/cave.dat (gzip).
 //   node tools/bake.mjs [cellSize=0.45] [rays=64] [file=cave.dat]
+// With CAVES=1 it also digs the hidden caves (see SECRET in src/world.js). Everything else is planted first, on the
+// undisturbed rock, so the rest of the game comes out the same.
 import { writeFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
-import { SUN, GRID, ZONES, ROUTE, SHAFTS, TEMPLE, COVE, LIGHT_SCALE, norm, surfacePoint, zoneWeights, rng } from '../src/world.js';
+import { SUN, GRID, ZONES, ROUTE, SHAFTS, TEMPLE, COVE, LIGHT_SCALE, CAVES, SECRET, inSecretBox, tubeDepth, norm, surfacePoint, zoneWeights, rng } from '../src/world.js';
 
 const H = +(process.argv[2] || 0.45), RAYS = +(process.argv[3] || 64);
 const R = rng(20077), T0 = Date.now();
@@ -72,7 +74,17 @@ function rock(x, y, z) {
   if (z > 60 && y > -5) n *= lerp(1, lerp(.05, 1, sstep(.9, 4, Math.abs(y-.2))), sstep(1.4, 1.02, inCove(x, z)));
   return f0 + n;
 }
-function density(x, y, z) {
+let digging = false;                                 // on only once everything else has been planted
+function secret(x, y, z) {                           // the hidden caves: smooth-walled passages, rougher rooms
+  if (x < -24 || x > 26 || z < 44 || z > 98 || y > 8) return -1e3;
+  const S = SECRET, p = [x,y,z], room = 1.3*noise(x*.16,y*.16,z*.16+50) + .55*ridge(x*.33,y*.3,z*.33+50) + .2*noise(x*.95,y*.95,z*.95), n = .22*noise(x*.4,y*.4,z*.4+50) + .1*noise(x*1.2,y*1.2,z*1.2);
+  const calm = (h, floor) => lerp(.15, 1, sstep(.6, 3.5, Math.abs(h-floor)));
+  let f = Math.max(tubeDepth(p,S.squeeze), tubeDepth(p,S.slide)) + n;
+  for (const o of [S.grotto, S.cavern]) f = smax(f, smin(ellipsoid(x,y,z,o.c,o.r), y - o.floor + .7*noise(x*.13,9,z*.13), 2) + room*calm(y,o.floor)*(o === S.grotto ? .6*lerp(.25,1,sstep(.3,2,Math.abs(y))) : 1), 1.2);
+  return smax(f, tubeDepth(p,S.drop) + n*1.6, 1.4);
+}
+const density = (x, y, z) => { const f = density0(x, y, z); return digging ? smax(f, secret(x, y, z), .5) : f; };
+function density0(x, y, z) {
   let f = rock(x, y, z);
   if (f > -1) for (const c of cones) {
     if (Math.abs(x-c.p[0]) > c.m || Math.abs(z-c.p[2]) > c.m || Math.abs(y-c.p[1]) > c.m) continue;
@@ -116,11 +128,12 @@ log('rock features', cones.length);
 // ---------- voxel grid ----------
 const N = [0,1,2].map(i => Math.ceil((GRID.max[i]-GRID.min[i])/H) + 1), [NX, NY, NZ] = N, SX = 1, SY = NX, SZ = NX*NY;
 const F = new Float32Array(NX*NY*NZ).fill(-2), B = 8;
-for (let bz = 0; bz < NZ; bz += B) for (let by = 0; by < NY; by += B) for (let bx = 0; bx < NX; bx += B) {
-  if (base(GRID.min[0]+(bx+4)*H, GRID.min[1]+(by+4)*H, GRID.min[2]+(bz+4)*H) < -(H*7 + 4.5)) continue;
+function fill() { for (let bz = 0; bz < NZ; bz += B) for (let by = 0; by < NY; by += B) for (let bx = 0; bx < NX; bx += B) {
+  const at = [GRID.min[0]+(bx+4)*H, GRID.min[1]+(by+4)*H, GRID.min[2]+(bz+4)*H]; if (digging ? secret(...at) < -(H*7 + 2.5) : base(...at) < -(H*7 + 4.5)) continue;   // the dig only reworks its own blocks
   for (let k = bz; k < Math.min(bz+B, NZ); k++) for (let j = by; j < Math.min(by+B, NY); j++) for (let i = bx; i < Math.min(bx+B, NX); i++)
     F[i + j*SY + k*SZ] = density(GRID.min[0]+i*H, GRID.min[1]+j*H, GRID.min[2]+k*H);
-}
+} }
+fill();
 log('voxels', N.join('x'));
 function sample(x, y, z) {
   x = clamp((x-GRID.min[0])/H, 0, NX-1.001); y = clamp((y-GRID.min[1])/H, 0, NY-1.001); z = clamp((z-GRID.min[2])/H, 0, NZ-1.001);
@@ -129,7 +142,8 @@ function sample(x, y, z) {
 }
 
 // ---------- surface nets ----------
-const VI = new Int32Array(NX*NY*NZ).fill(-1), P = [], Nrm = [];
+let P, Nrm, quads;
+function mesh() { const VI = new Int32Array(NX*NY*NZ).fill(-1); P = []; Nrm = []; quads = [];
 for (let k = 0; k < NZ-1; k++) for (let j = 0; j < NY-1; j++) for (let i = 0; i < NX-1; i++) {
   const o = i + j*SY + k*SZ; let m = 0; const c = [];
   for (let q = 0; q < 8; q++) { const v = F[o + (q&1) + (q>>1&1)*SY + (q>>2)*SZ]; c.push(v); if (v > 0) m |= 1 << q; }
@@ -141,31 +155,33 @@ for (let k = 0; k < NZ-1; k++) for (let j = 0; j < NY-1; j++) for (let i = 0; i 
   VI[o] = P.length; P.push(w);
   const e = H*.7; Nrm.push(norm([sample(w[0]+e,w[1],w[2])-sample(w[0]-e,w[1],w[2]), sample(w[0],w[1]+e,w[2])-sample(w[0],w[1]-e,w[2]), sample(w[0],w[1],w[2]+e)-sample(w[0],w[1],w[2]-e)]));
 }
-const quads = [];
 for (let k = 1; k < NZ-1; k++) for (let j = 1; j < NY-1; j++) for (let i = 1; i < NX-1; i++) {
   const o = i + j*SY + k*SZ, a = F[o] > 0;
   for (const [d, u, v] of [[SX,SY,SZ],[SY,SZ,SX],[SZ,SX,SY]]) if (a !== F[o+d] > 0) {
     const q = [VI[o-u-v], VI[o-v], VI[o], VI[o-u]]; if (q.some(x => x < 0)) continue; quads.push(a ? q.reverse() : q); }
 }
-log('mesh', P.length, 'verts', quads.length*2, 'tris');
+log('mesh', P.length, 'verts', quads.length*2, 'tris'); }
+mesh();
 
 // ---------- rock colour ----------
-const PAL = [[[.74,.68,.54],[.42,.40,.31]], [[.80,.66,.49],[.50,.30,.18]], [[.34,.27,.44],[.15,.12,.24]], [[.17,.24,.29],[.10,.10,.19]], [[.66,.58,.43],[.31,.35,.33]], [[.56,.47,.45],[.27,.26,.35]], [[.70,.61,.48],[.38,.34,.31]]];
-const nv = P.length, Alb = new Float32Array(nv*3), Emi = new Float32Array(nv*3), Glow = new Float32Array(nv), Zone = new Uint8Array(nv);
+const PAL = [[[.74,.68,.54],[.42,.40,.31]], [[.80,.66,.49],[.50,.30,.18]], [[.34,.27,.44],[.15,.12,.24]], [[.17,.24,.29],[.10,.10,.19]], [[.66,.58,.43],[.31,.35,.33]], [[.56,.47,.45],[.27,.26,.35]], [[.70,.61,.48],[.38,.34,.31]], [[.40,.42,.52],[.18,.20,.31]], [[.58,.52,.46],[.26,.29,.35]]];
+let nv, Alb, Emi, Glow, Zone;
+function paint() { nv = P.length; Alb = new Float32Array(nv*3); Emi = new Float32Array(nv*3); Glow = new Float32Array(nv); Zone = new Uint8Array(nv);
 for (let v = 0; v < nv; v++) {
-  const [x,y,z] = P[v], n = Nrm[v], w = zoneWeights(P[v]); let bi = 0; w.forEach((q, i) => { if (q > w[bi]) bi = i; }); Zone[v] = bi;
+  const [x,y,z] = P[v], n = Nrm[v], w = zoneWeights(P[v], !digging); let bi = 0; w.forEach((q, i) => { if (q > w[bi]) bi = i; }); Zone[v] = bi;
   const band = .5 + .5*Math.sin(y*2.3 + 5*noise(x*.08,y*.12,z*.08)), t = clamp(.5 + 1.1*noise(x*.16,y*.22,z*.16) + .28*(band-.5) + .4*noise(x*.7,y*.7,z*.7));
   const sand = sstep(.72,.92,n[1]) * sstep(4.5,1.5,Math.abs(y - ZONES[bi].floor)), alg = Math.max(w[0], y > .8 ? .9*(w[5]+w[6]) : 0)*(y > .6 ? 1.35 : 1)*sstep(.1,.8,n[1]+.4*noise(x*.4,y*.4,z*.4))*sstep(-20,-4,y);
   const cor = (y < -.5 ? w[5]+w[6] : 0)*sstep(.15,.4,noise(x*.35,y*.35,z*.35+40)), rust = w[1]*sstep(.12,.45,noise(x*.3,y*.06,z*.3+11));
-  const sc = [[.84,.78,.63],[.80,.70,.55],[.42,.35,.52],[.20,.24,.31],[.74,.67,.52],[.80,.75,.66],[.80,.71,.56]][bi], cc = noise(x*.13,5,z*.13) > 0 ? [.62,.24,.34] : [.60,.40,.20];
-  for (let c = 0; c < 3; c++) { let a = 0; for (let i = 0; i < 7; i++) a += w[i]*lerp(PAL[i][1][c], PAL[i][0][c], t);
+  const sc = [[.84,.78,.63],[.80,.70,.55],[.42,.35,.52],[.20,.24,.31],[.74,.67,.52],[.80,.75,.66],[.80,.71,.56],[.50,.52,.60],[.76,.70,.58]][bi], cc = noise(x*.13,5,z*.13) > 0 ? [.62,.24,.34] : [.60,.40,.20];
+  for (let c = 0; c < 3; c++) { let a = 0; for (let i = 0; i < w.length; i++) a += w[i]*lerp(PAL[i][1][c], PAL[i][0][c], t);
     a = lerp(a, [.24,.38,.13][c], alg*.65); a = lerp(a, [.55,.24,.10][c], rust*.6); a = lerp(a, cc[c], cor*.7); Alb[v*3+c] = lerp(a, sc[c]*(.9+.15*t), sand*(bi === 6 ? .35 : .9)); }
   if (y > -1 && y < .24 && z > 70) for (const q of COVE.pools) { const e = Math.hypot(x-q[0],z-q[1])/q[2]; if (e < 1.15) { const k = (1-sstep(.9,1.15,e))*sstep(.24,.1,y)*(.55+.4*noise(x*2,7,z*2)), h = noise(x*1.9,3,z*1.9); for (let c = 0; c < 3; c++) Alb[v*3+c] = lerp(Alb[v*3+c], h > .1 ? [.50,.22,.30][c] : [.20,.25,.17][c], k); } }
   const vein = sstep(.80,.97,ridge(x*.17,y*.17,z*.17+60)) * sstep(-.1,.25,noise(x*.1+30,y*.1,z*.1));
   Glow[v] = clamp(w[3]*vein) * (1 - sand*.7);
   const hue = noise(x*.045,y*.045,z*.045+80), gc = bi === 2 ? [.55,.25,1] : hue > .08 ? [.75,.12,.9] : [.03,.85,.75];
   for (let c = 0; c < 3; c++) Emi[v*3+c] = gc[c]*Glow[v]*1.1;
-}
+} }
+paint();
 
 // ---------- scenery scatter ----------
 const inst = {}, lights = [];
@@ -263,14 +279,31 @@ for (const p of pearls) lights.push({ p, c: [1.4,1.1,.6], r: 7 });
   const n = norm([density(x+.15,y,z)-density(x-.15,y,z), density(x,y+.15,z)-density(x,y-.15,z), density(x,y,z+.15)-density(x,y,z-.15)]); if (n[1] < .75) continue; used.push([x,z]); add('crab', 6, off([x,y,z],n,.0), n, .30+r()*.16, [[1,.36,.16],[1,.52,.22],[.80,.26,.42],[.42,.46,.86]][(i+used.length)%4]); } }); }
 log('scenery', Object.entries(inst).map(([k,v]) => k+'='+v.length/14).join(' '), 'lights', lights.length);
 
+// ---------- the hidden caves ----------
+if (CAVES) {
+  digging = true; fill(); mesh(); paint();
+  // whatever stood where the rock is now gone goes too (its own list, so the rest stays put)
+  for (const k in inst) if (/:[56]$/.test(k)) { const a = inst[k], keep = []; let n = 0; for (let i = 0; i < a.length; i += 14) if (secret(a[i],a[i+1],a[i+2]) > -.35) n++; else keep.push(...a.slice(i,i+14)); if (n) { log('cleared', k, n); if (keep.length) inst[k] = keep; else delete inst[k]; } }
+  const Q = rng(6161), D = (a, b) => a+(b-a)*Q(), plant = (kind, zone, p, dir, s, col) => (inst[kind+':'+zone] ??= []).push(...p, ...spin(quat(norm(dir)),Q()*6.283), ...(Array.isArray(s) ? s : [s,s,s]), ...col, Q());
+  const near = []; for (let v = 0; v < nv; v++) if (Zone[v] > 6) near.push(v);
+  const sow = (count, gap, ok, fn) => { const got = []; for (let t = 0; t < count*200 && got.length < count; t++) { const v = near[Q()*near.length|0], p = P[v], n = Nrm[v]; if (!ok(p,n) || got.some(q => Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]) < gap)) continue; got.push(p); fn(p,n); } return got.length; };
+  const inTube = (p, t) => tubeDepth(p,t) > -.9, S = SECRET, WORM = [[.30,.72,1],[.35,.95,.95],[.45,.60,1]];
+  const n1 = sow(620, .22, (p,n) => p[1] > 1 && n[1] < -.05, (p,n) => { plant('star', 7, off(p,n,.1), n, .8+Q()*Q()*2.2, WORM[Q()*3|0]); if (Q() < .07) lights.push({ p: off(p,n,.8), c: [.05,.15,.26], r: 11 }); });       // the grotto's own stars
+  const n2 = sow(34, .75, (p,n) => inTube(p,S.squeeze) && p[0] < 12.5 && p[1] < -2, (p,n) => { plant('star', 7, off(p,n,.08), n, .6+Q()*.7, WORM[Q()*3|0]); if (Q() < .6) lights.push({ p: off(p,n,.6), c: [.07,.21,.28], r: 6 }); });   // light ahead, all the way
+  const n3 = sow(60, .7, (p,n) => inTube(p,S.drop) && p[1] < -6 && p[1] > -23, (p,n) => { plant('star', 8, off(p,n,.08), n, .5+Q()*.6, WORM[Q()*3|0]); if (Q() < .35) lights.push({ p: off(p,n,.8), c: [.07,.18,.32], r: 8 }); });
+  const n4 = sow(150, .7, (p,n) => inTube(p,S.slide) && p[0] < 12 && p[1] < -41, (p,n) => { plant('star', 8, off(p,n,.08), n, .5+Q()*.8, WORM[Q()*3|0]); if (Q() < .35) lights.push({ p: off(p,n,.8), c: [.05,.22,.28], r: 8 }); });
+  const n5 = sow(260, .5, (p,n) => p[1] > -30 && p[1] < -21 && n[1] < -.2 && !inTube(p,S.drop), (p,n) => { plant('star', 8, off(p,n,.12), n, 1+Q()*Q()*2.4, WORM[Q()*3|0]); if (Q() < .12) lights.push({ p: off(p,n,1.2), c: [.22,.58,.85], r: 15 }); });
+  log('hidden caves', near.length, 'verts; glow-worms', n1, n2, n3, n4, n5);
+}
+
 // ---------- lighting ----------
 const AB = [.075,.022,.016], SKY = [1.25,2.3,2.8], SUNC = [5.2,4.9,4.1];
 const sky = (d, y) => { if (y >= -.05) return [.85,1.0,1.2]; const w = d[1] > .62 ? 1 : .22; return [SKY[0]*w, SKY[1]*w, SKY[2]*w]; };
 const sea = d => { const t = sstep(-.7,.9,d[1]); return [lerp(.01,.30,t), lerp(.12,1.15,t), lerp(.34,1.75,t)]; };
 const OUT = {};                                      // trace: 0 = rock, 1 = surface, 2 = open sea
 const TOP = GRID.max[1]-.8;
-function trace(x, y, z, d, max) { let t = .35; const top = y >= -.05 ? TOP : 0; while (t < max) { const X = x+d[0]*t, Y = y+d[1]*t, Z = z+d[2]*t;
-    if (Y > top) { OUT.t = t; return 1; } if (Z > GRID.max[2]-1) { OUT.t = t; return Y > 0 ? 1 : 2; }
+function trace(x, y, z, d, max) { let t = .35; const low = y < -.05; while (t < max) { const X = x+d[0]*t, Y = y+d[1]*t, Z = z+d[2]*t;
+    if (Y > TOP || (low && Y > 0 && !inSecretBox(X,Z))) { OUT.t = t; return 1; } if (Z > GRID.max[2]-1) { OUT.t = t; return Y > 0 ? 1 : 2; }
     const f = sample(X,Y,Z); if (f < .03) { OUT.t = t; OUT.x = X; OUT.y = Y; OUT.z = Z; return 0; } t += clamp(f*.65,.18,4); } OUT.t = max; OUT.x = x+d[0]*max; OUT.y = y+d[1]*max; OUT.z = z+d[2]*max; return 0; }
 const sunAt = (x,y,z) => { let s = 0; for (let i = 0; i < 4; i++) { const d = norm([SUN[0]+(i&1?.03:-.03), SUN[1], SUN[2]+(i&2?.03:-.03)]); if (trace(x,y,z,d,95) === 1) s += .25; } return s; };
 const sunFall = y => Math.exp(Math.min(y,0)*.018);
