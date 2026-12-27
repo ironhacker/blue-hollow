@@ -1,3 +1,4 @@
+import { animal } from './models.js';
 import * as THREE from 'three';
 import { rng } from './world.js';
 import { material } from './shaders.js';
@@ -114,38 +115,21 @@ function mantaGeo() {
   const horn = s => ({ g: loft([[0,.09,.05],[.22,.07,.05],[.42,.03,.04],[.5,.004,.01]],6).translate(s*.36,-.02,.75), tag: () => 0 });
   return merge([{ g: mk(1), tag: () => 1 }, { g: mk(-1), tag: () => 1 }, horn(1), horn(-1), { g: loft([[-2.6,.004,.004],[-1.4,.018,.018],[-.7,.05,.04]],5) }]);
 }
-function whaleGeo() {
-  const fluke = sheet([[0,0,-6.4],[.5,.05,-6.1],[2.5,.1,-7.5],[1.2,.05,-7.3],[0,0,-7.0],[-.5,.05,-6.1],[-2.5,.1,-7.5],[-1.2,.05,-7.3]], [[0,4,3],[0,3,1],[1,3,2],[0,7,4],[0,5,7],[5,6,7]]);
-  const fin = s => ({ g: sheet([[s*1.15,-.5,2.7],[s*1.2,-.55,1.8],[s*2.6,-1.0,1.3],[s*3.9,-1.35,.2],[s*3.7,-1.35,.05],[s*2.4,-1.0,.7]], [[0,2,1],[1,2,5],[2,3,5],[3,4,5]]), tag: () => .35 });
-  return merge([{ g: loft([[-6.6,.05,.16],[-5.5,.17,.36],[-4,.42,.62],[-2,.95,1.05,-.05],[0,1.3,1.38,-.1],[2,1.42,1.45,-.15],[3.6,1.3,1.28,-.2],[5,1.02,.95,-.28],[6.2,.62,.55,-.32],[6.9,.25,.24,-.34],[7.05,.01,.01,-.34]],22) }, { g: fluke }, fin(1), fin(-1), { g: sheet([[0,1.0,-2],[0,1.55,-3.1],[0,.82,-3.3]], [[0,1,2]]) }]);
-}
-function turtleGeo() {
-  const shell = new THREE.SphereGeometry(.5,18,10), p = shell.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), z = p.getZ(i); p.setXYZ(i, p.getX(i)*(.86-.25*Math.max(0,-z)), y > 0 ? y*.52 : y*.26, z*1.12); } shell.computeVertexNormals();
-  const fl = s => ({ g: sheet([[s*.3,0,.36],[s*.38,0,.16],[s*.8,.02,.18],[s*1.12,.03,-.16],[s*1.02,.03,-.2],[s*.7,.02,.0]], [[0,2,1],[1,2,5],[2,3,5],[3,4,5]]), tag: () => 1 });
-  const bk = s => ({ g: sheet([[s*.22,0,-.4],[s*.32,0,-.3],[s*.52,0,-.62],[s*.4,0,-.7]], [[0,1,2],[0,2,3]]), tag: () => .5 });
-  return merge([{ g: shell }, { g: loft([[.45,.09,.08],[.6,.10,.09,.02],[.75,.12,.11,.03],[.88,.08,.07,.03],[.95,.01,.01,.02]],10) }, fl(1), fl(-1), bk(1), bk(-1)]);
-}
-function dolphinGeo() {
-  const flat = (s, tag, pts, tris) => ({ g: sheet(pts.map(([x,y,z]) => [x*s,y,z]), tris), tag: () => tag });
-  return merge([{ g: loft([[-1.2,.015,.05],[-1.0,.045,.085],[-.7,.10,.14],[-.35,.165,.20],[0,.205,.235],[.3,.205,.225],[.55,.165,.185],[.72,.125,.145,.01],[.83,.085,.095,-.02],[.89,.05,.05,-.05],[1.02,.038,.032,-.062],[1.12,.02,.018,-.065],[1.15,.002,.002,-.065]],16) },
-    { g: sheet([[0,0,-1.12],[.16,0,-1.18],[.36,0,-1.38],[.13,0,-1.33],[0,0,-1.28],[-.16,0,-1.18],[-.36,0,-1.38],[-.13,0,-1.33]], [[0,1,3],[1,2,3],[0,3,4],[0,7,5],[5,7,6],[0,4,7]]) },
-    { g: sheet([[0,.20,.12],[0,.29,-.02],[0,.37,-.17],[0,.30,-.16],[0,.21,-.16]], [[0,1,4],[1,3,4],[1,2,3]]) }, ...[1,-1].map(s => flat(s,.12,[[.16,-.10,.42],[.30,-.20,.27],[.40,-.27,.10],[.27,-.19,.14],[.17,-.12,.24]],[[0,1,4],[1,3,4],[1,2,3]]))]);
-}
 function gullGeo() {
   const wing = s => ({ g: sheet([[s*.05,.02,.12],[s*.45,.07,.14],[s*1.05,.05,-.06],[s*.5,.05,-.05],[s*.05,.02,-.12]], [[0,1,3],[0,3,4],[1,2,3]]), tag: () => 1 });
   return merge([{ g: loft([[-.42,.03,.01],[-.25,.05,.045],[0,.085,.08],[.2,.07,.07],[.3,.05,.055,.01],[.36,.02,.02],[.43,.002,.002]],8) }, wing(1), wing(-1)]);
 }
-export function buildSwimmers(sdf) {
-  const g = new THREE.Group(), list = [], manta = mantaGeo(), turtle = turtleGeo(), q = V();
+export function buildSwimmers(sdf, lite) {
+  const g = new THREE.Group(), list = [], manta = mantaGeo(), q = V();
   const add = (m, fn, s, spd) => { m.scale.setScalar(s); g.add(m); list.push({ m, fn, spd, r: 8*s }); };
   const ring = (c, R, h, ph, dir = 1) => (t, o) => o.set(c[0]+Math.cos(dir*t+ph)*R[0], c[1]+Math.sin(t*1.3+ph)*h, c[2]+Math.sin(dir*t+ph)*R[1]);
   for (let i = 0; i < 5; i++) add(swimmer(manta, { top: [.035,.05,.08], belly: [.75,.8,.82], spots: .5, amp: .30, freq: 1.1+i*.07, size: 3 }), ring([33,-28-(i%3)*2.2,74+i*1.5], [9+i*.8,10+i*.7], 1.2, i*1.35), .9+(i%2)*.35, .075);
   add(swimmer(manta, { top: [.035,.05,.08], belly: [.75,.8,.82], spots: .5, amp: .3, freq: 1, size: 3 }), ring([72,-40,22],[9,8],1,0,-1), .9, .07);
-  for (const [c, R, ph] of [[[0,-8,0],[7,6],0],[[-2,-13,2],[8,8],3],[[70,-43,20],[8,9],1]]) add(swimmer(turtle, { top: [.20,.17,.07], belly: [.42,.36,.20], spots: .35, amp: .45, freq: 1.5, size: 1.2 }), ring(c,R,1.1,ph), 1, .06);
-  const whale = swimmer(whaleGeo(), { top: [.05,.075,.11], belly: [.5,.56,.6], spots: .25, amp: .10, freq: .55, bend: .12, size: 14 });
-  add(whale, (t, o) => o.set(30+Math.cos(t)*34, -27+Math.sin(t*2)*3, 108+Math.sin(t)*17), 1.15, .035);
-  const dolphin = dolphinGeo(), gull = gullGeo();
-  for (let i = 0; i < 4; i++) add(swimmer(dolphin, { top: [.16,.22,.29], belly: [.80,.84,.86], amp: .25, freq: 3.4+i*.2, bend: .35, size: 2.3 }), (t, o) => { const q = t+i*.16; return o.set(33+Math.cos(q)*(17+i%2*2), -2.1+3.1*Math.sin(q*5), 104.2+Math.sin(q)*4.2+(i%2)*1.1); }, 1.15, .19);
+  for (const [c, R, ph] of [[[0,-8,0],[7,6],0],[[-2,-13,2],[8,8],3],[[70,-43,20],[8,9],1]]) add(animal('turtle', { unit: 1.001, size: 2, flap: [.62,1.5,0], alb: .8, lite }), ring(c,R,1.1,ph), 1, .06);
+  const whale = animal('whale', { unit: 7.3435, size: 14, flap: [.16,.55,.42], alb: .85, lite, mapLite: true });
+  add(whale, (t, o) => o.set(34.4+Math.cos(t)*15.8, -26+Math.sin(t*2)*.4, 109.3+Math.sin(t)*18.8), 1, .06);
+  const gull = gullGeo();
+  for (let i = 0; i < 4; i++) add(animal('dolphin', { unit: 1.4603, size: 2.9, flap: [.2,3.4+i*.2,.62], alb: .52, shine: .22, lite }), (t, o) => { const q = t+i*.16; return o.set(33+Math.cos(q)*(17+i%2*2), -2.1+3.1*Math.sin(q*5), 104.2+Math.sin(q)*4.2+(i%2)*1.1); }, 1, .19);
   for (const [c, R, ph] of [[[33,7,94],[13,9],0],[[33,8.5,98],[17,8],2],[[31,6,92],[9,7],4],[[0,8.6,0],[8,8],1]]) add(swimmer(gull, { top: [.72,.74,.77], belly: [.95,.96,.97], amp: .45, freq: 3.2+ph*.2, size: .9 }), ring(c,R,.7,ph), .75, .22);
   const a = V(), b = V();
   return { group: g, whale, update(t, head, range) { for (const s of list) { s.fn(t*s.spd, a); s.m.visible = a.distanceTo(head)-s.r < range; if (!s.m.visible) continue; s.fn(t*s.spd+.02, b); s.m.position.copy(a); q.subVectors(b,a).normalize();

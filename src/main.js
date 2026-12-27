@@ -34,7 +34,7 @@ function panel(w, h, px) {                            // a canvas you can hang i
 async function main() {
   U.uCaust.value = causticTexture(); U.uDetail.value = detailTexture();
   const data = await loadCave(p => { $('bar').style.transform = `scaleX(${p})`; }, older ? 'cave-lite.dat' : 'cave.dat'), { group, sdf } = buildCave(data); scene.add(group);
-  const scenery = buildScenery(data, older), fish = buildFish(sdf, data, older), jellies = buildJellies(sdf), swim = buildSwimmers(sdf), shafts = buildShafts(sdf), dust = buildDust(), bubbles = buildBubbles(), pearls = buildPearls(data.head.pearls, sdf), beam = buildBeam(), vig = buildVignette();
+  const scenery = buildScenery(data, older), fish = buildFish(sdf, data, older), jellies = buildJellies(sdf), swim = buildSwimmers(sdf, older), shafts = buildShafts(sdf), dust = buildDust(), bubbles = buildBubbles(), pearls = buildPearls(data.head.pearls, sdf), beam = buildBeam(), vig = buildVignette();
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
   const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); }); const look = makeVisibility(data,cullable);
   const player = new Player(renderer, scene, camera, sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3

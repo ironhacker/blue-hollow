@@ -1,0 +1,36 @@
+// Sculpted models: compact meshes and pictures made outside the game. Head +z, back +y.
+import * as THREE from 'three';
+import { material } from './shaders.js';
+
+export async function modelGeo(name) {               // quantised: positions, uvs, normals, tags, indices
+  const res = await fetch(fileURL(`assets/${name}.dat`)); if (!res.ok) throw Error(`${name}: HTTP ${res.status}`);
+  const b = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), [n, m] = new Uint32Array(b, 0, 2), g = new THREE.BufferGeometry(); let o = 8;
+  const put = (key, T, size) => { g.setAttribute(key, new THREE.BufferAttribute(new T(b, o, n*size), size, true)); o += n*size*T.BYTES_PER_ELEMENT; };
+  put('position', Int16Array, 4); put('uv', Uint16Array, 2); put('normal', Int8Array, 4); put('aTag', Int8Array, 4); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o, m), 1)); return g;
+}
+export async function modelMap(name, color) { const img = await new THREE.ImageBitmapLoader().loadAsync(fileURL(`assets/${name}.webp`)); const t = new THREE.Texture(img); t.flipY = false; t.generateMipmaps = true; t.anisotropy = 4; if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
+// Turns N by the normal map, without stored tangents.
+export const BUMP = /* glsl */`vec3 bump(sampler2D m, vec3 N, vec3 w, vec2 uv, float k) { vec3 dx = dFdx(w), dy = dFdy(w); vec2 a = dFdx(uv), b = dFdy(uv); vec3 px = cross(dy,N), py = cross(N,dx), T = px*a.x + py*b.x, B = px*a.y + py*b.y;
+  float s = inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); vec3 t = texture2D(m,uv).xyz*2.-1.; t.xy *= k; return normalize(T*s*t.x - B*s*t.y + N*t.z); }`;
+
+// The whale, turtles and dolphins. flap: [fin reach, beats, body wave]; unit: metres per 1.0 of stored position.
+const cache = {}; let phase = 0;
+export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, mapLite }) {
+  const u = { uMap: { value: null }, uNor: { value: null }, uFlap: { value: new THREE.Vector3(...flap) }, uDim: { value: new THREE.Vector4(unit, size, phase++*1.7, alb) }, uShine: { value: shine } };
+  const m = new THREE.Mesh(new THREE.BufferGeometry(), material({ side: THREE.DoubleSide, uniforms: u, defines: lite ? {} : { BUMPY: 1 },
+    vertex: /* glsl */`attribute vec4 aTag; uniform vec3 uFlap; uniform vec4 uDim; varying vec3 vW,vN; varying vec2 vUv; void main() { vec3 p = position*uDim.x, n = normal; vUv = uv; float t = uTime*uFlap.y + uDim.z, q = p.z/uDim.y, k = max(0.,.35-q);
+      float f = aTag.x; p.y += f*uDim.y*.4*uFlap.x*sin(t - f*1.6 + q*3.); p.z -= abs(f)*uDim.y*.08*uFlap.x*cos(t - f*1.6); n.x -= sign(p.x)*step(.02,f)*uFlap.x*sin(t - f*1.6)*n.y;      // fins
+      float w = uFlap.z*k*k*uDim.y*.4; p.y += w*sin(t - q*5.); n.z += (w*5./uDim.y*cos(t - q*5.) + uFlap.z*k*.8*sin(t - q*5.))*n.y;                                                     // the wave down the body
+      vN = mat3(modelMatrix)*n; vec4 o = modelMatrix*vec4(p,1.); vW = o.xyz; gl_Position = projectionMatrix*viewMatrix*o; }`,
+    fragment: BUMP + /* glsl */`uniform sampler2D uMap,uNor; uniform vec4 uDim; uniform float uShine; varying vec3 vW,vN; varying vec2 vUv; void main() { vec3 N = normalize(vN), V = normalize(cameraPosition-vW);
+      #ifdef BUMPY
+      N = bump(uNor,N,vW,vUv,1.);
+      #endif
+      if (dot(N,V) < 0.) N = normalize(N - 2.*dot(N,V)*V);
+      vec4 v = vol(vW); vec3 alb = texture2D(uMap,vUv).rgb; alb = mix(alb,alb*alb,.2)*uDim.w; vec3 S = sunLight(vW,v.a,.06+.70*max(dot(N,uSunDir),0.)), L = v.rgb*(1.15+.75*N.y) + S + torch(vW,N)*2.2;
+      vec3 H = normalize(V+uSunDir); gl_FragColor = vec4(finish(applyWater(alb*L + uShine*pow(max(dot(N,H),0.),24.)*(S+v.rgb) + v.rgb*.25*pow(1.-abs(dot(N,V)),4.),vW)),1.); }` }));
+  m.rotation.order = 'YXZ'; m.frustumCulled = false; m.userData.model = name; const id = name+(lite ? '-lite' : '');
+  cache[id] ??= Promise.all([modelGeo(id), modelMap(lite && mapLite ? id : name, true), lite ? null : modelMap(name+'-n')]);
+  m.userData.ready = cache[id].then(([g, a, b]) => { m.geometry = g; u.uMap.value = a; u.uNor.value = b; return true; }).catch(e => { console.warn(e); return false; });
+  return m;
+}

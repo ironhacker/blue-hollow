@@ -1,12 +1,13 @@
 {
- "news": "Updated Dec 27: four new mermaids",
+ "news": "Updated Dec 27: new whale, sea turtles and dolphins",
  "files": {
   "src/audio.js": "04911be984",
   "src/cave.js": "110fec6b21",
   "src/effects.js": "2068c2e04f",
-  "src/fauna.js": "45b98aaa1c",
-  "src/main.js": "ce46fc0728",
-  "src/mermaids.js": "c8f9363a6f",
+  "src/fauna.js": "45314a19f3",
+  "src/main.js": "7bac1a7813",
+  "src/mermaids.js": "846739e774",
+  "src/models.js": "bc5be92420",
   "src/player.js": "818ee61abf",
   "src/scenery.js": "6cbe44d792",
   "src/shaders.js": "1d092aaac1",
@@ -14,6 +15,10 @@
   "src/world.js": "5d8b27c580",
   "assets/cave-lite.dat": "27ba33b1e3",
   "assets/cave.dat": "6b35b58eb4",
+  "assets/dolphin-lite.dat": "4f48a49cff",
+  "assets/dolphin-n.webp": "a2e9218e89",
+  "assets/dolphin.dat": "e89f177b4f",
+  "assets/dolphin.webp": "643b75b30a",
   "assets/mermaid-koi-lite.dat": "4658d2e132",
   "assets/mermaid-koi-lite.webp": "762e205326",
   "assets/mermaid-koi-n.webp": "cac4c7800b",
@@ -33,6 +38,15 @@
   "assets/mermaid-teal-lite.webp": "25d3ede50b",
   "assets/mermaid-teal-n.webp": "50c7d75e83",
   "assets/mermaid-teal.dat": "77a9d3fa9d",
-  "assets/mermaid-teal.webp": "6dc74c57c0"
+  "assets/mermaid-teal.webp": "6dc74c57c0",
+  "assets/turtle-lite.dat": "a9e003fc1a",
+  "assets/turtle-n.webp": "0d47fde4af",
+  "assets/turtle.dat": "5160a52605",
+  "assets/turtle.webp": "29e9816f99",
+  "assets/whale-lite.dat": "2242158879",
+  "assets/whale-lite.webp": "18f1b9855f",
+  "assets/whale-n.webp": "44fae67e62",
+  "assets/whale.dat": "fe0779d355",
+  "assets/whale.webp": "48bd8217db"
  }
 }
