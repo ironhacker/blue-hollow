@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { modelGeo, modelMap, BUMP } from './models.js';
 import { TEMPLE, rng } from './world.js';
-import { INSTANCE, material } from './shaders.js';
+import { INSTANCE, U, material } from './shaders.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export function merge(list) {                        // [{g, attrs:{name:[size, fn(x,y,z,i)]}}] -> one indexed geometry
@@ -57,14 +57,22 @@ const VERT = (extra, unit = 1) => INSTANCE + /* glsl */`
     vW = w + iPos; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 // small things shrink away in the far haze, so they never need drawing beyond it
 const SMALL = ['anem','tubes','grass','starfish','coral','vine','crab'], FADE = 'w *= 1.-smoothstep(uFar*.45, uFar*.55, distance(iPos,cameraPosition)); ';
-const SWAY = (a, reach = 1) => `float sw = ${a.toFixed(2)}*length(w)*length(w); w.xz += sw*vec2(sin(uTime*.8 + iPos.x*.5 + iSeed*3.), cos(uTime*.65 + iPos.z*.5 + iSeed*2.));
+const PUSH = reach => `
     vec3 ha = w + iPos - uHandA.xyz, hb = w + iPos - uHandB.xyz; w += ${reach.toFixed(1)}*(normalize(ha+.001)*exp(-dot(ha,ha)*3.)*.3 + normalize(hb+.001)*exp(-dot(hb,hb)*3.)*.3);`;
+const SWAY = (a, reach = 1) => `float sw = ${a.toFixed(3)}*length(w)*length(w); w.xz += sw*swell(iPos, iSeed*.6);` + PUSH(reach);
+// Anemones: the swell bends them with the tips trailing, each tentacle ripples on its own, and a touched one folds shut (uTouch). Lengths are kept, so nothing stretches.
+const ANEMONE = `
+    float shut = 0.; for (int i = 0; i < 8; i++) if (distance(iPos,uTouch[i].xyz) < .02) shut = max(shut,uTouch[i].w);
+    float hi = min(length(p)/iScl.y,1.3), soft = hi*hi, turn = atan(p.z,p.x+.0001), len = length(p);
+    p.xz *= 1. - .68*shut*smoothstep(.25,.8,hi); p.y *= 1. - .22*shut*hi; len *= 1. - .22*shut*hi; soft *= 1. - .75*shut;
+    vec3 side = normalize(vec3(-p.z,0.,p.x+.0001)); p += iScl.y*soft*(side*.10*sin(uTime*1.5 - hi*4.5 + turn*3. + iSeed*6.) + vec3(0.,.07,0.)*sin(uTime*1.1 - hi*4. + turn*5. + iSeed*9.));
+    w = qrot(iQuat,p); w.xz += iScl.y*soft*.20*swell(iPos, hi*.9 + iSeed*.4); w *= len/max(length(w),.001);` + PUSH(.6);
 const HEADF = `varying vec3 vW, vN, vC, vP; varying float vT, vS;
   void main() { vec3 V = normalize(cameraPosition - vW), N = normalize(vN); vec4 v = vol(vW);`;
-const lit = (body, wrap = '.35') => HEADF + /* glsl */`
+const lit = (body, wrap = '.35', alpha = '1.') => HEADF + /* glsl */`
     if (dot(N,V) < 0.) N = -N; vec3 alb = vC, emi = vec3(0.); ${body}
     vec3 L = v.rgb*(1.5 + 1.0*N.y) + sunLight(vW, v.a, ${wrap} + (1.-${wrap})*max(dot(N,uSunDir),0.)) + torch(vW,N)*3.2;
-    gl_FragColor = vec4(finish(applyWater(alb*L + emi, vW)), 1.); }`;
+    gl_FragColor = vec4(finish(applyWater(alb*L + emi, vW)), ${alpha}); }`;
 const two = { side: THREE.DoubleSide };
 const MAT = {
   grass: () => material({ ...two, vertex: VERT(FADE + SWAY(.10)), fragment: lit(`alb *= .4 + 1.*vT; emi = alb*v.rgb*.5;`, '.6') }),
@@ -81,7 +89,7 @@ const MAT = {
     c += vC*sunLight(vW,v.a,.5)*(.35 + .4*milk); vec3 t = torch(vW,N); c += t*vC*(.6 + .8*milk) + t*9.*pow(max(dot(N, normalize(V + normalize(uTorchPos.xyz - vW))),0.), 70.);
     float ea = abs(fract(ang/1.0472)-.5)*2.; c *= 1. + .35*smoothstep(.86,1.,ea);
     c += mirror*pow(max(reflect(-V,N).y,0.),16.)*1.2; gl_FragColor = vec4(finish(applyWater(c, vW)), 1.); }` }),
-  anem: () => material({ vertex: VERT(FADE + SWAY(.16)), fragment: lit(/* glsl */`
+  anem: () => material({ vertex: VERT(ANEMONE + FADE), fragment: lit(/* glsl */`
       float near = exp(-.6*dot(vW-uHandA.xyz,vW-uHandA.xyz)) + exp(-.6*dot(vW-uHandB.xyz,vW-uHandB.xyz)), tip = smoothstep(1.05,1.4,vT), rim = pow(1.-abs(dot(N,V)),1.5), deep = smoothstep(-38.,-46.,vW.y);
       float pulse = .65 + .35*sin(uTime*.8 + vS*6.28 + vW.x*.4); vec3 body = mix(vC*.75, vC*vec3(.95,1.,1.) + .15, smoothstep(.4,1.2,vT)); alb = mix(body*body, vC*.12, deep);
       emi = mix(alb*v.rgb*.8*(1.+rim), vC*(.05 + .22*smoothstep(.35,1.2,vT) + .45*rim*smoothstep(.3,1.,vT) + .95*tip)*pulse*(1.+2.5*near)*uGlow, deep);`, '.5') }),
@@ -131,13 +139,15 @@ async function sculptCrabs(meshes, lite) {
 }
 
 // Sculpted corals. The first, simpler ones stand in while these load, and stay with ?coral=classic.
-const CORAL = new URLSearchParams(location.search).get('coral') ?? 'sculpted', REEF = { coral: FADE, plate: '', brain: '', tubes: FADE, fan: SWAY(.05), anem: FADE + SWAY(.13) };
-const coralMaterial = (kind, map, nor) => material({ side: kind === 'fan' ? THREE.DoubleSide : THREE.FrontSide, uniforms: { uMap: { value: map }, uNor: { value: nor } }, defines: { ...(nor && { BUMPY: 1 }), [kind.toUpperCase()]: 1, GLOW: '(dot(v.rgb,vec3(.33))*.5+.035)' },   // GLOW: living coral fluoresces, so warm colours survive in the deep
+const CORAL = new URLSearchParams(location.search).get('coral') ?? 'sculpted', REEF = { coral: FADE, plate: '', brain: '', tubes: FADE, fan: SWAY(.03), anem: ANEMONE + FADE };
+// Lace edges: hand partial cover to the headset's own edge smoothing. The blend settings only keep the picture itself opaque.
+const LACE = { side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
+const coralMaterial = (kind, map, nor) => material({ ...(kind === 'fan' && LACE), uniforms: { uMap: { value: map }, uNor: { value: nor } }, defines: { ...(nor && { BUMPY: 1 }), [kind.toUpperCase()]: 1, GLOW: '(dot(v.rgb,vec3(.33))*.5+.035)' },   // GLOW: living coral fluoresces, so warm colours survive in the deep
   vertex: 'varying vec2 vUv;' + VERT(REEF[kind] + 'vUv = uv; vP = position*2.;', 2),
   fragment: 'uniform sampler2D uMap,uNor; varying vec2 vUv;' + BUMP + lit(`
       vec4 px = texture2D(uMap,vUv);
       #ifdef FAN
-      vec2 q = fwidth(vUv)*1024.; if (px.a*(1.+.22*log2(max(1.,max(q.x,q.y)))) < .42) discard;
+      vec2 q = fwidth(vUv)*1024.; float a = px.a*(1.+.22*log2(max(1.,max(q.x,q.y)))), cover = clamp((a-.42)/max(fwidth(a),.04) + .5, 0., 1.); if (cover < .03) discard;
       #endif
       #ifdef BUMPY
       N = bump(uNor,N,vW,vUv,1.2);
@@ -148,7 +158,7 @@ const coralMaterial = (kind, map, nor) => material({ side: kind === 'fan' ? THRE
       emi = alb*(v.rgb*(.7+1.2*pow(1.-abs(dot(N,V)),2.)) + GLOW);
       #else
       emi = alb*(v.rgb*.45 + GLOW);
-      #endif`, '.4') });
+      #endif`, '.4', kind === 'fan' ? 'cover' : '1.') });
 function sculptReef(meshes, lite) {
   for (const kind in REEF) { const n = 'reef-'+kind;
     Promise.all([modelGeo(lite && kind !== 'fan' ? n+'-mid' : n), modelGeo(n+'-far'), modelMap(n, true), lite || kind === 'fan' ? null : modelMap(n+'-n')]).then(([near, far, map, nor]) => { const mat = coralMaterial(kind, map, nor);
@@ -159,6 +169,16 @@ function sculptReef(meshes, lite) {
 function blocks(all, n, size = 18) {                // split instances into blocks so hidden ones can be skipped
   const m = new Map(); for (let i = 0; i < n; i++) { const k = [0,1,2].map(a => Math.floor(all[i*14+a]/size)).join(); (m.get(k) || m.set(k,[]).get(k)).push(i); }
   return [...m.values()].map(ids => { const d = new Float32Array(ids.length*14); ids.forEach((i,j) => d.set(all.subarray(i*14,i*14+14), j*14)); return d; });
+}
+// Touch an anemone and it shuts, stays shut while you are there, then slowly opens again. hands: positions; felt(i): hand i has just touched one.
+function anemoneTouch(inst, view) {
+  const all = [], slots = U.uTouch.value.map(u => ({ u, a: null, shut: 0, hold: 0 })), REST = 1.2;
+  for (const [key, { n, at }] of Object.entries(inst)) if (key.startsWith('anem:')) { const d = view(Float32Array, at, n*14); for (let i = 0; i < n; i++) { const o = i*14, s = d[o+8]; all.push({ p: V(d[o],d[o+1],d[o+2]), mid: V(0,s*.5,0).applyQuaternion(new THREE.Quaternion(d[o+3],d[o+4],d[o+5],d[o+6])).add(V(d[o],d[o+1],d[o+2])), r: .12+s*.62 }); } }
+  return (dt, hands, felt) => {
+    hands.forEach((h, i) => { for (const a of all) if (Math.abs(a.mid.x-h.x) < a.r && a.mid.distanceTo(h) < a.r) {
+      let s = slots.find(q => q.a === a); if (!s) { s = slots.reduce((m, q) => q.shut < m.shut ? q : m); s.a = a; s.shut = 0; s.hold = 0; } if (s.hold <= 0) felt?.(i); s.hold = REST; } });
+    for (const s of slots) if (s.a) { s.hold -= dt; s.shut = s.hold > 0 ? Math.min(1, s.shut+dt*3) : Math.max(0, s.shut-dt/4.5); s.u.set(s.a.p.x, s.a.p.y, s.a.p.z, s.shut*s.shut*(3-2*s.shut)); if (!s.shut && s.hold <= 0) s.a = null; }
+  };
 }
 export function buildScenery({ head, view }, lite = false) {
   const group = new THREE.Group(), geo = {}, far = {}, mat = {}, crabs = [], reef = {};
@@ -173,7 +193,7 @@ export function buildScenery({ head, view }, lite = false) {
   }
   if (CORAL !== 'classic') sculptReef(reef, lite);
   if (CRABS !== 'classic') sculptCrabs(crabs, lite).catch(e => console.warn(e));
-  group.add(temple()); return group;
+  group.add(temple()); group.userData.touch = anemoneTouch(head.inst, view); return group;
 }
 
 function stars(data, n) {                            // glow-worm constellations on the ceilings

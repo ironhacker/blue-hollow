@@ -14,7 +14,7 @@ Seven places form one swimmable loop:
 
 Now and then a mermaid swims by underneath you, anywhere in the loop. There are four of them, and one is in memory at a time. They began as paintings, were sculpted by an image-to-3D service, then simplified, repainted from the original artwork and posed for swimming (`assets/mermaid-*`, `src/mermaids.js`). Older headsets get the `-lite` versions. The humpback whale, sea turtles, dolphins, manta rays, seagulls and tide pool crabs were made the same way (`src/models.js`). The larger reef fish wear generated pictures wrapped round shaped bodies. The whale shark and the reef corals (staghorn, table, brain, tube sponge and anemone) came the same way too. The corals are painted one colour and tinted by the game, planted in crowded gardens by `tools/bake.mjs`, and swapped for simpler shapes at a distance (`assets/reef-*`, `sculptReef` in `src/scenery.js`). Sea fans are a cut-out picture on a curved sheet. `?coral=classic` shows the earlier, simpler coral shapes. The original crabs are still in the code: add `?crabs=classic` to the address to see them, or change `CRABS` in `src/scenery.js` to bring them back for everyone.
 
-Fourteen pearls are hidden along the way. There is no timer, no air gauge and nothing hostile.
+Fourteen pearls are hidden along the way, and the ones you find stay found between visits. Reach out to the anemones: they close when touched, then slowly open. There is no timer, no air gauge and nothing hostile.
 
 ## Play
 

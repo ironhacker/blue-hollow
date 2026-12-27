@@ -8,6 +8,7 @@ export const U = {
   uFogK: { value: new THREE.Vector3(.085, .026, .021) }, uTorchPos: { value: new THREE.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new THREE.Vector3(0, 0, -1) },
   uGlow: { value: 1 }, uCaust: { value: null }, uDetail: { value: null }, uSunDir: { value: new THREE.Vector3(...SUN) }, uHead: { value: new THREE.Vector3() },
   uHandA: { value: new THREE.Vector4(0, -999, 0, 0) }, uHandB: { value: new THREE.Vector4(0, -999, 0, 0) }, uFine: { value: 1 }, uExp: { value: 1 }, uHaze: { value: 1 }, uFar: { value: 74 }, uLite: { value: 0 },
+  uTouch: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) },   // touched anemones: where, and how far closed
 };
 
 export const COMMON = /* glsl */`
@@ -66,6 +67,9 @@ vec3 finish(vec3 c) {
 }
 `;
 export const INSTANCE = /* glsl */`
+uniform vec4 uTouch[8];
+// one slow swell crossing the reef, so neighbours move in turn; lag lets tips trail behind
+vec2 swell(vec3 at, float lag) { float t = uTime - lag, a = at.x*.23 + at.z*.17 + at.y*.08; return vec2(.8*sin(t*.8 - a) + .25*sin(t*1.9 - a*2.3), .6*cos(t*.62 - a*.8) + .22*sin(t*1.5 - a*1.9)); }
 attribute vec3 iPos, iScl, iCol; attribute vec4 iQuat; attribute float iSeed;
 vec3 qrot(vec4 q, vec3 v) { return v + 2.*cross(q.xyz, cross(q.xyz, v) + q.w*v); }
 `;

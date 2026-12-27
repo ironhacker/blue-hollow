@@ -9,15 +9,15 @@
 :root{--ink:#f2fbff;--soft:#a9dbe6;--pearl:#ffd48a;--deep:#03202d}
 *{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#01141f;color:var(--ink);font:17px/1.5 system-ui,sans-serif}
 canvas{position:fixed;inset:0;display:block;touch-action:none}
-#menu{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:clamp(20px,5vw,72px);overflow:auto;background:linear-gradient(to top,rgba(1,20,31,.88),rgba(1,20,31,.35) 55%,transparent);transition:opacity .8s}
+#menu{position:fixed;inset:0;display:flex;flex-direction:column;padding:clamp(20px,5vw,72px);overflow:auto;background:linear-gradient(to top,rgba(1,20,31,.88),rgba(1,20,31,.35) 55%,transparent);transition:opacity .8s}
 .playing #menu{opacity:0;pointer-events:none;visibility:hidden;transition:opacity .8s,visibility 0s .8s}
-h1{font:400 clamp(52px,10vw,132px)/.95 Georgia,serif;letter-spacing:-.02em;margin:0 0 .2em}
+h1{font:400 clamp(52px,10vw,132px)/.95 Georgia,serif;letter-spacing:-.02em;margin:auto 0 .2em}
 #menu p{max-width:34em;margin:0 0 1.4em;color:var(--soft)}
 .go{display:none;gap:12px;flex-wrap:wrap}.ready .go{display:flex}
 button{font:600 17px system-ui,sans-serif;padding:14px 26px;border-radius:999px;border:1px solid var(--soft);background:rgba(3,32,45,.6);color:var(--ink);cursor:pointer}
 button:hover{background:rgba(20,80,100,.7)}button:focus-visible{outline:3px solid var(--pearl);outline-offset:3px}#vr{background:var(--pearl);border-color:var(--pearl);color:#2a1a00}[hidden]{display:none!important}
 #load{width:min(320px,70vw);height:3px;background:rgba(169,219,230,.25);overflow:hidden}.ready #load,.failed #load{display:none}#bar{height:100%;background:var(--pearl);transform:scaleX(0);transform-origin:left}
-#error{color:#ffb4a0;margin:0}#error:empty{display:none}
+#error{color:#ffb4a0;margin:0}#error:empty,#saved:empty{display:none}#menu #saved{margin:14px 0 0;color:var(--pearl)}
 details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;color:var(--ink)}dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 20px;margin:12px 0 0}dt{color:var(--ink)}dd{margin:0}
 #hud{position:fixed;left:24px;right:24px;bottom:20px;display:none;gap:24px;font-size:15px;color:var(--soft);text-shadow:0 1px 6px #001;pointer-events:none}.playing #hud{display:flex}#count{color:var(--pearl)}#keys{margin-left:auto}
 #caption{position:fixed;left:0;right:0;top:16vh;text-align:center;opacity:0;transition:opacity 1.2s;pointer-events:none;text-shadow:0 2px 24px #012;padding:0 20px}#caption.show{opacity:1}#zone{font:400 clamp(34px,6vw,68px)/1.1 Georgia,serif}#line{color:var(--soft)}
@@ -30,7 +30,8 @@ details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;
   <p>Swim down through a sunlit sinkhole into seven places of light and stone, and come up for air among the tide pools. Fourteen pearls are hidden along the way. There is no timer and nothing to fear.</p>
   <div id="load"><div id="bar"></div></div>
   <p id="error" role="alert"></p>
-  <div class="go"><button id="vr" disabled>Checking for a headset…</button><button id="swim">Swim here</button><button id="tour">Drift tour</button></div>
+  <div class="go"><button id="vr" disabled>Checking for a headset…</button><button id="swim">Swim here</button><button id="tour">Drift tour</button><button id="again" hidden>Hide the pearls again</button></div>
+  <p id="saved"></p>
   <p id="novr" hidden style="margin:14px 0 0">For VR, open this page in the Quest browser.</p>
   <p id="news" style="margin:14px 0 0;font-size:15px;color:var(--soft)"></p>
   <details><summary>Controls</summary><dl>
