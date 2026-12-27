@@ -12,7 +12,7 @@ Seven places form one swimmable loop:
 6. **Ocean's Edge**: a coral reef at the mouth of the cave, with mantas and a whale beyond
 7. **The Tide Garden**: a sunlit cove above the reef. Lift your head out of the water to look over the tide pools and their crabs, with dolphins and a rainbow out to sea
 
-Now and then a mermaid swims by underneath you, anywhere in the loop. There are six of them. Their faces were painted with an image generator and projected onto a sculpted head (`assets/mermaid-faces.jpg`, `src/mermaids.js`).
+Now and then a mermaid swims by underneath you, anywhere in the loop. There are four of them, and one is in memory at a time. They began as paintings, were sculpted by an image-to-3D service, then simplified, repainted from the original artwork and posed for swimming (`assets/mermaid-*`, `src/mermaids.js`). Older headsets get the `-lite` versions.
 
 Fourteen pearls are hidden along the way. There is no timer, no air gauge and nothing hostile.
 

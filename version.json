@@ -1,12 +1,12 @@
 {
- "news": "Updated Dec 26: mermaids now come from the way you're facing",
+ "news": "Updated Dec 27: four new mermaids",
  "files": {
   "src/audio.js": "04911be984",
   "src/cave.js": "110fec6b21",
   "src/effects.js": "2068c2e04f",
   "src/fauna.js": "45b98aaa1c",
-  "src/main.js": "074f062d6d",
-  "src/mermaids.js": "0fb026b96a",
+  "src/main.js": "ce46fc0728",
+  "src/mermaids.js": "c8f9363a6f",
   "src/player.js": "818ee61abf",
   "src/scenery.js": "6cbe44d792",
   "src/shaders.js": "1d092aaac1",
@@ -14,6 +14,25 @@
   "src/world.js": "5d8b27c580",
   "assets/cave-lite.dat": "27ba33b1e3",
   "assets/cave.dat": "6b35b58eb4",
-  "assets/mermaid-faces.jpg": "4e70f4363e"
+  "assets/mermaid-koi-lite.dat": "4658d2e132",
+  "assets/mermaid-koi-lite.webp": "762e205326",
+  "assets/mermaid-koi-n.webp": "cac4c7800b",
+  "assets/mermaid-koi.dat": "c0033e4ff8",
+  "assets/mermaid-koi.webp": "816217380b",
+  "assets/mermaid-red-lite.dat": "ac12d8ddaf",
+  "assets/mermaid-red-lite.webp": "5a060bd73d",
+  "assets/mermaid-red-n.webp": "a51bad94de",
+  "assets/mermaid-red.dat": "8f135e471a",
+  "assets/mermaid-red.webp": "43bb6797f1",
+  "assets/mermaid-silver-lite.dat": "3f8cf3ff7a",
+  "assets/mermaid-silver-lite.webp": "b805371d90",
+  "assets/mermaid-silver-n.webp": "b837cd157a",
+  "assets/mermaid-silver.dat": "a0a4e50143",
+  "assets/mermaid-silver.webp": "9404fa44e3",
+  "assets/mermaid-teal-lite.dat": "b042d7a241",
+  "assets/mermaid-teal-lite.webp": "25d3ede50b",
+  "assets/mermaid-teal-n.webp": "50c7d75e83",
+  "assets/mermaid-teal.dat": "77a9d3fa9d",
+  "assets/mermaid-teal.webp": "6dc74c57c0"
  }
 }

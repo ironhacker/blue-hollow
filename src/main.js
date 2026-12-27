@@ -38,7 +38,7 @@ async function main() {
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
   const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); }); const look = makeVisibility(data,cullable);
   const player = new Player(renderer, scene, camera, sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
-  const mermaid = buildMermaids(sdf, player.curve, () => audio.siren(ZONES[Math.max(0,zone)].chord), p => bubbles.emit(p,3,.12)); scene.add(mermaid.mesh);
+  const mermaid = buildMermaids(sdf, player.curve, () => audio.siren(ZONES[Math.max(0,zone)].chord), p => bubbles.emit(p,3,.12), older); scene.add(mermaid.mesh);
 
   // ---------- hand-held kit ----------
   const metal = new THREE.MeshBasicMaterial({ color: 0x1c2f38 }), trim = new THREE.MeshBasicMaterial({ color: 0xe8a33d }), lens = new THREE.MeshBasicMaterial({ color: 0xfff3d0 });
