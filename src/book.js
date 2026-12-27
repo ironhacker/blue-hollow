@@ -25,8 +25,8 @@ export const CREATURES = [
 ];
 export const TREASURES = [
   { id: 'torch', pearls: 3, name: 'Torch colours', line: 'Choose the colour of your light' },
-  { id: 'trail', pearls: 7, name: 'Glowing trail', line: 'Your hands leave sparkles in the water' },
-  { id: 'dolphin', pearls: 10, name: 'Dolphin friend', line: 'A young dolphin swims along with you' },
+  { id: 'trail', pearls: 7, name: 'Glowing trail', line: 'Your hands leave sparkles, which you can switch off' },
+  { id: 'dolphin', pearls: 10, name: 'Dolphin friend', line: 'A young dolphin joins you in the open sea' },
   { id: 'ride', pearls: 14, name: 'Manta ride', line: 'A manta carries you around the Hollow' },
 ];
 export const TORCHES = [[1,.90,.74],[.42,1,.84],[.74,.56,1],[1,.52,.62],null];      // sunlight, sea green, violet, rose; the last is the rainbow, for meeting everyone

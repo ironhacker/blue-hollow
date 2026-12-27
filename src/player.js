@@ -14,7 +14,8 @@ function slideFlow(head, out) {
 export class Player {
   constructor(renderer, scene, camera, sdf) {
     Object.assign(this, { renderer, camera, sdf, vel: V(), flow: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, turnMax: 1.22, snap: localStorage.getItem('turn') === 'snap' });
-    this.rig = new THREE.Group(); this.rig.add(camera); scene.add(this.rig); camera.rotation.order = 'YXZ';
+    this.rig = new THREE.Group(); this.rig.add(camera); scene.add(this.rig); camera.rotation.order = this.rig.rotation.order = 'YXZ';   // so rotation.y is the whole turn, not just up to 90 degrees either way
+   
     this.curve = new THREE.CatmullRomCurve3(ROUTE.map(p => new THREE.Vector3(p[0],p[1],p[2])), true, 'centripetal'); this.curve.arcLengthDivisions = 600; this.len = this.curve.getLength(); this.u = 0;
     this.hands = [0,1].map(i => { const c = renderer.xr.getController(i), g = renderer.xr.getControllerGrip(i), h = renderer.xr.getHand(i), s = { ray: c, grip: g, hand: h, select: false, squeeze: false, last: V(), vel: V(), src: null, world: V(), speed: 0 }; this.rig.add(c, g, h);
       c.addEventListener('connected', e => { s.src = e.data; s.fresh = true; this.on.connected?.(s); }); c.addEventListener('disconnected', () => { s.src = null; s.select = s.squeeze = false; });

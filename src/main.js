@@ -49,14 +49,14 @@ async function main() {
   // ---------- hand-held kit ----------
   const metal = new THREE.MeshBasicMaterial({ color: 0x1c2f38 }), trim = new THREE.MeshBasicMaterial({ color: 0xe8a33d }), lens = new THREE.MeshBasicMaterial({ color: 0xfff3d0 });
   const lamp = new THREE.Group(), cyl = (r0,r1,h,z,m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,h,20).rotateX(Math.PI/2),m); c.position.z = z; lamp.add(c); }; cyl(.018,.018,.13,.03,metal); cyl(.02,.02,.012,-.03,trim); cyl(.032,.02,.05,-.06,metal); cyl(.028,.028,.004,-.087,lens);
-  const wrist = panel(.13,.085,520); wrist.m.position.set(0,.045,.05); wrist.m.rotation.x = -1.0; const title = panel(2.4,.75,1200); title.m.material.depthTest = false; title.m.visible = false; scene.add(title.m);
+  const wrist = panel(.13,.085,520); wrist.m.position.set(0,.045,.05); wrist.m.rotation.x = -1.0; const title = panel(2.4,.75,1200); title.m.material.depthTest = false; title.m.visible = false;
   const joints = [0,1].map(() => { const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6), new THREE.MeshBasicMaterial({ color: 0x2b6470 }), 25); m.frustumCulled = false; m.visible = false; player.rig.add(m); return m; });
   player.on.connected = h => { if (h.src.handedness === 'left') h.grip.add(wrist.m); else h.ray.add(lamp); lamp.visible = !player.hands.some(q => q.src?.hand); };
 
   let zone = -1, found = 0, started = false, finale = 0, titleT = -1, glow = 1, wristT = 0, breathT = 0, birdT = 2, wasAir = false, adapted = false, breathIn = false, whaleT = 40, t = +(params.get('t') || 0);
   function say(big, small) {
     const { x, c, t: tex, m } = title; x.clearRect(0,0,c.width,c.height); x.textAlign = 'center'; x.shadowColor = 'rgba(0,20,35,.9)'; x.shadowBlur = 26; x.fillStyle = '#f2fbff'; x.font = '400 104px Georgia, serif'; x.fillText(big,c.width/2,170); x.fillStyle = '#a9dbe6'; x.font = '400 40px system-ui, sans-serif'; x.fillText(small,c.width/2,250); tex.needsUpdate = true; titleT = 0;
-    const f = player.fwd.clone(); f.y *= .4; m.position.copy(player.head).addScaledVector(f.normalize(),2.6); m.position.y += .25; m.lookAt(player.head); $('zone').textContent = big; $('line').textContent = small; $('caption').classList.add('show'); clearTimeout(say.h); say.h = setTimeout(() => $('caption').classList.remove('show'),6500);
+    player.rig.add(m); rigPlace(m,2.6,-.2); $('zone').textContent = big; $('line').textContent = small; $('caption').classList.add('show'); clearTimeout(say.h); say.h = setTimeout(() => $('caption').classList.remove('show'),6500);
   }
   const hud = () => { $('count').textContent = `${found} of ${pearls.items.length} pearls`; $('depth').textContent = `${Math.max(0,-player.head.y).toFixed(0)} m deep`; $('mode').textContent = player.ride ? 'Riding the manta' : player.drift ? 'Drifting with the current' : ''; };
   function drawWrist() {
@@ -78,6 +78,12 @@ async function main() {
   const book = buildBook(life, { use(what, i) { if (what === 'torch') life.torch = i; else if (what === 'ride') { showBook(false); if (noDrift()) return; player.setDrift(true,true); hud(); audio.sparkle(); } else life[what] = !life[what]; jot(); } }); player.rig.add(book.mesh); $('book').append(book.canvas);
   const slip = panel(.86,.15,1032); slip.m.material.depthTest = false; slip.m.visible = false; player.rig.add(slip.m); const notes = []; let noteT = 0, near = 0, tapped = false;
   const rigPlace = (m, ahead, down) => { const f = player.fwd.clone(); f.y = 0; if (f.lengthSq() < .01) f.set(0,0,-1); const p = player.head.clone().addScaledVector(f.normalize(),ahead); p.y -= down; player.rig.worldToLocal(p); m.position.copy(p); m.rotation.set(0,Math.atan2(-f.x,-f.z)-player.rig.rotation.y,0); };
+  // messages stay in front of you: turn away and they glide round to face you again
+  const ghost = new THREE.Object3D(); function keepFacing(m, ahead, down, dt) {
+    rigPlace(ghost,ahead,down); const p = ghost.position, turn = v => Math.atan2(Math.sin(v),Math.cos(v)), off = turn(ghost.rotation.y-m.rotation.y), far = p.distanceTo(m.position);
+    if (Math.abs(off) > .45 || far > ahead*.5) m.userData.gliding = true; if (!m.userData.gliding) return; const k = 1-Math.exp(-dt*6), c = player.rig.worldToLocal(player.head.clone());
+    m.rotation.y += off*k; const y = m.position.y+(p.y-m.position.y)*k; m.position.set(c.x-Math.sin(m.rotation.y)*ahead, y, c.z-Math.cos(m.rotation.y)*ahead); if (Math.abs(off) < .03) m.userData.gliding = false;
+  }
   function showBook(on) {
     const xr = renderer.xr.isPresenting; book.point(null); book.mesh.visible = on && xr; $('book').hidden = !(on && !xr); if (!on) { player.hands.forEach(h => { h.reading = h.select; h.pressed = h.select; }); return; } book.draw(); if (xr) rigPlace(book.mesh,1.15,.12); else book.canvas.focus(); }
   const reading = () => book.mesh.visible || !$('book').hidden;
@@ -97,14 +103,14 @@ async function main() {
   function meet(id) { if (life.met.includes(id)) return; const c = CREATURES.find(k => k.id === id); life.met.push(id); jot(); audio.sparkle(); buzz(.3); tell(`${c.name} added to your book: ${life.met.length} of ${CREATURES.length}`); if (book.all()) setTimeout(() => say('Friend of the Hollow','You have met everyone. Open your book for the rainbow torch'),4500); if (reading()) book.draw(); }
   function showNotes(dt, xr) {                        // small slips, one at a time, below the middle of the view
     if (noteT <= 0 && notes.length && titleT < 0) { const s = notes.shift(); noteT = 3.8; const { x, c, t: tex } = slip; x.clearRect(0,0,c.width,c.height); x.fillStyle = 'rgba(3,32,45,.88)'; x.beginPath(); x.roundRect(4,30,c.width-8,c.height-60,60); x.fill(); x.strokeStyle = '#ffd48a'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#f2fbff'; x.textAlign = 'center'; x.font = '500 40px system-ui, sans-serif'; x.fillText(s,c.width/2,c.height/2+14); tex.needsUpdate = true; if (xr) rigPlace(slip.m,1.5,.42); $('toast').textContent = s; }
-    if (noteT > 0) noteT -= dt; const a = Math.max(0,Math.min(1,noteT*2,(3.8-noteT)*3)); slip.m.material.opacity = a; slip.m.visible = xr && a > 0; $('toast').classList.toggle('show',noteT > .4 && !xr);
+    if (noteT > 0) noteT -= dt; const a = Math.max(0,Math.min(1,noteT*2,(3.8-noteT)*3)); slip.m.material.opacity = a; slip.m.visible = xr && a > 0; if (slip.m.visible) keepFacing(slip.m,1.5,.42,dt); $('toast').classList.toggle('show',noteT > .4 && !xr);
   }
   const LIGHT = new THREE.Color(), WHITE = new THREE.Color(1,1,1);
   function treasures(dt, xr) {
     const rgb = life.best >= TREASURES[0].pearls ? TORCHES[life.torch] : TORCHES[0]; if (rgb) LIGHT.setRGB(...rgb); else LIGHT.setHSL(t*.06%1,.85,.72); U.uTorchCol.value.set(LIGHT.r,LIGHT.g,LIGHT.b);
     const hands = player.hands.filter(h => h.src).map(h => h.world); trail.mesh.visible = life.trail && life.best >= TREASURES[1].pearls && player.head.y < .2;
     if (trail.mesh.visible && started) trail.update(t, xr ? player.hands.map(h => h.src && h.world.y < -.05 ? h.world : null) : [Vt.set(.35,-.35,-1.1).applyQuaternion(player.quat).add(player.head).clone(), Vt.set(-.35,-.35,-1.1).applyQuaternion(player.quat).add(player.head).clone()]);
-    friend.update(dt, started && !hidden() && life.dolphin && life.best >= TREASURES[2].pearls && !player.ride, player.head, hands, i => { audio.chirp(); buzz(.35); }); ride.update(dt, started && player.ride, player.head);
+    friend.update(dt, started && !hidden() && life.dolphin && life.best >= TREASURES[2].pearls && !player.ride && zone >= 5, player.head, hands, i => { audio.chirp(); buzz(.35); }); ride.update(dt, started && player.ride, player.head);
   }
   $('again').onclick = () => { if (!sure) { sure = true; $('again').textContent = 'Sure? Press again to hide all the pearls'; return; } for (const p of pearls.items) { p.found = false; p.u.uK.value = 1; } found = finale = 0; keep(); tally(); };
   const buzz = s => player.hands.forEach(h => h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(s,120));
@@ -145,7 +151,7 @@ async function main() {
     if (started) { spotter.update(dt,player.head,player.fwd,life.met,meet); if (xr) readBook(dt); } showNotes(dt,xr); treasures(dt,xr);
     for (const p of pearls.items) { if (p.found) { const u = p.u.uK; if (u.value > 0) { u.value -= dt*.9; p.u.uC.value.lerp(player.head,dt*2.5); } else p.o.visible = false; continue; } p.pos.y = p.home.y+Math.sin(t*.8+p.i)*.12; p.u.uC.value.copy(p.pos); const d = p.pos.distanceTo(player.head); p.o.visible = d < 55; if (started && (d < 1.25 || player.hands.some(h => h.src && h.world.distanceTo(p.pos) < .4))) collect(p); }
     if (started) { breathT -= dt; if (breathT < 0) { breathIn = !breathIn; if (breathIn) { audio.inhale(); breathT = 2.6; } else { audio.exhale(); if (!wasAir) bubbles.emit(Vt.set(0,-.22,-.22).applyQuaternion(player.quat).add(player.head),9,.05); breathT = 3.6; } } if ((whaleT -= dt) < 0) { whaleT = 50+Math.random()*50; if (w[5] > .2 || finale) audio.whale(); } if ((wristT -= dt) < 0) { wristT = .3; if (xr) drawWrist(); hud(); } }
-    bubbles.update(dt,t); if (titleT >= 0) { titleT += dt; const a = Math.min(1,titleT/1.2)*Math.min(1,Math.max(0,(6-titleT)/1.5)); title.m.material.opacity = a; title.m.visible = xr && a > 0; if (titleT > 6) titleT = -1; }
+    bubbles.update(dt,t); if (titleT >= 0) { titleT += dt; const a = Math.min(1,titleT/1.2)*Math.min(1,Math.max(0,(6-titleT)/1.5)); title.m.material.opacity = a; title.m.visible = xr && a > 0; if (title.m.visible) keepFacing(title.m,2.6,-.2,dt); if (titleT > 6) titleT = -1; }
     vig.u.value = xr ? player.artificial*.75 : 0; vig.mesh.visible = xr && vig.u.value > .03;
     renderer.getDrawingBufferSize(rs); const eye = xr ? renderer.xr.getCamera().cameras[0] : null; POINT_SCALE.value = eye ? eye.viewport.w*.5*eye.projectionMatrix.elements[5] : rs.y*.5*camera.projectionMatrix.elements[5];
     // Judge two seconds at a time: if more than 6% of refreshes were missed, drop a level until the next visit. One long stall counts as at most 3.
@@ -160,6 +166,6 @@ async function main() {
   const vr = $('vr'), ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
   if (ok) { vr.disabled = false; vr.textContent = 'Enter VR'; } else { vr.hidden = true; $('novr').hidden = false; }
   vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',{ optionalFeatures: ['local-floor','hand-tracking'] }); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; begin(); s.addEventListener('end',() => { document.body.classList.remove('playing'); showBook(false); tally(); }); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) await s.updateTargetFrameRate(72).catch(() => {}); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };
-  window.__game = { step: frame, wrist: wrist.m, life, book, meet, showBook, friend, ride, trail, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
+  window.__game = { step: frame, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, meet, showBook, friend, ride, trail, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
 }
 main().catch(e => { console.error(e); $('error').textContent = e.message; document.body.classList.add('failed'); });

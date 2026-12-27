@@ -43,8 +43,8 @@ Fourteen pearls are hidden, two in each place. Found pearls are remembered on th
 | Pearls | Treasure |
 |---|---|
 | 3 | Torch colours: sunlight, sea green, violet, rose |
-| 7 | Glowing trail behind the hands |
-| 10 | Dolphin friend: a young dolphin that swims along, and chirps when stroked |
+| 7 | Glowing trail behind the hands, faint |
+| 10 | Dolphin friend: a young dolphin that joins you at Ocean's Edge and the Tide Garden, and chirps when stroked. It stays in the open sea when you enter the caves |
 | 14 | Manta ride: a manta carries you round the whole loop in about 3½ minutes |
 
 The trail and dolphin can be switched off in the book. Everything is saved on the headset.
@@ -57,12 +57,12 @@ The trail and dolphin can be switched off in the book. Everything is saved on th
 
 | Who | How many | Where | Made how |
 |---|---|---|---|
-| Mermaids (koi, red, silver, teal) | 4, one at a time | Pass beneath you anywhere | Sculpted model |
+| Mermaids (koi, red, silver, teal) | 4, one at a time, each in turn | Pass beneath you anywhere, 2½ to 5 minutes apart | Sculpted model |
 | Humpback whale | 1 | Ocean's Edge, deep | Sculpted model |
 | Whale shark | 1 | Ocean's Edge, above the whale | Sculpted model |
 | Manta rays | 6 | Ocean's Edge, one in the Temple | Sculpted model |
 | Sea turtles | 3 | Sunwell, Temple | Sculpted model |
-| Dolphins | 4 | Off the Tide Garden | Sculpted model |
+| Dolphins | 3 | Leap past the Tide Garden for about 20 seconds in every 2½ minutes | Sculpted model |
 | Seagulls | 4 | Tide Garden, Sunwell | Sculpted model |
 | Crabs | 40, many colours | Tide pools | Sculpted model |
 | Butterflyfish, tang, parrotfish, Moorish idol, clownfish | Schools | Reef; clownfish live in anemones | Picture on a shaped body |
@@ -115,7 +115,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `headsets.cjs "Quest 2"` and `"Quest 3"`. For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`. For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -143,19 +143,16 @@ Add these to the web address.
 - Crystals: depth and inner glow
 - New characters: an octopus first, then seahorses and a sea otter
 
-**Noticed while playing (Dec 27, 2026; notes only, nothing fixed yet)**
+**Noticed while playing (Dec 27, 2026), still to do**
 
-- **Coloured bubbles from the hands** (near the torch and wrist display) are a little annoying, and it was not clear what started them. Most likely the glowing trail, the 7-pearl treasure. It can be switched off in the creature book, but that is too hard to discover: say so when it unlocks, and consider making it fainter or off at first.
-- **Message plaques often face the wrong way**, turned almost 90 degrees, so they cannot be read. An old bug. Likely cause, from reading the code: `rigPlace` in `src/main.js` uses `player.rig.rotation.y`, which is wrong once the player has turned more than 90 degrees. The creature book is placed the same way.
 - **Rocks floating in open water**, attached to nothing. Find and remove them in the bake. Where they were seen is not recorded.
 - **Coral placement looks random**, brain coral above all. Research how real reefs form and where each kind grows, then plant to match.
-- **Brain coral often looks angular**, with points. Smooth its shape.
-- **Black triangles stick up from some coral.** A drawing fault: find which kinds and at what distance (the simpler far-away copies are the first suspects).
-- **Dolphins turn up where they should not.** They are special: keep them to a few chosen places. Check whether these were the four off the Tide Garden or the dolphin friend, which follows the diver everywhere on the main route.
-- **Fewer mermaids.** Make them rarer, so meeting one is special. Sometimes less is more. At present the next one comes 25 to 80 seconds after the last has gone.
-- **Many animals swim through walls** or behave oddly. Go through each kind: keep it clear of rock, and check its movements look natural.
+- **Brain coral often looks angular**, with points. The far copy is better now; the close one still needs smoothing.
+- **Coloured bubbles from the hands** are the glowing trail (7 pearls). They are fainter now, and the message says they can be switched off in the book. Still to decide: off at first?
 - **The original crabs seem cuter**; something was lost in the new ones. Put a mix of both in the pools, side by side, to compare them properly. Both designs are still in the game (see Switches).
 - **The manta ride is hard to find.** It needs all 14 pearls, then is started from the creature book. The game should make that clearer.
+
+**Fixed, to confirm in the headset:** messages turned sideways; black triangles on coral (the far table coral had broken corners); animals passing through rock and temple stones; dolphins everywhere; too many mermaids.
 
 **Ideas for new areas (to discuss; nothing decided)**
 
@@ -177,6 +174,7 @@ Add these to the web address.
 
 | Date | Change |
 |---|---|
+| Dec 27, 2026 | Messages always face you; no more black triangles on coral, with better far shapes; whale, turtle, manta, dolphins and clownfish kept clear of rock and temple; dolphins and mermaids made rarer; fainter hand trail |
 | Dec 27, 2026 | The whole lost ship stands in the hidden cavern (`?caves`): stern, mast, wheel, lantern, lit lamps, a hull you can swim into, and an octopus that watches you. The normal game is unchanged |
 | Dec 27, 2026 | Notes from playing, and the magical look added to the principles; the game itself is unchanged |
 | Dec 27, 2026 | The lost ship's bow, as a test, in the hidden cavern (`?caves`) |

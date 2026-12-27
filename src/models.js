@@ -11,7 +11,7 @@ export async function modelGeo(name) {               // quantised: positions, uv
 export async function modelMap(name, color) { const img = await new THREE.ImageBitmapLoader().loadAsync(fileURL(`assets/${name}.webp`)); const t = new THREE.Texture(img); t.flipY = false; t.generateMipmaps = true; t.anisotropy = 4; if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
 // Turns N by the normal map, without stored tangents.
 export const BUMP = /* glsl */`vec3 bump(sampler2D m, vec3 N, vec3 w, vec2 uv, float k) { vec3 dx = dFdx(w), dy = dFdy(w); vec2 a = dFdx(uv), b = dFdy(uv); vec3 px = cross(dy,N), py = cross(N,dx), T = px*a.x + py*b.x, B = px*a.y + py*b.y;
-  float s = inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); vec3 t = texture2D(m,uv).xyz*2.-1.; t.xy *= k; return normalize(T*s*t.x - B*s*t.y + N*t.z); }`;
+  float s = inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); vec3 t = texture2D(m,uv).xyz*2.-1.; t.xy *= k; return normalize(T*s*t.x - B*s*t.y + N*max(t.z,.05)); }`;
 
 // The whale, turtles and dolphins. flap: [fin reach, beats, body wave]; unit: metres per 1.0 of stored position.
 const cache = {}; let phase = 0;

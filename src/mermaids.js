@@ -31,13 +31,13 @@ export function buildMermaids(sdf, curve, onNear, bubble, lite) {
       vec3 H = normalize(V+uSunDir), S = (.05+.22*tail)*pow(max(dot(N,H),0.),28.)*(sunLight(vW,v.a,.6)*.5+v.rgb);
       gl_FragColor = vec4(finish(applyWater(alb*L + emi + S + v.rgb*.10*f, vW)),1.); }` }));
   mesh.rotation.order = 'YXZ'; mesh.visible = false; mesh.frustumCulled = false;
-  const a = V(), b = V(), c = V(), g = V(); let wait = 9, trail = 0, s = 0, dir = 1, gone = 0, roll = 0, rollAt = 0, sang = false, look = Math.floor(Math.random()*LOOKS.length), ready = -1, busy = null;
+  const a = V(), b = V(), c = V(), g = V(); let wait = 60+Math.random()*60, trail = 0, s = 0, dir = 1, gone = 0, roll = 0, rollAt = 0, sang = false, look = Math.floor(Math.random()*LOOKS.length), ready = -1, busy = null;
   const nearest = head => { let k = 0, m = 1e9; for (let i = 0; i < n; i++) { const d = P[i].distanceToSquared(head); if (d < m) { m = d; k = i; } } return k/n*len; };
   const at = (x, o) => road.getPointAt((((x/len)%1)+1)%1, o);
   // Only one mermaid is in memory at a time; the next is fetched while nobody is about.
   function load(k) { return busy ??= (async () => { const id = LOOKS[k]+(lite ? '-lite' : ''); const [g, m, r] = await Promise.all([modelGeo('mermaid-'+id), modelMap('mermaid-'+id, true), lite ? null : modelMap('mermaid-'+LOOKS[k]+'-n')]);
       mesh.geometry.dispose(); for (const t of [u.uMap.value, u.uNor.value]) { t?.dispose(); t?.image?.close?.(); } mesh.geometry = g; u.uMap.value = m; u.uNor.value = r; look = ready = k; })().catch(e => { console.warn(e); ready = -1; wait = 30; }).finally(() => { busy = null; }); }
-  const next = () => load((look+1+Math.floor(Math.random()*(LOOKS.length-1)))%LOOKS.length);
+  const next = () => load((look+1)%LOOKS.length);      // each in turn, so all four can be met
   function start(head, from = 24, fwd) {     // she comes from wherever the diver is looking
     const s0 = nearest(head); dir = Math.random() < .5 ? 1 : -1; if (fwd) { at(s0+12,a).sub(head).normalize(); at(s0-12,b).sub(head).normalize(); dir = a.dot(fwd) > b.dot(fwd) ? -1 : 1; } s = s0-dir*from; gone = 0; sang = false; roll = 0; rollAt = from-3+Math.random()*9; u.uShow.value = 0; mesh.visible = true; }
   return { mesh, road, start, load, LOOKS, get ready() { return ready; }, get travelled() { return gone; }, update(dt, head, fwd) {
@@ -49,6 +49,7 @@ export function buildMermaids(sdf, curve, onNear, bubble, lite) {
     mesh.rotation.set(-Math.asin(b.y), yaw, -turn*.8 + roll-Math.sin(roll)*.6);
     if ((trail -= dt) < 0) { trail = .35+Math.random()*.5; bubble?.(mesh.position); }
     if (!sang && d < 22) { sang = true; onNear?.(); }
-    const leaving = gone > 70 || (gone > 34 && d > 30); u.uShow.value = Math.min(1, Math.max(0, u.uShow.value + (leaving ? -dt : dt)*.4)); if (leaving && u.uShow.value <= 0) { mesh.visible = false; ready = -1; wait = 25+Math.random()*55; }
+    const leaving = gone > 70 || (gone > 34 && d > 30); u.uShow.value = Math.min(1, Math.max(0, u.uShow.value + (leaving ? -dt : dt)*.4)); if (leaving && u.uShow.value <= 0) { mesh.visible = false; ready = -1; wait = 150+Math.random()*150;   // rare enough to be special
+      }
   } };
 }

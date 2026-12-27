@@ -53,7 +53,7 @@ const GEO = {
 const VERT = (extra, unit = 1) => INSTANCE + /* glsl */`
   attribute float aTag; varying vec3 vW, vN, vC, vP; varying float vT, vS;
   void main() { vec3 p = position*iScl*${unit.toFixed(1)}; vT = aTag; vS = iSeed; vC = iCol; vP = position;
-    vN = normalize(qrot(iQuat, normal/iScl)); vec3 w = qrot(iQuat, p); ${extra}
+    vN = normalize(qrot(iQuat, normal/iScl) + 1e-5); vec3 w = qrot(iQuat, p); ${extra}
     vW = w + iPos; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 // small things shrink away in the far haze, so they never need drawing beyond it
 const SMALL = ['anem','tubes','grass','starfish','coral','vine','crab'], FADE = 'w *= 1.-smoothstep(uFar*.45, uFar*.55, distance(iPos,cameraPosition)); ';
@@ -68,7 +68,7 @@ const ANEMONE = `
     vec3 side = normalize(vec3(-p.z,0.,p.x+.0001)); p += iScl.y*soft*(side*.10*sin(uTime*1.5 - hi*4.5 + turn*3. + iSeed*6.) + vec3(0.,.07,0.)*sin(uTime*1.1 - hi*4. + turn*5. + iSeed*9.));
     w = qrot(iQuat,p); w.xz += iScl.y*soft*.20*swell(iPos, hi*.9 + iSeed*.4); w *= len/max(length(w),.001);` + PUSH(.6);
 const HEADF = `varying vec3 vW, vN, vC, vP; varying float vT, vS;
-  void main() { vec3 V = normalize(cameraPosition - vW), N = normalize(vN); vec4 v = vol(vW);`;
+  void main() { vec3 V = normalize(cameraPosition - vW), N = normalize(vN + 1e-5); vec4 v = vol(vW);`;
 const lit = (body, wrap = '.35', alpha = '1.') => HEADF + /* glsl */`
     if (dot(N,V) < 0.) N = -N; vec3 alb = vC, emi = vec3(0.); ${body}
     vec3 L = v.rgb*(1.5 + 1.0*N.y) + sunLight(vW, v.a, ${wrap} + (1.-${wrap})*max(dot(N,uSunDir),0.)) + torch(vW,N)*3.2;
