@@ -13,6 +13,7 @@ A calm underwater cave dive in virtual reality, where the scenery is the point. 
 Principles we have settled on:
 
 - **Scenery first.** Every place should make you stop and look.
+- **Magical over realistic.** A slightly cartoonish, magical look is preferred to a realistic one. The glowing anemones and cone-shaped plants are the model to follow. Beautifully sculpted animals, like the turtles, are loved too.
 - **Friendly.** Creatures are playful and beautiful, never frightening. It is a family game.
 - **Quest 3 is the target and is not held back.** Quest 2 gets lighter versions of the same things.
 - **Comfort.** Smooth, gentle turning, with snap turning as an option.
@@ -141,6 +142,15 @@ Add these to the web address.
 - Crystals: depth and inner glow
 - New characters: an octopus first, then seahorses and a sea otter
 
+**Noticed while playing (Dec 27, 2026; notes only, nothing fixed yet)**
+
+- **Coloured bubbles from the hands** (near the torch and wrist display) are a little annoying, and it was not clear what started them. Most likely the glowing trail, the 7-pearl treasure. It can be switched off in the creature book, but that is too hard to discover: say so when it unlocks, and consider making it fainter or off at first.
+- **Message plaques often face the wrong way**, turned almost 90 degrees, so they cannot be read. An old bug. Likely cause, from reading the code: `rigPlace` in `src/main.js` uses `player.rig.rotation.y`, which is wrong once the player has turned more than 90 degrees. The creature book is placed the same way.
+- **Rocks floating in open water**, attached to nothing. Find and remove them in the bake. Where they were seen is not recorded.
+- **Coral placement looks random**, brain coral above all. Research how real reefs form and where each kind grows, then plant to match.
+- **Brain coral often looks angular**, with points. Smooth its shape.
+- **The manta ride is hard to find.** It needs all 14 pearls, then is started from the creature book. The game should make that clearer.
+
 **Ideas for new areas (to discuss; nothing decided)**
 
 - A beach to explore: swim along the shore, and come out onto the sand a little
@@ -161,6 +171,7 @@ Add these to the web address.
 
 | Date | Change |
 |---|---|
+| Dec 27, 2026 | Notes from playing, and the magical look added to the principles; the game itself is unchanged |
 | Dec 27, 2026 | The lost ship's bow, as a test, in the hidden cavern (`?caves`) |
 | Dec 27, 2026 | Hidden caves dug behind `?caves`: pool, squeeze, starry grotto, drop, cavern and slide. The normal game is unchanged |
 | Dec 27, 2026 | Plan and handoff for the hidden caves; the game itself is unchanged |
