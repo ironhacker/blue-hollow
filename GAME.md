@@ -154,6 +154,7 @@ Add these to the web address.
 - **Dolphins turn up where they should not.** They are special: keep them to a few chosen places. Check whether these were the four off the Tide Garden or the dolphin friend, which follows the diver everywhere on the main route.
 - **Fewer mermaids.** Make them rarer, so meeting one is special. Sometimes less is more. At present the next one comes 25 to 80 seconds after the last has gone.
 - **Many animals swim through walls** or behave oddly. Go through each kind: keep it clear of rock, and check its movements look natural.
+- **The original crabs seem cuter**; something was lost in the new ones. Put a mix of both in the pools, side by side, to compare them properly. Both designs are still in the game (see Switches).
 - **The manta ride is hard to find.** It needs all 14 pearls, then is started from the creature book. The game should make that clearer.
 
 **Ideas for new areas (to discuss; nothing decided)**

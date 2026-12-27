@@ -78,6 +78,6 @@ Still to do that is easy to forget:
 
 ## Start here
 
-1. Get the pictures of the stern, mast, wheel, lantern and octopus approved, then make their models (40 credits each).
+1. Get the pictures approved, then make their models (40 credits each): [stern](ship-stern.jpg), [mast](ship-mast.jpg), [wheel](ship-wheel.jpg), [lantern](ship-lantern.jpg), [octopus](ship-octopus.jpg). Only seven of the octopus's arms show; count them on the model.
 2. Ask how the squeeze and the slide felt in a headset, at `?caves`.
 3. Hide the pool: the plug that opens on touch, then the clues (glow, bubbles, crabs).
