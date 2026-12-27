@@ -15,12 +15,18 @@ export const BUMP = /* glsl */`vec3 bump(sampler2D m, vec3 N, vec3 w, vec2 uv, f
 
 // The whale, turtles and dolphins. flap: [fin reach, beats, body wave]; unit: metres per 1.0 of stored position.
 const cache = {}; let phase = 0;
-export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, mapLite }) {
+export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, mapLite, fishlike }) {
   const u = { uMap: { value: null }, uNor: { value: null }, uFlap: { value: new THREE.Vector3(...flap) }, uDim: { value: new THREE.Vector4(unit, size, phase++*1.7, alb) }, uShine: { value: shine } };
-  const m = new THREE.Mesh(new THREE.BufferGeometry(), material({ side: THREE.DoubleSide, uniforms: u, defines: lite ? {} : { BUMPY: 1 },
+  const m = new THREE.Mesh(new THREE.BufferGeometry(), material({ side: THREE.DoubleSide, uniforms: u, defines: { ...(!lite && { BUMPY: 1 }), ...(fishlike && { FISHLIKE: 1 }) },
     vertex: /* glsl */`attribute vec4 aTag; uniform vec3 uFlap; uniform vec4 uDim; varying vec3 vW,vN; varying vec2 vUv; void main() { vec3 p = position*uDim.x, n = normal; vUv = uv; float t = uTime*uFlap.y + uDim.z, q = p.z/uDim.y, k = max(0.,.35-q);
       float f = aTag.x; p.y += f*uDim.y*.4*uFlap.x*sin(t - f*1.6 + q*3.); p.z -= abs(f)*uDim.y*.08*uFlap.x*cos(t - f*1.6); n.x -= sign(p.x)*step(.02,f)*uFlap.x*sin(t - f*1.6)*n.y;      // fins
-      float w = uFlap.z*k*k*uDim.y*.4; p.y += w*sin(t - q*5.); n.z += (w*5./uDim.y*cos(t - q*5.) + uFlap.z*k*.8*sin(t - q*5.))*n.y;                                                     // the wave down the body
+      float w = uFlap.z*k*k*uDim.y*.4; // the wave down the body
+      float bend = w*5./uDim.y*cos(t - q*5.) + uFlap.z*k*.8*sin(t - q*5.);
+      #ifdef FISHLIKE
+      p.x += w*sin(t - q*5.); n.z += bend*n.x;      // sharks sweep the tail from side to side; whales and dolphins beat it up and down
+      #else
+      p.y += w*sin(t - q*5.); n.z += bend*n.y;
+      #endif
       vN = mat3(modelMatrix)*n; vec4 o = modelMatrix*vec4(p,1.); vW = o.xyz; gl_Position = projectionMatrix*viewMatrix*o; }`,
     fragment: BUMP + /* glsl */`uniform sampler2D uMap,uNor; uniform vec4 uDim; uniform float uShine; varying vec3 vW,vN; varying vec2 vUv; void main() { vec3 N = normalize(vN), V = normalize(cameraPosition-vW);
       #ifdef BUMPY

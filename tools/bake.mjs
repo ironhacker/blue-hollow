@@ -183,13 +183,14 @@ scatter(4, 100, 1.2, (p,n) => open(n) && Math.abs(p[0]-72) > 10, p => add('grass
 const CC = [[1,.42,.36],[1,.66,.28],[.95,.40,.68],[.68,.45,.95],[1,.88,.45],[.40,.80,.72]];
 const patch = p => CC[Math.abs(Math.round(noise(p[0]*.16,p[1]*.16,p[2]*.16+5)*9 + R()*1.6)) % 6], reef = (p, n) => p[1] < -1.2 && p[2] < 103 && noise(p[0]*.13,p[1]*.13,p[2]*.13+33) > (RF > 1 ? .02 : -.02);
 const RF = +(process.argv[2] ?? .45) > .6 ? 1.2 : 2.2;   // the Quest 2 version gets a thinner reef
+// This older, evenly spread reef is no longer kept (names starting with ~ are dropped below). It still runs so the random numbers, and with them the rest of the cave, stay the same.
 for (const [z, k] of [[5, RF], [6, RF*1.1]]) {
-  scatter(z, 120*k|0, .7, (p,n) => n[1] > .1 && reef(p,n), (p,n) => add('coral', z, off(p,n,-.12), [n[0]*.4,1,n[2]*.4], .7+R()*1.1, patch(p)));
-  scatter(z, 75*k|0, 1.0, (p,n) => n[1] > .0 && reef(p,n), (p,n) => add('plate', z, off(p,n,-.1), [n[0]*.3,1,n[2]*.3], .7+R()*1.3, patch(p)));
-  scatter(z, 80*k|0, .8, (p,n) => n[1] > .3 && reef(p,n), (p,n) => { const s = .35+R()*R()*1.1; add('brain', z, off(p,n,-.08), n, [s,s*(.7+R()*.25),s], patch(p)); });
-  scatter(z, 60*k|0, .9, (p,n) => n[1] > .2 && reef(p,n), (p,n) => add('tubes', z, off(p,n,-.1), [n[0]*.4,1,n[2]*.4], .6+R()*.9, patch(p)));
-  scatter(z, 45*k|0, 1.1, (p,n) => n[1] > -.3 && n[1] < .7 && reef(p,n), (p,n) => add('fan', z, off(p,n,-.1), [n[0]*.7,1,n[2]*.7], .8+R()*1.2, patch(p)));
-  scatter(z, 34*k|0, 1.5, (p,n) => n[1] > .5 && reef(p,n), (p,n) => add('anem', z, off(p,n,-.04), n, .8+R()*.7, pick([[.95,.62,.72],[.72,.88,.52],[.86,.72,.95]])));
+  scatter(z, 120*k|0, .7, (p,n) => n[1] > .1 && reef(p,n), (p,n) => add('~coral', z, off(p,n,-.12), [n[0]*.4,1,n[2]*.4], .7+R()*1.1, patch(p)));
+  scatter(z, 75*k|0, 1.0, (p,n) => n[1] > .0 && reef(p,n), (p,n) => add('~plate', z, off(p,n,-.1), [n[0]*.3,1,n[2]*.3], .7+R()*1.3, patch(p)));
+  scatter(z, 80*k|0, .8, (p,n) => n[1] > .3 && reef(p,n), (p,n) => { const s = .35+R()*R()*1.1; add('~brain', z, off(p,n,-.08), n, [s,s*(.7+R()*.25),s], patch(p)); });
+  scatter(z, 60*k|0, .9, (p,n) => n[1] > .2 && reef(p,n), (p,n) => add('~tubes', z, off(p,n,-.1), [n[0]*.4,1,n[2]*.4], .6+R()*.9, patch(p)));
+  scatter(z, 45*k|0, 1.1, (p,n) => n[1] > -.3 && n[1] < .7 && reef(p,n), (p,n) => add('~fan', z, off(p,n,-.1), [n[0]*.7,1,n[2]*.7], .8+R()*1.2, patch(p)));
+  scatter(z, 34*k|0, 1.5, (p,n) => n[1] > .5 && reef(p,n), (p,n) => add('~anem', z, off(p,n,-.04), n, .8+R()*.7, pick([[.95,.62,.72],[.72,.88,.52],[.86,.72,.95]])));
 }
 scatter(0, 40, 1.8, (p,n) => n[1] > .3 && p[1] < -8, (p,n) => add('brain', 0, off(p,n,-.1), n, .3+R()*.5, pick(CC)));
 scatter(0, 80, .8, (p,n) => p[1] > -4.5 && p[1] < -.3 && n[1] < .4, (p,n) => add('root', 0, off(p,n,-.1), [n[0]*.15,-1,n[2]*.15], [1,2.5+R()*6,1], [.30,.20,.11]));
@@ -202,6 +203,23 @@ for (const [px,pz,r] of COVE.pools) for (let k = 0, used = []; k < 260 && used.l
   else if (t < .52) add('anem', 6, off(p,n,-.02), n, .26+R()*.24, pick([[.35,.90,.55],[.95,.50,.65],[.60,.80,.95],[.95,.75,.45]]));
   else if (t < .78) { const s = .07+R()*.13; add('brain', 6, off(p,n,-.02), n, [s,s*.8,s], pick([[.95,.45,.62],[.72,.55,.95],[.45,.75,.45],[.92,.80,.62]])); }
   else if (t < .88) add('tubes', 6, off(p,n,-.02), n, .18+R()*.14, pick(CC)); else add('grass', 6, p, jit([0,1,0],.4), .16+R()*.2, pick([[.35,.62,.18],[.60,.28,.32]])); }
+for (const k in inst) if (k[0] === '~') delete inst[k];
+// coral gardens: crowded beds, each with its own few colours (warm ones in the deep, where blue would vanish), big pieces in the middle and small ones round the edge
+{ const Q = rng(4242), pk = a => a[Q()*a.length|0], rnd = (a, b) => a+(b-a)*Q(), thin = RF < 2, all = [], mid = [];
+  const TRIO = [[[1,.36,.55],[1,.72,.22],[.62,.38,.95]], [[1,.40,.28],[1,.85,.38],[.28,.78,.74]], [[.62,.40,1],[.95,.36,.72],[.34,.76,.92]], [[1,.56,.20],[.95,.34,.44],[.66,.84,.30]], [[.95,.42,.80],[.40,.52,1],[1,.78,.36]]];
+  const ANEM = [[.95,.42,.62],[.58,.86,.40],[.72,.48,.98],[.98,.62,.30]], FOOT = { coral: .52, plate: .50, brain: .92, tubes: .46, fan: .42, anem: .62 };
+  const LEAD = [ { coral: 9, plate: 2, brain: 3, tubes: 3, fan: 3 }, { coral: 4, plate: 6, brain: 3, tubes: 3, fan: 2 }, { coral: 5, plate: 2, brain: 5, tubes: 6, fan: 3 }, { coral: 5, plate: 3, brain: 3, tubes: 3, fan: 6 } ];
+  const SIZE = { coral: [.9,1.7], plate: [.9,1.8], brain: [.4,1.0], tubes: [.8,1.5], fan: [.9,1.8], anem: [1.0,1.4] }, face = { coral: .1, plate: .0, brain: .25, tubes: .2, fan: -.3, anem: .45 };
+  for (let v = 0; v < nv; v++) if ((Zone[v] === 5 || Zone[v] === 6) && P[v][1] < -1.4 && P[v][2] < 103 && Nrm[v][1] > -.3) all.push(v);
+  for (let t = 0; t < 60000 && mid.length < (thin ? 52 : 100); t++) { const v = pk(all), p = P[v]; if (Nrm[v][1] < -.05 || p[1] < -40 || (mid.length < (thin ? 40 : 64) && routeDist(p[0],p[2],p[1]) > 13) || mid.some(q => Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]) < 4.6)) continue; mid.push(p); }
+  for (const c of mid) { const reach = rnd(2.3,3.6), near = all.filter(v => Math.hypot(P[v][0]-c[0],P[v][1]-c[1],P[v][2]-c[2]) < reach), trio = c[1] < -22 ? pk([TRIO[0],TRIO[1],TRIO[3]]) : pk(TRIO), lead = pk(LEAD), list = [], used = [];
+    const wish = [['anem',1]]; for (const k in lead) wish.push([k,lead[k]]); for (const [k,n] of wish) for (let i = 0; i < n; i++) list.push([k, k === 'anem' ? rnd(...SIZE.anem) : lerp(...SIZE[k], Q()**(i ? 1.6 : .3)), 0]);
+    list.sort((a,b) => b[1]*FOOT[b[0]] - a[1]*FOOT[a[0]]); for (let i = 0; i < (thin ? 4 : 11); i++) list.push([pk(['coral','brain','tubes','coral']), rnd(.3,.6), 1]);
+    list.forEach(([k,s,edge], i) => { const f = FOOT[k]*s, col = k === 'anem' ? pk(ANEM) : trio[k === 'coral' ? 0 : k === 'plate' ? 1 : k === 'tubes' ? 2 : Q()*3|0];
+      for (let t = 0; t < 70; t++) { const v = pk(near), p = P[v], n = Nrm[v], d = Math.hypot(p[0]-c[0],p[1]-c[1],p[2]-c[2])/reach; if (n[1] < face[k] || (!edge && d > .35+.65*i/list.length+.1) || used.some(u => Math.hypot(u[0]-p[0],u[1]-p[1],u[2]-p[2]) < (u[3]+f)*.66)) continue;
+        used.push([...p,f]); const up = k === 'brain' ? n : k === 'fan' ? [n[0]*.7,1,n[2]*.7] : [n[0]*.45,1,n[2]*.45], g = rnd(.88,1.1), sc = k === 'brain' ? [s,s*rnd(.75,1),s] : [s,s*rnd(.9,1.12),s];
+        (inst[k+':'+Zone[v]] ??= []).push(...off(p,n,-.09*s), ...spin(quat(norm(up)), Q()*6.283), ...sc, ...col.map(x => Math.min(1,x*g)), Q()); break; } }); }
+  log('gardens', mid.length); }
 // above the water: ferns and vines on the walls, palms on the rim
 for (const z of [0, 5, 6]) {
   scatter(z, z ? 60 : 130, 1.2, (p,n) => p[1] > 1.2 && n[1] > -.2 && (z === 0 ? Math.hypot(p[0],p[2]) < 20 : p[2] > 66), (p,n) => add('fern', z, off(p,n,-.1), [n[0]*.8,.8,n[2]*.8], .7+R()*1.2, [.12+R()*.12,.40+R()*.2,.09]));

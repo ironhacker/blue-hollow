@@ -50,9 +50,9 @@ const GEO = {
   crystal() { const g = new THREE.CylinderGeometry(1, 1.05, .82, 6, 1, true).translate(0,.41,0), c = new THREE.ConeGeometry(1, .18, 6, 1, true).translate(0,.91,0); return merge([{ g: g.toNonIndexed() }, { g: c.toNonIndexed() }].map(o => { o.g.computeVertexNormals(); return { g: o.g, tag: (x,y) => y }; })); },
   strand() { const L = [ribbon(.035,1,10), ribbon(.035,1,10).rotateY(1.57)]; return merge(L.map(g => ({ g, tag: (x,y) => y }))); },
 };
-const VERT = extra => INSTANCE + /* glsl */`
+const VERT = (extra, unit = 1) => INSTANCE + /* glsl */`
   attribute float aTag; varying vec3 vW, vN, vC, vP; varying float vT, vS;
-  void main() { vec3 p = position*iScl; vT = aTag; vS = iSeed; vC = iCol; vP = position;
+  void main() { vec3 p = position*iScl*${unit.toFixed(1)}; vT = aTag; vS = iSeed; vC = iCol; vP = position;
     vN = normalize(qrot(iQuat, normal/iScl)); vec3 w = qrot(iQuat, p); ${extra}
     vW = w + iPos; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 // small things shrink away in the far haze, so they never need drawing beyond it
@@ -124,10 +124,36 @@ const crabMaterial = (map, nor) => material({ uniforms: { uMap: { value: map }, 
       vec3 px = texture2D(uMap,vUv).rgb; float hi = max(px.r,max(px.g,px.b)), sat = 1.-min(px.r,min(px.g,px.b))/max(hi,.01), lum = dot(px,vec3(.3,.6,.1));      // the painted shell takes this crab's own colour; cream and eyes stay
       alb = mix(px*.8, vC*vC*(.16+2.5*lum), smoothstep(.62,.88,sat)*smoothstep(.03,.12,hi)); alb += .12*texture2D(uCaust, vP.xz*1.4+vS).r*step(.45,vP.y)*alb;
       emi = alb*v.rgb*.4 + vec3(1.1)*(1.-smoothstep(.04,.10,hi))*step(.2,vP.z)*smoothstep(.028,.020,length(vP.xy-vec2(sign(vP.x)*.164+.026,.835)));`, '.45') });
+const wear = (old, src) => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, old.attributes, src.attributes); g.instanceCount = old.instanceCount; g.boundingSphere = old.boundingSphere; return g; };
 async function sculptCrabs(meshes, lite) {
   const [near, far, map, nor] = await Promise.all([modelGeo(lite ? 'crab-lite' : 'crab'), lite ? null : modelGeo('crab-far'), modelMap('crab', true), lite ? null : modelMap('crab-n')]), mat = crabMaterial(map, nor);
-  const wear = (old, src) => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, old.attributes, src.attributes); g.instanceCount = old.instanceCount; g.boundingSphere = old.boundingSphere; return g; };
   for (const m of meshes) { const old = m.geometry; m.geometry = wear(old, near); if (far) m.userData.lod = [m.geometry, wear(old, far)]; m.material = mat; }
+}
+
+// Sculpted corals. The first, simpler ones stand in while these load, and stay with ?coral=classic.
+const CORAL = new URLSearchParams(location.search).get('coral') ?? 'sculpted', REEF = { coral: FADE, plate: '', brain: '', tubes: FADE, fan: SWAY(.05), anem: FADE + SWAY(.13) };
+const coralMaterial = (kind, map, nor) => material({ side: kind === 'fan' ? THREE.DoubleSide : THREE.FrontSide, uniforms: { uMap: { value: map }, uNor: { value: nor } }, defines: { ...(nor && { BUMPY: 1 }), [kind.toUpperCase()]: 1, GLOW: '(dot(v.rgb,vec3(.33))*.5+.035)' },   // GLOW: living coral fluoresces, so warm colours survive in the deep
+  vertex: 'varying vec2 vUv;' + VERT(REEF[kind] + 'vUv = uv; vP = position*2.;', 2),
+  fragment: 'uniform sampler2D uMap,uNor; varying vec2 vUv;' + BUMP + lit(`
+      vec4 px = texture2D(uMap,vUv);
+      #ifdef FAN
+      vec2 q = fwidth(vUv)*1024.; if (px.a*(1.+.22*log2(max(1.,max(q.x,q.y)))) < .42) discard;
+      #endif
+      #ifdef BUMPY
+      N = bump(uNor,N,vW,vUv,1.2);
+      #endif
+      float hi = max(px.r,max(px.g,px.b)), sat = 1.-min(px.r,min(px.g,px.b))/max(hi,.01), lum = dot(px.rgb,vec3(.3,.6,.1));     // painted orange becomes this coral's own colour; pale tips stay pale
+      vec3 own = vC*vC*(.04+1.9*lum) + vC*.35*lum*lum; alb = mix(mix(px.rgb,vC*lum*1.4,.35)*.85, own, smoothstep(.55,.85,sat))*mix(.55,1.,smoothstep(0.,.35,vP.y));
+      #ifdef ANEM
+      emi = alb*(v.rgb*(.7+1.2*pow(1.-abs(dot(N,V)),2.)) + GLOW);
+      #else
+      emi = alb*(v.rgb*.45 + GLOW);
+      #endif`, '.4') });
+function sculptReef(meshes, lite) {
+  for (const kind in REEF) { const n = 'reef-'+kind;
+    Promise.all([modelGeo(lite && kind !== 'fan' ? n+'-mid' : n), modelGeo(n+'-far'), modelMap(n, true), lite || kind === 'fan' ? null : modelMap(n+'-n')]).then(([near, far, map, nor]) => { const mat = coralMaterial(kind, map, nor);
+      for (const g of [near, far]) g.setAttribute('aTag', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+      for (const m of meshes[kind] ?? []) { const old = m.geometry; m.geometry = wear(old, near); m.userData.lod = [m.geometry, wear(old, far)]; m.userData.nearTo = lite ? 3 : 2; m.userData.closer = kind === 'plate' ? 0 : 1; /* full detail only within about 4 m of the block */ m.material = mat; } }).catch(e => console.warn(e)); }
 }
 
 function blocks(all, n, size = 18) {                // split instances into blocks so hidden ones can be skipped
@@ -135,16 +161,17 @@ function blocks(all, n, size = 18) {                // split instances into bloc
   return [...m.values()].map(ids => { const d = new Float32Array(ids.length*14); ids.forEach((i,j) => d.set(all.subarray(i*14,i*14+14), j*14)); return d; });
 }
 export function buildScenery({ head, view }, lite = false) {
-  const group = new THREE.Group(), geo = {}, far = {}, mat = {}, crabs = [];
-  for (const [key, { n: total, at }] of Object.entries(head.inst)) for (const data of blocks(view(Float32Array, at, total*14), total)) {
+  const group = new THREE.Group(), geo = {}, far = {}, mat = {}, crabs = [], reef = {};
+  for (const [key, { n: total, at }] of Object.entries(head.inst)) for (const data of blocks(view(Float32Array, at, total*14), total, /^(coral|plate|anem):[56]/.test(key) ? 12 : 18)) {
     const kind = key.split(':')[0], n = data.length/14, box = new THREE.Box3(); for (let i = 0; i < n; i++) box.expandByPoint(V(data[i*14],data[i*14+1],data[i*14+2]));
     const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += kind === 'palm' ? 7 : 5; let m;
     if (kind === 'star') m = stars(data, n);
     else { const ib = new THREE.InstancedInterleavedBuffer(data, 14, 1), make = src => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, src.attributes); g.instanceCount = n; [['iPos',3,0],['iQuat',4,3],['iScl',3,7],['iCol',3,10],['iSeed',1,13]].forEach(([a,s,o]) => g.setAttribute(a, new THREE.InterleavedBufferAttribute(ib, s, o))); g.boundingSphere = ball; return g; };
       const g = make(geo[kind] ??= GEO[kind](lite)); m = new THREE.Mesh(g, mat[kind] ??= MAT[kind]()); if (kind === 'strand') m.renderOrder = 20;
       if (!lite && GEO[kind].length) m.userData.lod = [g, make(far[kind] ??= GEO[kind](true))]; }   // simpler shapes in the distance
-    m.geometry.boundingSphere = ball; m.userData.cull = { c: ball.center.clone(), r: ball.radius, reach: SMALL.includes(kind) ? .55 : 1 }; group.add(m); if (kind === 'crab') crabs.push(m);
+    m.geometry.boundingSphere = ball; m.userData.kind = kind; m.userData.cull = { c: ball.center.clone(), r: ball.radius, reach: SMALL.includes(kind) ? .55 : 1 }; group.add(m); if (kind === 'crab') crabs.push(m); if (kind in REEF && key !== 'anem:3') (reef[kind] ??= []).push(m);
   }
+  if (CORAL !== 'classic') sculptReef(reef, lite);
   if (CRABS !== 'classic') sculptCrabs(crabs, lite).catch(e => console.warn(e));
   group.add(temple()); return group;
 }

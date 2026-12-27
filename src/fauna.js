@@ -75,7 +75,7 @@ export function buildFish(sdf, data, older) {
     uniforms: { uSpeed: { value: 1 }, uTight: { value: 1 }, uPat: { value: 0 }, uMap: { value: null } } });
   const g = new THREE.Group(), r = rng(77);
   // a clownfish family for some of the reef anemones
-  const homes = []; for (const k of ['anem:5','anem:6']) { const o = data.head.inst[k]; if (!o) continue; const d = data.view(Float32Array, o.at, o.n*14); let got = 0; for (let i = 0; i < o.n && got < 9; i++) if (d[i*14+7] > .7) { got++; homes.push([[d[i*14],d[i*14+1]+.75,d[i*14+2]], 4, .35, .5, .15, [1,.36,.04], [1,1,1], .35, 'clown']); } }
+  const homes = []; for (const k of ['anem:5','anem:6']) { const o = data.head.inst[k]; if (!o) continue; const d = data.view(Float32Array, o.at, o.n*14); let got = 0; for (let i = 0; i < o.n && got < 9; i++) if (d[i*14+7] > .7) { got++; homes.push([[d[i*14],d[i*14+1]+.7*d[i*14+7],d[i*14+2]], 4, .35, .5, .15, [1,.36,.04], [1,1,1], .35, 'clown']); } }
   for (const [c, all, spread, orbit, size, a, b, speed, kind] of [...SCHOOLS, ...homes]) {
     const n = older && all > 10 ? Math.round(all*.65) : all, K = KINDS[kind], body = bodies[kind] ??= fishBody(K, older ? 7 : 9), home = kind === 'clown', p = home ? V(...c) : sdf.push(V(...c), 4), R = home ? orbit : Math.min(orbit, Math.max(2.5, sdf.at(p)*1.05)), A = [], B = [], C = [], D = [];
     for (let i = 0; i < n; i++) { const q = () => (r()+r()+r()-1.5)*spread; A.push(p.x,p.y,p.z,R); B.push(home ? i*1.7 : q()*.42/spread*2.2+(i%3)*.12, q()*.55, q()*.6, size*(.7+r()*.6)); const k = .85+r()*.3; C.push(...a.map(x=>x*k)); D.push(...b.map(x=>x*k)); }
@@ -135,6 +135,8 @@ export function buildSwimmers(sdf, lite) {
   for (const [c, R, ph] of [[[0,-8,0],[7,6],0],[[-2,-13,2],[8,8],3],[[70,-43,20],[8,9],1]]) add(animal('turtle', { unit: 1.001, size: 2, flap: [.62,1.5,0], alb: .8, lite }), ring(c,R,1.1,ph), 1, .06);
   const whale = animal('whale', { unit: 7.3435, size: 14, flap: [.16,.55,.42], alb: .85, lite, mapLite: true });
   add(whale, (t, o) => o.set(34.4+Math.cos(t)*15.8, -26+Math.sin(t*2)*.4, 109.3+Math.sin(t)*18.8), 1, .06);
+  // one whale shark, cruising the open blue above the whale; this loop keeps its nose, fins and tail at least 1.5 m from rock
+  add(animal('whaleshark', { unit: 4.7547, size: 9.5, flap: [.10,.5,.5], alb: .95, lite, mapLite: true, fishlike: true }), (t, o) => o.set(31.7+Math.cos(t)*12.3, -18.2+Math.sin(t*2)*.6, 92.4+Math.sin(t)*12), 1, .075);
   for (let i = 0; i < 4; i++) add(animal('dolphin', { unit: 1.4603, size: 2.9, flap: [.2,3.4+i*.2,.62], alb: .52, shine: .22, lite }), (t, o) => { const q = t+i*.16; return o.set(33+Math.cos(q)*(17+i%2*2), -2.1+3.1*Math.sin(q*5), 104.2+Math.sin(q)*4.2+(i%2)*1.1); }, 1, .19);
   for (const [c, R, ph] of [[[33,7,94],[13,9],0],[[33,8.5,98],[17,8],2],[[31,6,92],[9,7],4],[[0,8.6,0],[8,8],1]]) add(animal('gull', { unit: .8508, size: 1.7, flap: [.46,3.2+ph*.2,0], alb: .8, shine: .03, lite }), ring(c,R,.7,ph), .75, .22);
   const a = V(), b = V();

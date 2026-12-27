@@ -9,10 +9,10 @@ Seven places form one swimmable loop:
 3. **The Crystal Vault**: milky selenite beams, modelled on the real Cave of the Crystals at Naica, Mexico
 4. **The Living Dark**: bioluminescence that brightens when you reach for it. Turn your torch off
 5. **The Drowned Temple**: a ruined colonnade around a ring gate
-6. **Ocean's Edge**: a coral reef at the mouth of the cave, with mantas and a whale beyond
+6. **Ocean's Edge**: a coral reef at the mouth of the cave, with mantas, a whale shark and a whale beyond
 7. **The Tide Garden**: a sunlit cove above the reef. Lift your head out of the water to look over the tide pools and their crabs, with dolphins and a rainbow out to sea
 
-Now and then a mermaid swims by underneath you, anywhere in the loop. There are four of them, and one is in memory at a time. They began as paintings, were sculpted by an image-to-3D service, then simplified, repainted from the original artwork and posed for swimming (`assets/mermaid-*`, `src/mermaids.js`). Older headsets get the `-lite` versions. The humpback whale, sea turtles, dolphins, manta rays, seagulls and tide pool crabs were made the same way (`src/models.js`). The larger reef fish wear generated pictures wrapped round shaped bodies. The original crabs are still in the code: add `?crabs=classic` to the address to see them, or change `CRABS` in `src/scenery.js` to bring them back for everyone.
+Now and then a mermaid swims by underneath you, anywhere in the loop. There are four of them, and one is in memory at a time. They began as paintings, were sculpted by an image-to-3D service, then simplified, repainted from the original artwork and posed for swimming (`assets/mermaid-*`, `src/mermaids.js`). Older headsets get the `-lite` versions. The humpback whale, sea turtles, dolphins, manta rays, seagulls and tide pool crabs were made the same way (`src/models.js`). The larger reef fish wear generated pictures wrapped round shaped bodies. The whale shark and the reef corals (staghorn, table, brain, tube sponge and anemone) came the same way too. The corals are painted one colour and tinted by the game, planted in crowded gardens by `tools/bake.mjs`, and swapped for simpler shapes at a distance (`assets/reef-*`, `sculptReef` in `src/scenery.js`). Sea fans are a cut-out picture on a curved sheet. `?coral=classic` shows the earlier, simpler coral shapes. The original crabs are still in the code: add `?crabs=classic` to the address to see them, or change `CRABS` in `src/scenery.js` to bring them back for everyone.
 
 Fourteen pearls are hidden along the way. There is no timer, no air gauge and nothing hostile.
 
@@ -49,7 +49,8 @@ Run `npm run stamp -- "what changed"` before each push. It writes `version.json`
 - `tools/bake.mjs` carves the caves from a density field, meshes them, path-traces sunlight and bounce light, scatters the scenery, and writes `assets/cave.dat`. The headset only has to display the result.
 - `src/world.js` holds the layout: chambers, route, roof openings, colours and exposure. **After changing it, run `npm run bake`** (about a minute, for both cave files; `node tools/bake.mjs 0.8 24` gives a 15-second preview).
 - `src/shaders.js` is the shared water model: colour absorption, light scattered in the water, caustics and the torch.
-- Everything else is generated in code at start-up, including textures, creatures and sound. There are no third-party art assets.
+- Plants, ruins, small creatures, rock textures and sound are generated in code at start-up. The sculpted animals and corals are in `assets/`.
+- [GAME.md](GAME.md) is the design document: places, characters, how things are made, and what is next. `tools/dev/` holds the checks and the model-making scripts.
 - Quest 2 and Quest Pro load a lighter cave (`assets/cave-lite.dat`), draw at a slightly lower resolution and see a little less far. Any headset that misses frames steps down through four detail levels. The wrist display shows the current frame rate and level. Add `?lite` to the address to try the lighter version on a desktop.
 
 [three.js](https://threejs.org) r188 is included in `vendor/` (MIT licence, see `vendor/LICENSE`).

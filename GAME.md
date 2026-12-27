@@ -1,0 +1,139 @@
+# Blue Hollow: game design document
+
+The living overview of the game: what is in it, how it is made, what is decided and what comes next.
+**Starting a new session? Read this first. Finishing a change? Update the parts it touched, and add a line to the change log.**
+
+- Play: https://ironhacker.github.io/blue-hollow/ (every push to `main` publishes it)
+- How to play, controls and running it locally: [README.md](README.md)
+
+## 1. What the game is
+
+A calm underwater cave dive in virtual reality, where the scenery is the point. No timer, no air gauge, no danger.
+
+Principles we have settled on:
+
+- **Scenery first.** Every place should make you stop and look.
+- **Friendly.** Creatures are playful and beautiful, never frightening. It is a family game.
+- **Quest 3 is the target and is not held back.** Quest 2 gets lighter versions of the same things.
+- **Comfort.** Smooth, gentle turning, with snap turning as an option.
+- **Keep what people love.** When something popular is redrawn, the old one stays available (see section 6).
+
+## 2. The world
+
+Metres; the water surface is height 0. The seven places form one closed swimming loop, about 6½ minutes on the drift tour. The layout lives in `src/world.js`.
+
+| # | Place | Depth of floor | Mood | What to see |
+|---|---|---|---|---|
+| 1 | The Sunwell | 25 m | Jungle sinkhole, sun shafts | Ferns, vines, palms, turtles, a gull. You can surface |
+| 2 | Cathedral of Stone | 38 m | Vast and quiet | Columns, stalactites, two holes of light |
+| 3 | The Crystal Vault | 46 m | Pale and glittering | Giant selenite beams |
+| 4 | The Living Dark | 57 m | Black, then glowing | Glowing life that answers your hands |
+| 5 | The Drowned Temple | 53 m | Ruins | Colonnade, ring gate, a manta, a turtle |
+| 6 | Ocean's Edge | 45 m | The cave opens to blue | Coral gardens, reef fish, mantas, whale shark, whale |
+| 7 | The Tide Garden | surface | Sunny cove | Tide pools, crabs, starfish, gulls, dolphins, rainbow. You can surface |
+
+Fourteen pearls are hidden, two in each place.
+
+## 3. Characters
+
+| Who | How many | Where | Made how |
+|---|---|---|---|
+| Mermaids (koi, red, silver, teal) | 4, one at a time | Pass beneath you anywhere | Sculpted model |
+| Humpback whale | 1 | Ocean's Edge, deep | Sculpted model |
+| Whale shark | 1 | Ocean's Edge, above the whale | Sculpted model |
+| Manta rays | 6 | Ocean's Edge, one in the Temple | Sculpted model |
+| Sea turtles | 3 | Sunwell, Temple | Sculpted model |
+| Dolphins | 4 | Off the Tide Garden | Sculpted model |
+| Seagulls | 4 | Tide Garden, Sunwell | Sculpted model |
+| Crabs | 40, many colours | Tide pools | Sculpted model |
+| Butterflyfish, tang, parrotfish, Moorish idol, clownfish | Schools | Reef; clownfish live in anemones | Picture on a shaped body |
+| Jellyfish and small fish | Many | Throughout | Drawn by code |
+
+Mermaid rules: no scales on the upper body, cloth tops, and a fish-like swim.
+
+## 4. Scenery
+
+| What | Made how | State |
+|---|---|---|
+| Rock, light, water | Drawn and lit by code (`tools/bake.mjs`, `src/shaders.js`) | Good |
+| Reef coral: staghorn, table, brain, tube sponge, anemone | Sculpted model, tinted by the game | New, Dec 2026 |
+| Sea fans | Cut-out picture on a curved sheet | New, Dec 2026 |
+| Stalactites | Code | Good shapes; the surface looks like wood grain |
+| Crystals | Code | Flat and papery; needs depth and glow |
+| Plants, ruins, glowing life | Code | Fine |
+
+## 5. How things are made
+
+**Two kinds of art.** *Drawn by code* is like vector art: tiny files, endlessly adjustable, but simple. *Sculpted* is a 3D shape with a painted picture wrapped on it: much richer, but larger, and it needs lighter copies for distance and for Quest 2. We mix them: sculpted for anything you look at closely, code for rock, water and light.
+
+**Making a sculpted model**
+
+1. Generate a reference picture: one subject, three-quarter view, plain grey background, flat even light, nothing cropped (ElevenLabs, a few cents).
+2. Turn it into 3D with Tripo (40 credits). Its key is saved in the cloud environment and is never written here. `tools/dev/models/submit.sh`, then `fetch.py`.
+3. Simplify and pack it: `prep.mjs`, then `pack-animals.py`, `pack-corals.py` or `pack-crab.py`.
+4. Add it to the game: animals in `src/fauna.js` with `animal()`, coral and crabs in `src/scenery.js`.
+
+Tips: paint anything that should come in many colours in one strong orange with cream details, and the game recolours the orange. Animals must face +z. Sharks and fish use `fishlike` (side-to-side tail); whales and dolphins do not. These scripts are working tools, run from a folder holding the pictures and models; expect to adjust names inside them.
+
+**Main files**
+
+| File | Job |
+|---|---|
+| `src/world.js` | Places, route, openings, colours |
+| `src/main.js` | Start-up, detail levels, game loop |
+| `src/player.js` | Swimming, turning, hands |
+| `src/scenery.js` | Plants, coral, crabs, crystals, temple |
+| `src/fauna.js`, `src/models.js`, `src/mermaids.js` | Animals, how models are loaded and moved, mermaids |
+| `src/shaders.js`, `src/effects.js`, `src/textures.js` | Water, light, surface, dust, patterns |
+| `src/audio.js` | Sound and music, all made by code |
+| `tools/bake.mjs` | Builds the cave files, and plants the scenery |
+
+**Publishing checklist**
+
+1. If the layout or planting changed: `npm run bake`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `headsets.cjs "Quest 2"` and `"Quest 3"`.
+3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
+4. Update this document and the README.
+5. `npm run stamp -- "Updated <date>: what changed"`, commit, push to `main`.
+6. After a minute or two, check the live site: `live`.
+
+## 6. Switches
+
+Add these to the web address.
+
+| Switch | Effect |
+|---|---|
+| `?crabs=classic` | The original crabs, a favourite. `CRABS` in `src/scenery.js` brings them back for everyone |
+| `?coral=classic` | The earlier, simpler coral shapes, in the new gardens |
+| `?lite` | The Quest 2 version |
+| `?q=0` to `?q=3` | Fixed starting detail, finest to lightest |
+
+## 7. Next
+
+**Suggested**
+
+- Stalactites: a wet, glistening stone surface
+- Crystals: depth and inner glow
+- New characters: an octopus first, then seahorses and a sea otter
+
+**Ideas for new areas (to discuss; nothing decided)**
+
+- A beach to explore: swim along the shore, and come out onto the sand a little
+- Places that inspire us: the Nā Pali Coast (Kauaʻi) and Kealakekua Bay, by the Captain Cook monument (Hawaiʻi). Names to be confirmed
+- Stay close to the caves, which are the heart of the game. Sea caves could link the two
+
+**To find out**
+
+- The frame rate at the reef on a Quest 3 (shown on the wrist display)
+- Whether the new or the original crabs are preferred
+
+## 8. Change log
+
+| Date | Change |
+|---|---|
+| Dec 27, 2026 | Sculpted coral gardens, whale shark, this document |
+| Dec 2026 | Manta rays, seagulls, crabs and reef fish redrawn |
+| Dec 2026 | Whale, turtles and dolphins redrawn |
+| Dec 2026 | Four mermaids |
+| Dec 2026 | Surfacing, Tide Garden, rainbow, first crabs |
+| Dec 2026 | First version |

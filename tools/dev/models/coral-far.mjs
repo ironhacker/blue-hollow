@@ -1,0 +1,3 @@
+import {MeshoptSimplifier as S} from 'meshoptimizer';import {readFileSync as r,writeFileSync as w} from 'fs';await S.ready;
+const f=(n,T)=>{const b=r(n);return new T(b.buffer.slice(b.byteOffset,b.byteOffset+b.length))};
+for(const [n,src,k,t,m] of [['staghorn','full','full',1700,['Prune']],['staghorn','mid','far',280,['Permissive']],['sponge','full','far',260,['Permissive']],['braincoral','full','far',200,[]]]){const P=f(n+'.pos',Float32Array),U=f(n+'.uv',Float32Array),I=f(`${n}.${src}.idx`,Uint32Array);const [J,e]=S.simplifyWithAttributes(I,P,3,U,2,[.4,.4],null,t*3,1,m);console.log(n,k,J.length/3,e.toFixed(3));w(`${n}.${k}.idx`,Buffer.from(J.buffer,J.byteOffset,J.byteLength))}
