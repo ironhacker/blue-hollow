@@ -115,8 +115,8 @@ const MAT = {
       float d = distance(vW,cameraPosition); gl_FragColor = vec4(vC*(bead*wave*1.1 + .07)*uGlow*exp(-d*.045), 1.); }` }),
 };
 
-// The tide pool crabs come in two designs. To go back to the first one everywhere, set this to 'classic' (or try it with ?crabs=classic).
-const CRABS = new URLSearchParams(location.search).get('crabs') ?? 'sculpted';
+// The tide pool crabs come in two designs, mixed half and half so they can be compared. For one design everywhere, set this to 'classic' or 'sculpted' (or try it with ?crabs=classic).
+const CRABS = new URLSearchParams(location.search).get('crabs') ?? 'mixed';
 const crabMaterial = (map, nor) => material({ uniforms: { uMap: { value: map }, uNor: { value: nor } }, defines: nor ? { BUMPY: 1 } : {},
   vertex: 'varying vec2 vUv;' + VERT(FADE + `float part = floor(aTag*4.+.02), k = clamp((aTag*4.-part)/.9,0.,1.); vUv = uv;   // 1 legs, 2 claws, 3 eyes
       float cu = uTime*(.16+.10*iSeed) + iSeed*17., ck = floor(cu), cf = smoothstep(0.,.22,fract(cu)), go = step(fract(cu),.22), side = sign(position.x);
@@ -135,7 +135,7 @@ const crabMaterial = (map, nor) => material({ uniforms: { uMap: { value: map }, 
 const wear = (old, src) => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, old.attributes, src.attributes); g.instanceCount = old.instanceCount; g.boundingSphere = old.boundingSphere; return g; };
 async function sculptCrabs(meshes, lite) {
   const [near, far, map, nor] = await Promise.all([modelGeo(lite ? 'crab-lite' : 'crab'), lite ? null : modelGeo('crab-far'), modelMap('crab', true), lite ? null : modelMap('crab-n')]), mat = crabMaterial(map, nor);
-  for (const m of meshes) { const old = m.geometry; m.geometry = wear(old, near); if (far) m.userData.lod = [m.geometry, wear(old, far)]; m.material = mat; }
+  for (const m of meshes) { if (m.userData.first) continue; const old = m.geometry; m.geometry = wear(old, near); if (far) m.userData.lod = [m.geometry, wear(old, far)]; m.material = mat; }
 }
 
 // Sculpted corals. The first, simpler ones stand in while these load, and stay with ?coral=classic.
@@ -182,14 +182,16 @@ function anemoneTouch(inst, view) {
 }
 export function buildScenery({ head, view }, lite = false) {
   const group = new THREE.Group(), geo = {}, far = {}, mat = {}, crabs = [], reef = {};
-  for (const [key, { n: total, at }] of Object.entries(head.inst)) for (const data of blocks(view(Float32Array, at, total*14), total, /^(coral|plate|anem):[56]/.test(key) ? 12 : 18)) {
-    const kind = key.split(':')[0], n = data.length/14, box = new THREE.Box3(); for (let i = 0; i < n; i++) box.expandByPoint(V(data[i*14],data[i*14+1],data[i*14+2]));
+  const firstCrabs = new Set(), pick = (a, odd) => { const o = []; for (let i = odd; i*14 < a.length; i += 2) o.push(...a.subarray(i*14,i*14+14)); return new Float32Array(o); };
+  const halves = data => { const a = pick(data,0), b = pick(data,1); firstCrabs.add(b); return b.length ? [a,b] : [a]; };        // every other crab is the first design, so each pool has both
+  for (const [key, { n: total, at }] of Object.entries(head.inst)) for (const data of blocks(view(Float32Array, at, total*14), total, /^(coral|plate|anem):[56]/.test(key) ? 12 : 18).flatMap(d => key.startsWith('crab') && CRABS === 'mixed' ? halves(d) : [d])) {
+    const kind = key.split(':')[0], n = data.length/14, first = kind === 'crab' && firstCrabs.has(data), box = new THREE.Box3(); for (let i = 0; i < n; i++) box.expandByPoint(V(data[i*14],data[i*14+1],data[i*14+2]));
     const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += kind === 'palm' ? 7 : 5; let m;
     if (kind === 'star') m = stars(data, n);
     else { const ib = new THREE.InstancedInterleavedBuffer(data, 14, 1), make = src => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, src.attributes); g.instanceCount = n; [['iPos',3,0],['iQuat',4,3],['iScl',3,7],['iCol',3,10],['iSeed',1,13]].forEach(([a,s,o]) => g.setAttribute(a, new THREE.InterleavedBufferAttribute(ib, s, o))); g.boundingSphere = ball; return g; };
       const g = make(geo[kind] ??= GEO[kind](lite)); m = new THREE.Mesh(g, mat[kind] ??= MAT[kind]()); if (kind === 'strand') m.renderOrder = 20;
       if (!lite && GEO[kind].length) m.userData.lod = [g, make(far[kind] ??= GEO[kind](true))]; }   // simpler shapes in the distance
-    m.geometry.boundingSphere = ball; m.userData.kind = kind; m.userData.cull = { c: ball.center.clone(), r: ball.radius, reach: SMALL.includes(kind) ? .55 : 1 }; group.add(m); if (kind === 'crab') crabs.push(m); if (kind in REEF && key !== 'anem:3') (reef[kind] ??= []).push(m);
+    m.geometry.boundingSphere = ball; m.userData.kind = kind; m.userData.cull = { c: ball.center.clone(), r: ball.radius, reach: SMALL.includes(kind) ? .55 : 1 }; group.add(m); if (kind === 'crab') { m.userData.first = first; crabs.push(m); } if (kind in REEF && key !== 'anem:3') (reef[kind] ??= []).push(m);
   }
   if (CORAL !== 'classic') sculptReef(reef, lite);
   if (CRABS !== 'classic') sculptCrabs(crabs, lite).catch(e => console.warn(e));

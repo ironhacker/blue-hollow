@@ -135,6 +135,22 @@ function fill() { for (let bz = 0; bz < NZ; bz += B) for (let by = 0; by < NY; b
 } }
 fill();
 log('voxels', N.join('x'));
+// Rocks that hang in the water, joined to nothing: everything not reached from the biggest mass of rock is turned into water.
+// Called after planting, so that removing them moves nothing else. Returns how much was removed; gone(p): was there a loose rock at p?
+let loose = new Set(); const gone = p => { const q = p.map((x,i) => Math.round((x-GRID.min[i])/H)); for (let c = -1; c < 2; c++) for (let b = -1; b < 2; b++) for (let a = -1; a < 2; a++) if (loose.has(q[0]+a + (q[1]+b)*SY + (q[2]+c)*SZ)) return true; return false; };
+function clearFloating() {
+  const id = new Int32Array(NX*NY*NZ), sizes = [0], where = [null], stack = new Int32Array(NX*NY*NZ); let n = 0;
+  for (let o = 0; o < F.length; o++) { if (F[o] > 0 || id[o]) continue; id[o] = ++n; let top = 0, size = 0; const mid = [0,0,0]; stack[top++] = o;
+    while (top) { const c = stack[--top], x = c%NX, y = (c/NX|0)%NY, z = c/SZ|0; size++; mid[0] += x; mid[1] += y; mid[2] += z;
+      if (x > 0 && !id[c-1] && F[c-1] <= 0) { id[c-1] = n; stack[top++] = c-1; } if (x < NX-1 && !id[c+1] && F[c+1] <= 0) { id[c+1] = n; stack[top++] = c+1; }
+      if (y > 0 && !id[c-SY] && F[c-SY] <= 0) { id[c-SY] = n; stack[top++] = c-SY; } if (y < NY-1 && !id[c+SY] && F[c+SY] <= 0) { id[c+SY] = n; stack[top++] = c+SY; }
+      if (z > 0 && !id[c-SZ] && F[c-SZ] <= 0) { id[c-SZ] = n; stack[top++] = c-SZ; } if (z < NZ-1 && !id[c+SZ] && F[c+SZ] <= 0) { id[c+SZ] = n; stack[top++] = c+SZ; } }
+    sizes.push(size); where.push(mid.map((m,i) => +(GRID.min[i]+m/size*H).toFixed(1))); }
+  let main = 1; for (let i = 2; i <= n; i++) if (sizes[i] > sizes[main]) main = i;
+  loose = new Set(); for (let o = 0; o < F.length; o++) if (id[o] && id[o] !== main) { loose.add(o); F[o] = Math.max(.05, Math.min(H, -F[o])); }
+  for (const o of loose) { let m = 9; for (const d of [1,-1,SY,-SY,SZ,-SZ]) if (id[o+d] === main) m = .05; if (m > 1) F[o] = H; }
+  log('floating rocks removed', n-1, where.map((w,i) => i && i !== main ? `[${w}] ${(sizes[i]*H**3).toFixed(1)}m3` : '').filter(Boolean).join(' ')); return loose.size;
+}
 function sample(x, y, z) {
   x = clamp((x-GRID.min[0])/H, 0, NX-1.001); y = clamp((y-GRID.min[1])/H, 0, NY-1.001); z = clamp((z-GRID.min[2])/H, 0, NZ-1.001);
   const i = x|0, j = y|0, k = z|0, o = i + j*SY + k*SZ; x -= i; y -= j; z -= k;
@@ -208,7 +224,7 @@ for (const [z, k] of [[5, RF], [6, RF*1.1]]) {
   scatter(z, 45*k|0, 1.1, (p,n) => n[1] > -.3 && n[1] < .7 && reef(p,n), (p,n) => add('~fan', z, off(p,n,-.1), [n[0]*.7,1,n[2]*.7], .8+R()*1.2, patch(p)));
   scatter(z, 34*k|0, 1.5, (p,n) => n[1] > .5 && reef(p,n), (p,n) => add('~anem', z, off(p,n,-.04), n, .8+R()*.7, pick([[.95,.62,.72],[.72,.88,.52],[.86,.72,.95]])));
 }
-scatter(0, 40, 1.8, (p,n) => n[1] > .3 && p[1] < -8, (p,n) => add('brain', 0, off(p,n,-.1), n, .3+R()*.5, pick(CC)));
+{ const level = []; scatter(0, 40, 1.8, (p,n) => n[1] > .3 && p[1] < -8, (p,n) => { level.push(n[1] > .62); add('brain', 0, off(p,n,-.1), n, .3+R()*.5, pick(CC)); }); inst['brain:0'] = inst['brain:0'].filter((x,i) => level[i/14|0]); }      // brain coral only where it could sit
 scatter(0, 80, .8, (p,n) => p[1] > -4.5 && p[1] < -.3 && n[1] < .4, (p,n) => add('root', 0, off(p,n,-.1), [n[0]*.15,-1,n[2]*.15], [1,2.5+R()*6,1], [.30,.20,.11]));
 // tide pools: everything small and close
 const inPool = (p, m) => COVE.pools.some(q => Math.hypot(p[0]-q[0],p[2]-q[1]) < q[2]*m) && p[1] < .22 && p[1] > -.9;
@@ -220,21 +236,34 @@ for (const [px,pz,r] of COVE.pools) for (let k = 0, used = []; k < 260 && used.l
   else if (t < .78) { const s = .07+R()*.13; add('brain', 6, off(p,n,-.02), n, [s,s*.8,s], pick([[.95,.45,.62],[.72,.55,.95],[.45,.75,.45],[.92,.80,.62]])); }
   else if (t < .88) add('tubes', 6, off(p,n,-.02), n, .18+R()*.14, pick(CC)); else add('grass', 6, p, jit([0,1,0],.4), .16+R()*.2, pick([[.35,.62,.18],[.60,.28,.32]])); }
 for (const k in inst) if (k[0] === '~') delete inst[k];
-// coral gardens: crowded beds, each with its own few colours (warm ones in the deep, where blue would vanish), big pieces in the middle and small ones round the edge
-{ const Q = rng(4242), pk = a => a[Q()*a.length|0], rnd = (a, b) => a+(b-a)*Q(), thin = RF < 2, all = [], mid = [];
+// Coral gardens, planted the way real reefs sort themselves: by light, by how steep the rock is, and by the current.
+//   sunlit shallows, gentle rock: thickets of staghorn, or terraces of table coral held level to the light
+//   middle depths, ledges:        rounded brain corals, few and large, sitting squarely on solid rock with small pieces between
+//   steep walls:                  sea fans side by side, all broadside to the current, with tube sponges
+//   the deep:                     tube sponges and sea fans, fewer stony corals
+// Each garden keeps a few colours of its own (warm ones in the deep, where blue would vanish). Stony corals never hang from walls or ceilings.
+{ const Q = rng(4242), pk = a => a[Q()*a.length|0], rnd = (a, b) => a+(b-a)*Q(), thin = RF < 2, all = [], mid = [], tally = {};
   const TRIO = [[[1,.36,.55],[1,.72,.22],[.62,.38,.95]], [[1,.40,.28],[1,.85,.38],[.28,.78,.74]], [[.62,.40,1],[.95,.36,.72],[.34,.76,.92]], [[1,.56,.20],[.95,.34,.44],[.66,.84,.30]], [[.95,.42,.80],[.40,.52,1],[1,.78,.36]]];
   const ANEM = [[.95,.42,.62],[.58,.86,.40],[.72,.48,.98],[.98,.62,.30]], FOOT = { coral: .52, plate: .50, brain: .92, tubes: .46, fan: .42, anem: .62 };
-  const LEAD = [ { coral: 9, plate: 2, brain: 3, tubes: 3, fan: 3 }, { coral: 4, plate: 6, brain: 3, tubes: 3, fan: 2 }, { coral: 5, plate: 2, brain: 5, tubes: 6, fan: 3 }, { coral: 5, plate: 3, brain: 3, tubes: 3, fan: 6 } ];
-  const SIZE = { coral: [.9,1.7], plate: [.9,1.8], brain: [.4,1.0], tubes: [.8,1.5], fan: [.9,1.8], anem: [1.0,1.4] }, face = { coral: .1, plate: .0, brain: .25, tubes: .2, fan: -.3, anem: .45 };
+  const BED = { thicket: [{ coral: 15, plate: 2, brain: 1, fan: 1 }, ['coral','coral','coral','brain']], terrace: [{ plate: 9, coral: 6, brain: 1, tubes: 1 }, ['coral','coral','tubes']], boulders: [{ brain: 4, coral: 7, plate: 2, tubes: 3, fan: 2 }, ['coral','coral','brain','tubes']],
+    wall: [{ fan: 10, tubes: 8, plate: 2 }, ['tubes','tubes','coral']], deep: [{ tubes: 9, fan: 6, brain: 1, coral: 3 }, ['tubes','tubes','coral']] };
+  const SIZE = { coral: [.9,1.7], plate: [.9,1.8], brain: [.55,1.05], tubes: [.8,1.5], fan: [.9,1.8], anem: [1.0,1.4] }, face = { coral: .3, plate: .2, brain: .68, tubes: .05, fan: -.3, anem: .45 };
+  const LEAN = { coral: .35, plate: .12, tubes: .55, fan: .8, anem: .45 }, SINK = { brain: .16 };
+  const basis = (up, f) => { const Y = norm(up), k = f[0]*Y[0]+f[1]*Y[1]+f[2]*Y[2], Z = norm(f.map((v,i) => v-Y[i]*k)), X = cross(Y,Z), t = X[0]+Y[1]+Z[2];      // the turn that stands a piece along `up` with its face towards f
+    let q; if (t > 0) { const w = Math.sqrt(t+1)*2; q = [(Y[2]-Z[1])/w,(Z[0]-X[2])/w,(X[1]-Y[0])/w,w/4]; } else if (X[0] > Y[1] && X[0] > Z[2]) { const w = Math.sqrt(1+X[0]-Y[1]-Z[2])*2; q = [w/4,(Y[0]+X[1])/w,(Z[0]+X[2])/w,(Y[2]-Z[1])/w]; } else if (Y[1] > Z[2]) { const w = Math.sqrt(1+Y[1]-X[0]-Z[2])*2; q = [(Y[0]+X[1])/w,w/4,(Z[1]+Y[2])/w,(Z[0]-X[2])/w]; } else { const w = Math.sqrt(1+Z[2]-X[0]-Y[1])*2; q = [(Z[0]+X[2])/w,(Z[1]+Y[2])/w,w/4,(X[1]-Y[0])/w]; } return q; };
+  const flow = n => { const k = .3*n[0]+.95*n[2], h = Math.hypot(n[0],n[2]), f = [.3-n[0]*k,0,.95-n[2]*k], l = Math.hypot(f[0],f[2]); return l > .35 || h < .1 ? f : [n[2]/h,0,-n[0]/h]; };      // the current runs in and out from the open sea, and along any wall it meets
   for (let v = 0; v < nv; v++) if ((Zone[v] === 5 || Zone[v] === 6) && P[v][1] < -1.4 && P[v][2] < 103 && Nrm[v][1] > -.3) all.push(v);
-  for (let t = 0; t < 60000 && mid.length < (thin ? 52 : 100); t++) { const v = pk(all), p = P[v]; if (Nrm[v][1] < -.05 || p[1] < -40 || (mid.length < (thin ? 40 : 64) && routeDist(p[0],p[2],p[1]) > 13) || mid.some(q => Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]) < 4.6)) continue; mid.push(p); }
-  for (const c of mid) { const reach = rnd(2.3,3.6), near = all.filter(v => Math.hypot(P[v][0]-c[0],P[v][1]-c[1],P[v][2]-c[2]) < reach), trio = c[1] < -22 ? pk([TRIO[0],TRIO[1],TRIO[3]]) : pk(TRIO), lead = pk(LEAD), list = [], used = [];
+  for (let t = 0; t < 90000 && mid.length < (thin ? 52 : 100); t++) { const v = pk(all), p = P[v], n = Nrm[v]; if (n[1] < (t < 60000 && mid.length < (thin ? 36 : 70) ? .6 : -.05) || p[1] < -40 || (mid.length < (thin ? 40 : 64) && routeDist(p[0],p[2],p[1]) > 13) || (t < 45000 && sample(p[0]+n[0]*2.2,p[1]+n[1]*2.2,p[2]+n[2]*2.2) < 1.9) || mid.some(q => Math.hypot(q[0]-p[0],q[1]-p[1],q[2]-p[2]) < 4.6)) continue; mid.push(p); }      // on open, raised rock, where water moves and light falls
+  for (const c of mid) { const reach = rnd(2.3,3.6), near = all.filter(v => Math.hypot(P[v][0]-c[0],P[v][1]-c[1],P[v][2]-c[2]) < reach), trio = c[1] < -22 ? pk([TRIO[0],TRIO[1],TRIO[3]]) : pk(TRIO), list = [], used = [];
+    const flat = near.filter(v => Nrm[v][1] > .62).length/near.length, bed = flat < .22 ? 'wall' : c[1] < -28 ? 'deep' : c[1] < -13 ? (Q() < .6 ? 'boulders' : 'terrace') : pk(['thicket','thicket','terrace','boulders']), [lead, small] = BED[bed]; tally[bed] = (tally[bed] ?? 0)+1;
     const wish = [['anem',1]]; for (const k in lead) wish.push([k,lead[k]]); for (const [k,n] of wish) for (let i = 0; i < n; i++) list.push([k, k === 'anem' ? rnd(...SIZE.anem) : lerp(...SIZE[k], Q()**(i ? 1.6 : .3)), 0]);
-    list.sort((a,b) => b[1]*FOOT[b[0]] - a[1]*FOOT[a[0]]); for (let i = 0; i < (thin ? 4 : 11); i++) list.push([pk(['coral','brain','tubes','coral']), rnd(.3,.6), 1]);
+    list.sort((a,b) => b[1]*FOOT[b[0]] - a[1]*FOOT[a[0]]); for (let i = 0; i < (thin ? 4 : 11); i++) list.push([pk(small), rnd(.3,.6), 1]);
     list.forEach(([k,s,edge], i) => { const f = FOOT[k]*s, col = k === 'anem' ? pk(ANEM) : trio[k === 'coral' ? 0 : k === 'plate' ? 1 : k === 'tubes' ? 2 : Q()*3|0];
-      for (let t = 0; t < 70; t++) { const v = pk(near), p = P[v], n = Nrm[v], d = Math.hypot(p[0]-c[0],p[1]-c[1],p[2]-c[2])/reach; if (n[1] < face[k] || (!edge && d > .35+.65*i/list.length+.1) || used.some(u => Math.hypot(u[0]-p[0],u[1]-p[1],u[2]-p[2]) < (u[3]+f)*.66)) continue;
-        used.push([...p,f]); const up = k === 'brain' ? n : k === 'fan' ? [n[0]*.7,1,n[2]*.7] : [n[0]*.45,1,n[2]*.45], g = rnd(.88,1.1), sc = k === 'brain' ? [s,s*rnd(.75,1),s] : [s,s*rnd(.9,1.12),s];
-        (inst[k+':'+Zone[v]] ??= []).push(...off(p,n,-.09*s), ...spin(quat(norm(up)), Q()*6.283), ...sc, ...col.map(x => Math.min(1,x*g)), Q()); break; } }); }
+      for (let t = 0; t < 70; t++) { const v = pk(near), p = P[v], n = Nrm[v], d = Math.hypot(p[0]-c[0],p[1]-c[1],p[2]-c[2])/reach; if (n[1] < face[k] || (!edge && d > .35+.65*i/list.length+.1) || used.some(u => Math.hypot(u[0]-p[0],u[1]-p[1],u[2]-p[2]) < (u[3]+f)*(k === 'brain' && u[4] === k ? 1.15 : .66))) continue;
+        used.push([...p,f,k]); const L = LEAN[k], up = k === 'brain' ? [n[0]*.8,1,n[2]*.8] : [n[0]*L,1,n[2]*L], g = rnd(.88,1.1), sc = k === 'brain' ? [s,s*rnd(.72,.92),s] : [s,s*rnd(.9,1.12),s], w = flow(n), turn = (Q()-.5)*.5;
+        const q = k === 'fan' ? basis(up, [w[0]*Math.cos(turn)+w[2]*Math.sin(turn),0,w[2]*Math.cos(turn)-w[0]*Math.sin(turn)]) : spin(quat(norm(up)), Q()*6.283);
+        (inst[k+':'+Zone[v]] ??= []).push(...off(p,n,-(SINK[k] ?? .09)*s), ...q, ...sc, ...col.map(x => Math.min(1,x*g)), Q()); break; } }); }
+  log('beds', JSON.stringify(tally));
   log('gardens', mid.length);
   // big anemones within easy reach of the route, on clear ground between the corals; first in the list, so clownfish choose them
   const taken = []; for (const k in inst) { const [kind, z] = k.split(':'); if (FOOT[kind] && (z === '5' || z === '6')) for (let i = 0; i < inst[k].length; i += 14) taken.push([inst[k][i],inst[k][i+1],inst[k][i+2],FOOT[kind]*inst[k][i+7],kind]); }
@@ -279,9 +308,14 @@ for (const p of pearls) lights.push({ p, c: [1.4,1.1,.6], r: 7 });
   const n = norm([density(x+.15,y,z)-density(x-.15,y,z), density(x,y+.15,z)-density(x,y-.15,z), density(x,y,z+.15)-density(x,y,z-.15)]); if (n[1] < .75) continue; used.push([x,z]); add('crab', 6, off([x,y,z],n,.0), n, .30+r()*.16, [[1,.36,.16],[1,.52,.22],[.80,.26,.42],[.42,.46,.86]][(i+used.length)%4]); } }); }
 log('scenery', Object.entries(inst).map(([k,v]) => k+'='+v.length/14).join(' '), 'lights', lights.length);
 
+// ---------- loose rocks ----------
+const dropLoose = () => { for (const k in inst) { const a = inst[k], keep = []; let n = 0; for (let i = 0; i < a.length; i += 14) if (gone([a[i],a[i+1],a[i+2]]) && sample(a[i],a[i+1],a[i+2]) > .2) n++; else keep.push(...a.slice(i,i+14)); if (n) { log('  and what grew on them', k, n); if (keep.length) inst[k] = keep; else delete inst[k]; } } };
+if (process.env.LOOK) { clearFloating(); process.exit(); }
+if (clearFloating()) { dropLoose(); mesh(); paint(); }
+
 // ---------- the hidden caves ----------
 if (CAVES) {
-  digging = true; fill(); mesh(); paint();
+  digging = true; fill(); if (clearFloating()) dropLoose(); mesh(); paint();
   // whatever stood where the rock is now gone goes too (its own list, so the rest stays put)
   for (const k in inst) if (/:[56]$/.test(k)) { const a = inst[k], keep = []; let n = 0; for (let i = 0; i < a.length; i += 14) if (secret(a[i],a[i+1],a[i+2]) > -.35) n++; else keep.push(...a.slice(i,i+14)); if (n) { log('cleared', k, n); if (keep.length) inst[k] = keep; else delete inst[k]; } }
   const Q = rng(6161), D = (a, b) => a+(b-a)*Q(), plant = (kind, zone, p, dir, s, col) => (inst[kind+':'+zone] ??= []).push(...p, ...spin(quat(norm(dir)),Q()*6.283), ...(Array.isArray(s) ? s : [s,s,s]), ...col, Q());

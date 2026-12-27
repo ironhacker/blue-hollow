@@ -53,6 +53,16 @@ The trail and dolphin can be switched off in the book. Everything is saved on th
 
 **Current.** One slow swell crosses the whole reef, so neighbours move in turn (`swell` in `src/shaders.js`). Anemone tentacles also ripple one by one. There are about 70 large anemones; 36 of them were planted near the route so they are easy to reach, and clownfish live in some of these. Stony corals stay still, as real ones do.
 
+**The reef** is planted the way real reefs sort themselves, by light, slope and current ([growth forms and depth](https://www.nature.com/scitable/knowledge/library/coral-reefs-15786954), [reef zones](https://livingoceansfoundation.org/education/portal/course/reef-zonation), [sea fans face the current](https://oceanexplorer.noaa.gov/explorations/05deepcorals/background/habitat_differences/media/coral_fans.html)). The rules for brain coral and staghorn are our own general knowledge, not from those pages. Shapes and places follow nature; colours stay magical. In `tools/bake.mjs`, `BED` holds the five kinds of garden:
+
+| Garden | Where | Mostly |
+|---|---|---|
+| Thicket | Sunny shallows, gentle rock | Staghorn |
+| Terrace | Shallow to middle depths | Table coral, held level to the light |
+| Boulders | Ledges, mostly in middle depths | A few large brain corals with small pieces between |
+| Wall | Steep rock at any depth | Sea fans side by side, all broadside to the current, and tube sponges |
+| Deep | Below 28 m | Tube sponges and sea fans |
+
 ## 3. Characters
 
 | Who | How many | Where | Made how |
@@ -64,7 +74,7 @@ The trail and dolphin can be switched off in the book. Everything is saved on th
 | Sea turtles | 3 | Sunwell, Temple | Sculpted model |
 | Dolphins | 3 | Leap past the Tide Garden for about 20 seconds in every 2½ minutes | Sculpted model |
 | Seagulls | 4 | Tide Garden, Sunwell | Sculpted model |
-| Crabs | 40, many colours | Tide pools | Sculpted model |
+| Crabs | 40, many colours | Tide pools | Half the sculpted model, half the original design drawn by code, to compare |
 | Butterflyfish, tang, parrotfish, Moorish idol, clownfish | Schools | Reef; clownfish live in anemones | Picture on a shaped body |
 | Jellyfish and small fish | Many | Throughout | Drawn by code |
 
@@ -75,7 +85,7 @@ Mermaid rules: no scales on the upper body, cloth tops, and a fish-like swim.
 | What | Made how | State |
 |---|---|---|
 | Rock, light, water | Drawn and lit by code (`tools/bake.mjs`, `src/shaders.js`) | Good |
-| Reef coral: staghorn, table, brain, tube sponge, anemone | Sculpted model, tinted by the game | New, Dec 2026. Table coral smoothed with `soften.py`; its original sculpt is not kept here |
+| Reef coral: staghorn, table, brain, tube sponge, anemone | Sculpted model, tinted by the game | New, Dec 2026. Table coral smoothed with `soften.py`; its original sculpt is not kept here. Brain coral rounded with `round-brain.py`. Far copies: `coral-far.mjs`, `brain-far.mjs` |
 | Sea fans | Cut-out picture on a curved sheet | New, Dec 2026 |
 | Stalactites | Code | Good shapes; the surface looks like wood grain |
 | Crystals | Code | Flat and papery; needs depth and glow |
@@ -114,7 +124,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 
 **Publishing checklist**
 
-1. If the layout or planting changed: `npm run bake`.
+1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
 2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`. For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
@@ -129,7 +139,7 @@ Add these to the web address.
 
 | Switch | Effect |
 |---|---|
-| `?crabs=classic` | The original crabs, a favourite. `CRABS` in `src/scenery.js` brings them back for everyone |
+| `?crabs=classic`, `?crabs=sculpted` | Only the original crabs, or only the new ones. Normally every pool has both. `CRABS` in `src/scenery.js` settles it for everyone |
 | `?coral=classic` | The earlier, simpler coral shapes, in the new gardens |
 | `?lite` | The Quest 2 version |
 | `?caves` | The hidden caves, unfinished: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
@@ -143,16 +153,19 @@ Add these to the web address.
 - Crystals: depth and inner glow
 - New characters: an octopus first, then seahorses and a sea otter
 
-**Noticed while playing (Dec 27, 2026), still to do**
+**Pick up here (written Dec 27, 2026)**
 
-- **Rocks floating in open water**, attached to nothing. Find and remove them in the bake. Where they were seen is not recorded.
-- **Coral placement looks random**, brain coral above all. Research how real reefs form and where each kind grows, then plant to match.
-- **Brain coral often looks angular**, with points. The far copy is better now; the close one still needs smoothing.
-- **Coloured bubbles from the hands** are the glowing trail (7 pearls). They are fainter now, and the message says they can be switched off in the book. Still to decide: off at first?
-- **The original crabs seem cuter**; something was lost in the new ones. Put a mix of both in the pools, side by side, to compare them properly. Both designs are still in the game (see Switches).
-- **The manta ride is hard to find.** It needs all 14 pearls, then is started from the creature book. The game should make that clearer.
+Everything below can start in a fresh session. None of it needs Tripo credits.
 
-**Fixed, to confirm in the headset:** messages turned sideways; black triangles on coral (the far table coral had broken corners); animals passing through rock and temple stones; dolphins everywhere; too many mermaids.
+1. **Ask first** how these fixes look in the headset: messages turned sideways, black triangles on coral, floating rocks, the replanted reef and rounder brain coral, animals passing through rock, rarer dolphins and mermaids. Also ask whether the reef still feels smooth.
+2. **Crabs: old, new or both?** Each pool now has both designs. Once chosen, set `CRABS` in `src/scenery.js`, or keep the mix.
+3. **Make the manta ride easy to find.** At present: find all 14 pearls, open the creature book (left stick click or a wrist tap; B on a keyboard), press "Call a manta". The unlock message only says "A manta carries you around the Hollow. Open your book". Suggested:
+   - When the 14th pearl is found, have a manta come to the diver by itself, wait close by, and let a touch start the ride. `buildRide` in `src/friends.js` draws the ride; `player.setDrift(true,true)` in `src/main.js` starts it.
+   - Say in the message how to open the book, and that swimming ends the ride.
+   - Consider a lower price than all 14 pearls, or a short first ride.
+   - It must still refuse inside the hidden caves (`noDrift`). Check with `book`, `book-vr` and `caves-view`.
+4. **The hand trail** (7 pearls) is fainter, and its message says it can be switched off. If it still annoys, start with it off: `life.trail` in `src/main.js`.
+5. **Finish the hidden caves**: hide the pool, golden pearls, lantern, octopus, fish. Follow "Start here" in [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md).
 
 **Ideas for new areas (to discuss; nothing decided)**
 
@@ -174,6 +187,7 @@ Add these to the web address.
 
 | Date | Change |
 |---|---|
+| Dec 27, 2026 | Reef replanted by light, slope and current; brain coral made smooth and round; about 100 rocks that floated in open water removed; old and new crabs side by side in the pools |
 | Dec 27, 2026 | Messages always face you; no more black triangles on coral, with better far shapes; whale, turtle, manta, dolphins and clownfish kept clear of rock and temple; dolphins and mermaids made rarer; fainter hand trail |
 | Dec 27, 2026 | The whole lost ship stands in the hidden cavern (`?caves`): stern, mast, wheel, lantern, lit lamps, a hull you can swim into, and an octopus that watches you. The normal game is unchanged |
 | Dec 27, 2026 | Notes from playing, and the magical look added to the principles; the game itself is unchanged |

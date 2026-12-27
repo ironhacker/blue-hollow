@@ -84,6 +84,11 @@ Still to do that is easy to forget:
 
 ## Start here
 
+*State on Dec 27, 2026: caves dug, ship finished, all checks pass, live behind `?caves`. The reef was replanted that day and all four cave files baked together. The person playing reached the ship and said it looks amazing; its size, brightness, the squeeze and the slide have not been commented on. 80 Tripo credits left: ask before spending any.*
+
 1. Ask how the finished ship looks in a headset: its size, brightness, and whether swimming into the hull is comfortable.
 2. Ask how the squeeze and the slide felt in a headset, at `?caves`.
 3. Hide the pool: the plug that opens on touch, then the clues (glow, bubbles, crabs).
+4. The prize: golden pearls scattered through the caves, and picking up the captain's lantern (`PARTS` in `src/caves.js`), which then becomes a light to carry. Saved like the other treasures (`life` in `src/main.js`).
+5. The octopus: answer to touch, and a page in the creature book. Add fish to the cavern (`SCHOOLS` in `src/fauna.js`; `tools/dev/animals.cjs` checks they stay out of the rock).
+6. Then decide the slide's exit, and when to drop the `?caves` switch.
