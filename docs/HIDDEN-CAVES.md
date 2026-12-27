@@ -7,9 +7,9 @@ Written Dec 27, 2026. Read [GAME.md](../GAME.md) first, then this. **The caves a
 - **Asked for:** in the Tide Garden, a diver who searches hard enough finds a small tunnel of water in the ground, leading to a second underwater cave system.
 - **Chosen (Dec 27, 2026):** several clues for the pool; the ship, if the bow test looks good (the stone dragon is the fallback); golden pearls and the captain's lantern as the prize.
 - **Dug:** all five parts exist behind `?caves` and can be swum from end to end: pool, squeeze, grotto with air, drop, empty cavern, slide. The normal game's cave file is unchanged, byte for byte.
-- **Bow made and standing in the cavern** (`src/caves.js`), from [ship-bow.jpg](ship-bow.jpg). It looks good close up in both versions; waiting for the final word on ship or dragon. The balance is now 280 credits.
+- **Bow made and standing in the cavern** (`src/caves.js`), from [ship-bow.jpg](ship-bow.jpg). Seen in a headset and loved: **the ship is chosen**. The balance is now 280 credits.
 - **Live since Dec 27, 2026**, behind `?caves`: https://ironhacker.github.io/blue-hollow/?caves
-- **Not yet tried in a headset:** the squeeze and the slide. The manta ride has not been tried either.
+- **Tried in a headset:** the way in, as far as the ship. No word yet on the comfort of the squeeze or the slide. The manta ride has not been tried.
 
 ## The plan
 
@@ -78,6 +78,6 @@ Still to do that is easy to forget:
 
 ## Start here
 
-1. Ask for the final word on the bow: ship or dragon. If ship, make pictures of the stern, mast, wheel, lantern and octopus, and get them approved before their models (40 credits each).
+1. Get the pictures of the stern, mast, wheel, lantern and octopus approved, then make their models (40 credits each).
 2. Ask how the squeeze and the slide felt in a headset, at `?caves`.
 3. Hide the pool: the plug that opens on touch, then the clues (glow, bubbles, crabs).

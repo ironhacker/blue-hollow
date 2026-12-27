@@ -14,6 +14,7 @@ Principles we have settled on:
 
 - **Scenery first.** Every place should make you stop and look.
 - **Magical over realistic.** A slightly cartoonish, magical look is preferred to a realistic one. The glowing anemones and cone-shaped plants are the model to follow. Beautifully sculpted animals, like the turtles, are loved too.
+- **Less is more.** Special animals, such as mermaids and dolphins, stay special by being met rarely and in the right places.
 - **Friendly.** Creatures are playful and beautiful, never frightening. It is a family game.
 - **Quest 3 is the target and is not held back.** Quest 2 gets lighter versions of the same things.
 - **Comfort.** Smooth, gentle turning, with snap turning as an option.
@@ -149,6 +150,10 @@ Add these to the web address.
 - **Rocks floating in open water**, attached to nothing. Find and remove them in the bake. Where they were seen is not recorded.
 - **Coral placement looks random**, brain coral above all. Research how real reefs form and where each kind grows, then plant to match.
 - **Brain coral often looks angular**, with points. Smooth its shape.
+- **Black triangles stick up from some coral.** A drawing fault: find which kinds and at what distance (the simpler far-away copies are the first suspects).
+- **Dolphins turn up where they should not.** They are special: keep them to a few chosen places. Check whether these were the four off the Tide Garden or the dolphin friend, which follows the diver everywhere on the main route.
+- **Fewer mermaids.** Make them rarer, so meeting one is special. Sometimes less is more. At present the next one comes 25 to 80 seconds after the last has gone.
+- **Many animals swim through walls** or behave oddly. Go through each kind: keep it clear of rock, and check its movements look natural.
 - **The manta ride is hard to find.** It needs all 14 pearls, then is started from the creature book. The game should make that clearer.
 
 **Ideas for new areas (to discuss; nothing decided)**
