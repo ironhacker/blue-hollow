@@ -67,8 +67,8 @@ The trail and dolphin can be switched off in the book. Everything is saved on th
 
 | Who | How many | Where | Made how |
 |---|---|---|---|
-| Mermaids (koi, red, silver, teal) | 4, one at a time, each in turn | Pass beneath you anywhere, 2½ to 5 minutes apart | Sculpted model |
-| Humpback whale | 1 | Ocean's Edge, deep | Sculpted model |
+| Mermaids (koi, red, silver, teal) | 4, one at a time, each in turn | Pass beneath you anywhere, 2½ to 5 minutes apart, slowly: 1.5 m/s far off, 0.75 m/s when close (a drifting diver does 1.25) | Sculpted model |
+| Humpback whale | 1 | Ocean's Edge, deep | Sculpted model; its extra third flipper removed with `whale-fin.py` |
 | Whale shark | 1 | Ocean's Edge, above the whale | Sculpted model |
 | Manta rays | 6 | Ocean's Edge, one in the Temple | Sculpted model |
 | Sea turtles | 3 | Sunwell, Temple | Sculpted model |
@@ -157,7 +157,7 @@ Add these to the web address.
 
 Everything below can start in a fresh session. None of it needs Tripo credits.
 
-1. **Ask first** how these fixes look in the headset: messages turned sideways, black triangles on coral, floating rocks, the replanted reef and rounder brain coral, animals passing through rock, rarer dolphins and mermaids. Also ask whether the reef still feels smooth.
+1. **Ask first** how these fixes look in the headset: messages turned sideways, black triangles on coral, floating rocks, the replanted reef and rounder brain coral, animals passing through rock, rarer dolphins and mermaids, slower mermaids, the whale with two flippers. Also ask whether the reef still feels smooth.
 2. **Crabs: old, new or both?** Each pool now has both designs. Once chosen, set `CRABS` in `src/scenery.js`, or keep the mix.
 3. **Make the manta ride easy to find.** At present: find all 14 pearls, open the creature book (left stick click or a wrist tap; B on a keyboard), press "Call a manta". The unlock message only says "A manta carries you around the Hollow. Open your book". Suggested:
    - When the 14th pearl is found, have a manta come to the diver by itself, wait close by, and let a touch start the ride. `buildRide` in `src/friends.js` draws the ride; `player.setDrift(true,true)` in `src/main.js` starts it.
@@ -187,6 +187,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 27, 2026 | From players' feedback: the whale has two flippers instead of three, in the game and in the creature book; mermaids swim about 40% slower |
 | Dec 27, 2026 | Reef replanted by light, slope and current; brain coral made smooth and round; about 100 rocks that floated in open water removed; old and new crabs side by side in the pools |
 | Dec 27, 2026 | Messages always face you; no more black triangles on coral, with better far shapes; whale, turtle, manta, dolphins and clownfish kept clear of rock and temple; dolphins and mermaids made rarer; fainter hand trail |
 | Dec 27, 2026 | The whole lost ship stands in the hidden cavern (`?caves`): stern, mast, wheel, lantern, lit lamps, a hull you can swim into, and an octopus that watches you. The normal game is unchanged |

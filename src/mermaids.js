@@ -42,10 +42,10 @@ export function buildMermaids(sdf, curve, onNear, bubble, lite) {
     const s0 = nearest(head); dir = Math.random() < .5 ? 1 : -1; if (fwd) { at(s0+12,a).sub(head).normalize(); at(s0-12,b).sub(head).normalize(); dir = a.dot(fwd) > b.dot(fwd) ? -1 : 1; } s = s0-dir*from; gone = 0; sang = false; roll = 0; rollAt = from-3+Math.random()*9; u.uShow.value = 0; mesh.visible = true; }
   return { mesh, road, start, load, LOOKS, get ready() { return ready; }, get travelled() { return gone; }, update(dt, head, fwd) {
     if (!mesh.visible) { if (ready < 0 && !busy && wait < 12) next(); if ((wait -= dt) < 0 && ready >= 0) start(head, 24, fwd); return; }
-    at(s,a); const d = a.distanceTo(head), v = 1.25 + 1.3*THREE.MathUtils.smoothstep(d,5,18); s += dir*v*dt; gone += v*dt; u.uBeat.value += dt*(1.6+v*1.1);
+    at(s,a); const d = a.distanceTo(head), v = .75 + .75*THREE.MathUtils.smoothstep(d,5,18); s += dir*v*dt; gone += v*dt; u.uBeat.value += dt*(.9+v*1.1);      // unhurried: slower than a drifting diver when she is close
     at(s,a); at(s+dir*.9,b); at(s+dir*2.6,c); mesh.position.copy(a); const near = a.distanceTo(head); if (near < 2.2) { g.subVectors(a,head); if (g.lengthSq() < .01) g.set(0,-1,0); g.y -= .4; mesh.position.addScaledVector(g.normalize(), 2.2-near); sdf.push(mesh.position,.45); }   // in tight places she slips around you
      b.sub(a).normalize(); c.sub(a).normalize(); const yaw = Math.atan2(b.x,b.z); let turn = Math.atan2(c.x,c.z)-yaw; turn = Math.atan2(Math.sin(turn),Math.cos(turn));
-    if (gone > rollAt && roll < 6.2832) roll = Math.min(6.2832, roll+dt*1.9);                 // one lazy barrel roll as she passes
+    if (gone > rollAt && roll < 6.2832) roll = Math.min(6.2832, roll+dt*1.15);                 // one lazy barrel roll as she passes
     mesh.rotation.set(-Math.asin(b.y), yaw, -turn*.8 + roll-Math.sin(roll)*.6);
     if ((trail -= dt) < 0) { trail = .35+Math.random()*.5; bubble?.(mesh.position); }
     if (!sang && d < 22) { sang = true; onNear?.(); }
