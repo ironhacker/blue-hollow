@@ -7,7 +7,8 @@ Written Dec 27, 2026. Read [GAME.md](../GAME.md) first, then this. **The caves a
 - **Asked for:** in the Tide Garden, a diver who searches hard enough finds a small tunnel of water in the ground, leading to a second underwater cave system.
 - **Chosen (Dec 27, 2026):** several clues for the pool; the ship, if the bow test looks good (the stone dragon is the fallback); golden pearls and the captain's lantern as the prize.
 - **Dug:** all five parts exist behind `?caves` and can be swum from end to end: pool, squeeze, grotto with air, drop, empty cavern, slide. The normal game's cave file is unchanged, byte for byte.
-- **Bow picture made:** [ship-bow.jpg](ship-bow.jpg). Waiting for a yes before spending 40 Tripo credits on the model.
+- **Bow made and standing in the cavern** (`src/caves.js`), from [ship-bow.jpg](ship-bow.jpg). It looks good close up in both versions; waiting for the final word on ship or dragon. The balance is now 280 credits.
+- **Live since Dec 27, 2026**, behind `?caves`: https://ironhacker.github.io/blue-hollow/?caves
 - **Not yet tried in a headset:** the squeeze and the slide. The manta ride has not been tried either.
 
 ## The plan
@@ -37,7 +38,7 @@ The Tripo balance was 320 credits on Dec 27, 2026, at 40 a model. Tripo models a
 
 That is 240, leaving 80 for two do-overs. Broken planks, sand and coral can hide the joins.
 
-**Test the bow first:** the reference picture is made; once it is approved, make that one model and judge it close up in the game. The steps are in GAME.md, "Making a sculpted model". **Ask before spending Tripo credits.**
+**The bow** is 8.5 m long, 4.6 m wide and open at the back, so the coded middle of the hull can join on there. Its steps: `submit.sh bow`, `fetch.py bow` (Tripo's site refuses plain `curl` downloads; this uses their own SDK), `prep-ship.mjs`, `pack-ship.py`. **Ask before spending more Tripo credits.**
 
 ## Building it
 
@@ -69,12 +70,14 @@ Measured: 1 MB more to download (15.4 MB instead of 14.4). The caves draw less t
 
 Still to do that is easy to forget:
 
+- You can swim through the bow's planks: it has no solid shape yet.
+- The ship is dark without the torch. Its own lamps should light it.
 - The pool is simply open. It should look like any other pool until touched, and stay open once found.
 - The slide's exit is a visible hole at Ocean's Edge; decide whether to disguise it, and what happens to someone who swims up it.
 - The names The Starry Grotto and The Lost Ship show on entering; the start screen and the tour do not mention them.
 
 ## Start here
 
-1. Ask whether the bow picture is approved. If so, make the model (40 credits) and judge it in the cavern.
+1. Ask for the final word on the bow: ship or dragon. If ship, make pictures of the stern, mast, wheel, lantern and octopus, and get them approved before their models (40 credits each).
 2. Ask how the squeeze and the slide felt in a headset, at `?caves`.
 3. Hide the pool: the plug that opens on touch, then the clues (glow, bubbles, crabs).

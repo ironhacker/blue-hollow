@@ -106,6 +106,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/shaders.js`, `src/effects.js`, `src/textures.js` | Water, light, surface, dust, patterns |
 | `src/book.js` | Creature book: the page, the animals, what counts as a meeting |
 | `src/friends.js` | Treasures you can see: trail, dolphin friend, manta ride |
+| `src/caves.js` | What stands in the hidden caves |
 | `src/audio.js` | Sound and music, all made by code |
 | `tools/bake.mjs` | Builds the cave files, and plants the scenery |
 
@@ -160,6 +161,7 @@ Add these to the web address.
 
 | Date | Change |
 |---|---|
+| Dec 27, 2026 | The lost ship's bow, as a test, in the hidden cavern (`?caves`) |
 | Dec 27, 2026 | Hidden caves dug behind `?caves`: pool, squeeze, starry grotto, drop, cavern and slide. The normal game is unchanged |
 | Dec 27, 2026 | Plan and handoff for the hidden caves; the game itself is unchanged |
 | Dec 27, 2026 | Creature book with 18 animals; treasures at 3, 7, 10 and 14 pearls |
