@@ -40,7 +40,7 @@ Fourteen pearls are hidden, two in each place. Found pearls are remembered on th
 
 **Creature book.** 18 animals to meet. One is added when you look at it, close by with nothing in between, for about a second; anemones also count when touched. Unmet animals show as shapes with a hint of where to look. Open it from the menu, by clicking the left stick, or with B on a desktop. Meeting everyone gives the rainbow torch.
 
-**Menu (VR).** Creature book, sound, turning style, the controls, and return to the start. Open it with the menu button on the left controller, a pinch with the left palm facing you, or a tap on the wrist display with the right hand. The first two rely on what the Quest browser passes on and still need confirming on a headset; the wrist tap always works.
+**Menu (VR).** Creature book, sound, turning style, the controls, and return to the start. Open it with the menu button on the left controller, a pinch with the left palm facing you, or a tap on the wrist display with the right hand. The menu button was confirmed on a Quest 2 on Dec 28; the palm pinch still needs confirming; the wrist tap always works.
 
 **Treasures** unlock at the most pearls ever held, so hiding the pearls again never takes them away:
 
@@ -134,7 +134,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `detail` (detail drops and comes back). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -150,7 +150,8 @@ The store app is this same website in a wrapper made by Meta's tool, so a releas
 - When `window.getDigitalGoodsService` exists, `src/app.js` goes straight into VR and shows the lobby: the title, the controls, 14 pearls that light up as it loads, and a press to begin. `index.html` asks for VR before anything else loads. If VR can't start, or is left, the normal start screen appears with a working Enter VR.
 - Before the press to begin, the lobby draws every part of the game once, unseen (`warm` in `src/lobby.js`), so nothing has to be prepared in the middle of a swim.
 - To see it without the app: open the test site with `?app` in the headset's browser and press "Preview the app".
-- Meta asks for at least 60 frames a second. Detail steps down through five levels when frames are missed, and less is shown behind the Meta menu (`rest` in `src/main.js`). The lightest level draws about 40% fewer triangles than the one before.
+- Meta asks for at least 60 frames a second. Detail steps down through five levels when frames are missed, comes back after 20 smooth seconds (`detail` tests it), and less is shown behind the Meta menu (`rest` in `src/main.js`). The lightest level draws about 40% fewer triangles than the one before.
+- Painting a canvas panel (menu, book, wrist display) can cost the headset a frame, so repaint one only when its words change and it can be seen. The outline round a menu row is a shape of its own for that reason.
 - **Reading the notes:** in VR, a line starting `[Blue Hollow]` goes to the browser console every five seconds: frames a second, slowest frame, gaps, share of uneven frames, place, nearest large animal, position, direction, detail level, triangles, and what the diver was doing. The last two visits are in `localStorage` as `log` and `log-before`. Nothing is sent anywhere; the privacy page says so, so keep it that way.
 - The game holds still, goes quiet and puts the hands away while the Meta menu is open or the headset is off (`away` and `pause` in `src/main.js`). This applies in the browser too.
 - Recentring the headset keeps the diver where they are (`watchRecentre` in `src/player.js`).
@@ -212,6 +213,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | From a Quest 2 test: pointing at the menu no longer repaints it, the wrist display repaints only while in view, detail comes back when the headset keeps pace, crabs, starfish and anemones are drawn only nearby on Quest 2; the notes say how the menu was opened, the slowest game work and how many panels were repainted |
 | Dec 28, 2026 | Jitter close to animals: movement keeps true time when frames are late (it ran slow and uneven before); the frame rate on the wrist display is the real one (it could show 72 at 60); detail steps down at half as many missed frames; on Quest 2 a school shows fewer fish the further off it is; the wrist display repaints only when something on it changes |
 | Dec 28, 2026 | For the Quest store: a redesigned begin menu; a menu inside the game; smoother on Quest 2 (everything prepared before the dive, nearest things drawn first, a fifth and lighter detail level, less shown behind the Meta menu); running notes on speed and place, kept on the headset |
 | Dec 28, 2026 | Prepared for the Quest store: the packaged app opens straight into VR with a lobby; the game pauses behind the Meta menu and when the headset is off; recentring no longer moves the diver; app manifest and icons added |

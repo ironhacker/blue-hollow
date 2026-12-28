@@ -50,7 +50,7 @@ export function buildBook(state, { count, use }) {
   }
   const text = (s, X, Y, font, fill, align = 'left', max) => { x.font = font+' system-ui, sans-serif'; x.fillStyle = fill; x.textAlign = align; x.fillText(s,X,Y,max); };
   const box = (X, Y, w, h, r, fill, line, lw = 2) => { x.beginPath(); x.roundRect(X,Y,w,h,r); if (fill) { x.fillStyle = fill; x.fill(); } if (line) { x.strokeStyle = line; x.lineWidth = lw; x.stroke(); } };
-  function draw() {
+  let due = 0; function draw() { due = 0;
     x.clearRect(0,0,W,H); box(4,4,W-8,H-8,44,'rgba(3,26,37,.95)','#e8a33d',5);
     x.fillStyle = '#f2fbff'; x.textAlign = 'left'; x.font = '400 54px Georgia, serif'; x.fillText('Creature book',48,80); text(`${state.met.length} of ${CREATURES.length} met`, W-130, 76, '600 32px', '#ffd48a', 'right');
     box(W-90,32,56,56,28,hover === 'close' ? '#1b5063' : '#0b3a4b','#a9dbe6'); text('\u00d7',W-62,75,'400 46px','#f2fbff','center');
@@ -69,13 +69,15 @@ export function buildBook(state, { count, use }) {
     c.setAttribute('aria-label', `Creature book. ${state.met.length} of ${CREATURES.length} met: ${CREATURES.filter(k => met(k.id)).map(k => k.name).join(', ') || 'none yet'}. Treasures: ${TREASURES.map(k => `${k.name}, ${open(k) ? 'unlocked' : `needs ${k.pearls} pearls`}`).join('; ')}.`);
     tex.needsUpdate = true;
   }
-  function point(px, py) { const h = px === null ? null : at(px,py); if (h !== hover) { hover = h; note = ''; draw(); } return h; }
+  // later: in VR a repaint costs a frame, so wait until the pointer has rested a moment (settle)
+  function point(px, py, later) { const h = px === null ? null : at(px,py); if (h !== hover) { hover = h; note = ''; if (later) due = .18; else draw(); } return h; }
+  const settle = dt => { if (due > 0 && (due -= dt) <= 0) draw(); };
   function press(what) {                             // returns 'close' when the page should be put away
     if (what === 'close') return what; const i = what ? +what.slice(1) : 0;
     if (what?.[0] === 'k' && open(TREASURES[0]) && (TORCHES[i] || all())) use('torch',i);
     else if (what?.[0] === 't' && i && open(TREASURES[i])) use(TREASURES[i].id); draw(); return what;
   }
-  return { mesh, dot, canvas: c, draw, point, press, W, H, size: [1.1,.88], open, all, get hover() { return hover; } };
+  return { mesh, dot, canvas: c, draw, point, settle, press, W, H, size: [1.1,.88], open, all, get hover() { return hover; } };
 }
 
 // Watches for meetings: an animal counts once you have looked at it, close by and with nothing in between, for a moment.
