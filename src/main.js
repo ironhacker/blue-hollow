@@ -11,6 +11,7 @@ import { Player } from './player.js';
 import { buildHiddenCaves } from './caves.js';
 import { buildBook, buildSpotter, CREATURES, TREASURES, TORCHES } from './book.js';
 import { buildTrail, buildDolphinFriend, buildRide } from './friends.js';
+import { APP, openApp } from './app.js';
 import * as audio from './audio.js';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
@@ -35,8 +36,9 @@ function panel(w, h, px) {                            // a canvas you can hang i
 }
 
 async function main() {
+  const lobby = APP ? await openApp(renderer) : null;      // the Quest store app is in VR from the first moment, and loads there
   U.uCaust.value = causticTexture(); U.uDetail.value = detailTexture();
-  const data = await loadCave(p => { $('bar').style.transform = `scaleX(${p})`; }, (CAVES ? 'caves' : 'cave') + (older ? '-lite.dat' : '.dat')), { group, sdf } = buildCave(data); scene.add(group);
+  const data = await loadCave(p => { $('bar').style.transform = `scaleX(${p})`; lobby?.progress(p); }, (CAVES ? 'caves' : 'cave') + (older ? '-lite.dat' : '.dat')), { group, sdf } = buildCave(data); scene.add(group);
   const scenery = buildScenery(data, older), fish = buildFish(sdf, data, older), jellies = buildJellies(sdf), swim = buildSwimmers(sdf, older), shafts = buildShafts(sdf), dust = buildDust(), bubbles = buildBubbles(), pearls = buildPearls(data.head.pearls, sdf), beam = buildBeam(), vig = buildVignette();
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
   const lair = CAVES && buildHiddenCaves(sdf, older); if (lair) scene.add(lair);
@@ -118,6 +120,12 @@ async function main() {
     p.found = true; found++; keep(); audio.chime(found-1); if (found > life.best) { life.best = found; jot(); const k = TREASURES.find(q => q.pearls === found); if (k) setTimeout(() => { say(k.name, `${k.line}. Open your book`); if (reading()) book.draw(); }, found === pearls.items.length ? 9500 : 1800); } buzz(.6); bubbles.emit(p.pos,12,.06); hud();
     if (found === pearls.items.length) { finale = 1; setTimeout(() => { say('The Hollow Wakes','Every pearl found. Swim on, and watch it glow'); audio.whale(); },1800); }
   }
+  // The Meta menu, or taking the headset off: everything holds still and goes quiet, and the hands are put away, until you are back.
+  const pause = on => { audio.hold(on); player.hands.forEach(h => { h.select = h.squeeze = h.pressed = h.reading = false; h.fresh = true; }); };
+  function away(session) {
+    if (session.visibilityState === 'visible') return false;
+    player.hands.forEach(h => { h.ray.visible = h.grip.visible = h.select = h.squeeze = false; h.fresh = true; }); joints.forEach(m => { m.visible = false; }); beam.visible = false; return true;
+  }
   function begin() { started = true; player.active = true; document.body.classList.add('playing'); audio.startAudio(); zone = -1; hud(); }
 
   function setLevel(n) {
@@ -129,6 +137,7 @@ async function main() {
   // ---------- frame ----------
   const Vt = new THREE.Vector3(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), rs = new THREE.Vector2(); let last = 0, seen = 0, missed = 0, span = 0, fps = 0, warm = 0, wasXR = false;
   function frame(now) {
+    if (renderer.xr.isPresenting && away(renderer.xr.getSession())) { last = now; seen = missed = span = warm = 0; renderer.render(scene,camera); return; }
     // Step by whole display refreshes on the headset's own clock. Timing from when this code happens to run
     // makes steps uneven, which shows up as judder when the whole view turns.
     const xr = renderer.xr.isPresenting, hz = xr ? renderer.xr.getSession()?.frameRate || 72 : 0; if (xr !== wasXR) { wasXR = xr; last = now; seen = missed = span = warm = 0; }
@@ -160,12 +169,19 @@ async function main() {
   }
   renderer.compile(scene,camera); player.setDrift(true);
   if (params.has('pos')) { player.drift = false; player.head.set(...params.get('pos').split(',').map(Number)); [player.yaw,player.pitch] = (params.get('look') || '0,0').split(',').map(Number); if (params.has('dark')) player.torch = false; begin(); }
-  renderer.setAnimationLoop(frame); document.body.classList.add('ready');
+  if (!lobby) renderer.setAnimationLoop(frame); document.body.classList.add('ready');
 
   $('swim').onclick = () => { begin(); player.setDrift(false); }; $('tour').onclick = () => { if (hidden()) player.on.recentre(); begin(); player.setDrift(true); hud(); };
   const vr = $('vr'), ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
   if (ok) { vr.disabled = false; vr.textContent = 'Enter VR'; } else { vr.hidden = true; $('novr').hidden = false; }
-  vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',{ optionalFeatures: ['local-floor','hand-tracking'] }); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; begin(); s.addEventListener('end',() => { document.body.classList.remove('playing'); showBook(false); tally(); }); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) await s.updateTargetFrameRate(72).catch(() => {}); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };
+  const kit = { optionalFeatures: ['local-floor','hand-tracking'] };
+  function dive(s) {                                  // begin at the Sunwell, in a VR session
+    player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; player.place = true; begin();
+    s.addEventListener('visibilitychange',() => pause(s.visibilityState !== 'visible')); s.addEventListener('end',() => { pause(false); document.body.classList.remove('playing'); showBook(false); tally(); });
+    for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
+  }
+  vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',kit); dive(s); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) await s.updateTargetFrameRate(72).catch(() => {}); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };
   window.__game = { step: frame, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, meet, showBook, friend, ride, trail, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
+  if (lobby) { const s = await lobby.ready(); if (s) { player.adopt(); dive(s); } renderer.setAnimationLoop(frame); }
 }
 main().catch(e => { console.error(e); $('error').textContent = e.message; document.body.classList.add('failed'); });

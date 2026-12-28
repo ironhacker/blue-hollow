@@ -121,13 +121,14 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/book.js` | Creature book: the page, the animals, what counts as a meeting |
 | `src/friends.js` | Treasures you can see: trail, dolphin friend, manta ride |
 | `src/caves.js` | What stands in the hidden caves: the lost ship, lantern and octopus |
+| `src/app.js`, `assets/app.json` | The Quest store app: opening straight into VR, the lobby while it loads, its name and icons |
 | `src/audio.js` | Sound and music, all made by code |
 | `tools/bake.mjs` | Builds the cave files, and plants the scenery |
 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`. For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -135,6 +136,16 @@ Tips: paint anything that should come in many colours in one strong orange with 
 5. `npm run stamp -- "Updated <date>: what changed"`, commit, push to `main`.
 6. After a minute or two, check the test site: `live`.
 7. Only when the owner says "release": follow the release steps in [CLAUDE.md](CLAUDE.md) to publish to foxhollow.games.
+
+**The Quest store app**
+
+The store app is this same website in a wrapper made by Meta's tool, so a release on foxhollow.games updates it too. The wrapper itself only changes when its name, icon or settings do.
+
+- It starts at `?app`, goes straight into VR and shows the lobby: the controls, a progress bar, and a press to begin.
+- The game holds still, goes quiet and puts the hands away while the Meta menu is open or the headset is off (`away` and `pause` in `src/main.js`). This applies in the browser too.
+- `tools/quest/project.mjs` writes the Android project from `tools/quest/twa-manifest.json` and corrects the settings Meta's tool gets wrong. The package name `games.foxhollow.bluehollow` can never change once the app is uploaded.
+- The signing key and its passwords are never kept in this repository. Losing the key means the app can no longer be updated.
+- It needs `/.well-known/assetlinks.json` at the root of foxhollow.games, holding the fingerprint of the signing key. That file lives outside this repository.
 
 ## 6. Switches
 
@@ -145,6 +156,7 @@ Add these to the web address.
 | `?crabs=classic`, `?crabs=sculpted` | Only the original crabs, or only the new ones. Normally every pool has both. `CRABS` in `src/scenery.js` settles it for everyone |
 | `?coral=classic` | The earlier, simpler coral shapes, in the new gardens |
 | `?lite` | The Quest 2 version |
+| `?app` | The Quest store app. In an ordinary browser it falls back to the start screen, because VR there needs a press |
 | `?caves` | The hidden caves, unfinished: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
 | `?q=0` to `?q=3` | Fixed starting detail, finest to lightest |
 
@@ -168,7 +180,8 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
    - Consider a lower price than all 14 pearls, or a short first ride.
    - It must still refuse inside the hidden caves (`noDrift`). Check with `book`, `book-vr` and `caves-view`.
 4. **The hand trail** (7 pearls) is fainter, and its message says it can be switched off. If it still annoys, start with it off: `life.trail` in `src/main.js`.
-5. **Finish the hidden caves**: hide the pool, golden pearls, lantern, octopus, fish. Follow "Start here" in [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md).
+5. **The store app has no "Hide the pearls again"**, because that button is on the flat start screen, which the app skips. It could go in the creature book.
+6. **Finish the hidden caves**: hide the pool, golden pearls, lantern, octopus, fish. Follow "Start here" in [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md).
 
 **Ideas for new areas (to discuss; nothing decided)**
 
@@ -190,6 +203,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | Prepared for the Quest store: the packaged app opens straight into VR with a lobby; the game pauses behind the Meta menu and when the headset is off; app description, icons and packaging script added |
 | Dec 28, 2026 | The page names foxhollow.games as its main address and has a picture and text for shared links; the start screen links to Foxhollow Games |
 | Dec 28, 2026 | Released on foxhollow.games from the `release` branch; `main` is now the test site. The game itself is unchanged |
 | Dec 27, 2026 | From players' feedback: the whale has two flippers instead of three, in the game and in the creature book; mermaids swim about 40% slower |

@@ -28,6 +28,8 @@ export class Player {
     el.addEventListener('pointermove', e => { if (!drag) return; this.yaw += (e.clientX-drag[0])*.0035; this.pitch = THREE.MathUtils.clamp(this.pitch+(e.clientY-drag[1])*.0035,-1.5,1.5); drag = [e.clientX,e.clientY]; });
   }
   setDrift(on, ride = false) { this.drift = on; this.ride = on && ride; if (!on) return; let b = 1e9; for (let i = 0; i < 400; i++) { const d = this.curve.getPointAt(i/400).distanceTo(this.head); if (d < b) { b = d; this.u = i/400; } } }
+  adopt() {                                           // join a VR session that began before the diver was built: pick up the controllers already in hand
+    this.rig.rotation.y = this.yaw = 0; for (const h of this.hands) { const src = h.ray.userData.src; if (src && !h.src) { h.src = src; h.fresh = true; this.on.connected?.(h); } } }
   get source() { return Object.fromEntries(this.hands.filter(h => h.src).map(h => [h.src.handedness, h])); }
   update(dt, t) {
     const xr = this.renderer.xr.isPresenting, cam = this.camera, rig = this.rig, want = V(), q = new THREE.Quaternion(), fwd = V(), right = V();

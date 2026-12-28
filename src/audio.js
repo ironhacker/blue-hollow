@@ -1,9 +1,9 @@
 // Everything you hear is synthesised: water, breath, chamber chords, pearls and whale song.
 import { ZONES } from './world.js';
-let ac, out, wet, pad = [], breath, deep, surf, air = false, muted = false;
+let ac, out, wet, pad = [], breath, deep, surf, air = false, muted = false, held = false;
 const env = (g, t, a, p, d) => { g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(p,t+a); g.gain.exponentialRampToValueAtTime(.0001,t+a+d); };
 export function startAudio() {
-  if (ac) { ac.resume(); return; } ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = 0; out.gain.linearRampToValueAtTime(muted?0:.8, ac.currentTime+4); out.connect(ac.destination);
+  if (ac) { wake(); return; } ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = 0; out.gain.linearRampToValueAtTime(muted?0:.8, ac.currentTime+4); out.connect(ac.destination);
   const N = ac.sampleRate*5, ir = ac.createBuffer(2,N,ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < N; i++) { l += ((Math.random()*2-1)-l)*(.45*Math.exp(-i/N*3)+.03); d[i] = l*Math.exp(-i/N*6); } }
   const rev = ac.createConvolver(); rev.buffer = ir; wet = ac.createGain(); wet.gain.value = 1.4; wet.connect(rev).connect(out);
   const nb = ac.createBuffer(1,ac.sampleRate*6,ac.sampleRate), nd = nb.getChannelData(0); let b = 0; for (let i = 0; i < nd.length; i++) { b = (b+.02*(Math.random()*2-1))/1.02; nd[i] = b*3.5; } const L = nd.length, X = 8000; for (let i = 0; i < X; i++) nd[i] = nd[i]*i/X + nd[L-X+i]*(1-i/X);
@@ -18,6 +18,8 @@ export function setAir(on, cave) {                          // cross the surface
 }
 function splash() { const t = ac.currentTime, b = ac.createBufferSource(), n = ac.createBuffer(1,ac.sampleRate*.6,ac.sampleRate), d = n.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = (Math.random()*2-1)*Math.exp(-i/d.length*6); b.buffer = n; const f = ac.createBiquadFilter(), g = ac.createGain(); f.type = 'bandpass'; f.frequency.value = 1400; g.gain.value = .22; b.connect(f).connect(g).connect(out); b.start(t); }
 export function bird() { if (!ac || !air) return; const t = ac.currentTime, f = 1700+Math.random()*1400, n = 2+Math.random()*4|0; for (let i = 0; i < n; i++) { const o = ac.createOscillator(), g = ac.createGain(), s = t+i*.16; o.frequency.setValueAtTime(f*(.85+Math.random()*.3),s); o.frequency.exponentialRampToValueAtTime(f*(1.1+Math.random()*.4),s+.09); env(g,s,.015,.018,.1); o.connect(g); g.connect(out); g.connect(wet); o.start(s); o.stop(s+.2); } }
+export function hold(on) { held = on; if (ac) on ? ac.suspend() : ac.resume(); }          // silence while the game is paused
+export function wake() { if (ac?.state === 'suspended' && !held) ac.resume(); }
 export const toggleMute = () => { muted = !muted; if (ac) out.gain.setTargetAtTime(muted?0:.8, ac.currentTime, .2); return muted; };
 export function inhale() { if (!ac || air) return; const t = ac.currentTime, [g,f] = breath; g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(.10,t,.5); g.gain.setTargetAtTime(0,t+1.5,.25); f.frequency.setTargetAtTime(1100,t,.7); }
 export function exhale() { if (!ac || air) return; const t = ac.currentTime; breath[1].frequency.setTargetAtTime(380,t,.2); for (let i = 0; i < 9; i++) bubble(t+i*.11+Math.random()*.12); }
