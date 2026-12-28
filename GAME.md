@@ -4,6 +4,7 @@ The living overview of the game: what is in it, how it is made, what is decided 
 **Starting a new session? Read this first. Finishing a change? Update the parts it touched, and add a line to the change log.**
 
 - Play: https://foxhollow.games/blue-hollow/ (the released version, from the `release` branch)
+- Shared links show a picture kept on foxhollow.games, outside this repository. Mermaids stay a surprise: keep them out of the page title, description and start screen note
 - Test site: https://ironhacker.github.io/blue-hollow/ (every push to `main` publishes it)
 - How to play, controls and running it locally: [README.md](README.md)
 
@@ -189,6 +190,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | The page names foxhollow.games as its main address and has a picture and text for shared links; the start screen links to Foxhollow Games |
 | Dec 28, 2026 | Released on foxhollow.games from the `release` branch; `main` is now the test site. The game itself is unchanged |
 | Dec 27, 2026 | From players' feedback: the whale has two flippers instead of three, in the game and in the creature book; mermaids swim about 40% slower |
 | Dec 27, 2026 | Reef replanted by light, slope and current; brain coral made smooth and round; about 100 rocks that floated in open water removed; old and new crabs side by side in the pools |

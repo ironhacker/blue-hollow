@@ -4,6 +4,16 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Blue Hollow: an underwater cave dive for Quest 3</title>
 <meta name="description" content="Swim through seven flooded places of light, crystal, reef and living glow. A WebXR dive for Meta Quest 3 and desktop.">
+<link rel="canonical" href="https://foxhollow.games/blue-hollow/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Foxhollow Games">
+<meta property="og:title" content="Blue Hollow: an underwater cave dive for Quest 3">
+<meta property="og:description" content="Swim through seven flooded places of light, crystal, reef and living glow. A WebXR dive for Meta Quest 3 and desktop.">
+<meta property="og:url" content="https://foxhollow.games/blue-hollow/">
+<meta property="og:image" content="https://foxhollow.games/images/share-blue-hollow.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='16' fill='%23052b3b'/><circle cx='16' cy='13' r='6' fill='%23ffd48a'/></svg>">
 <style>
 :root{--ink:#f2fbff;--soft:#a9dbe6;--pearl:#ffd48a;--deep:#03202d}
@@ -18,6 +28,7 @@ button{font:600 17px system-ui,sans-serif;padding:14px 26px;border-radius:999px;
 button:hover{background:rgba(20,80,100,.7)}button:focus-visible{outline:3px solid var(--pearl);outline-offset:3px}#vr{background:var(--pearl);border-color:var(--pearl);color:#2a1a00}[hidden]{display:none!important}
 #load{width:min(320px,70vw);height:3px;background:rgba(169,219,230,.25);overflow:hidden}.ready #load,.failed #load{display:none}#bar{height:100%;background:var(--pearl);transform:scaleX(0);transform-origin:left}
 #error{color:#ffb4a0;margin:0}#error:empty,#saved:empty{display:none}#menu #saved{margin:14px 0 0;color:var(--pearl)}
+#menu #more{margin:20px 0 0;font-size:15px}#more a{color:var(--soft)}#more a:hover{color:var(--ink)}#more a:focus-visible{outline:3px solid var(--pearl);outline-offset:3px}
 details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;color:var(--ink)}dl{display:grid;grid-template-columns:max-content 1fr;gap:4px 20px;margin:12px 0 0}dt{color:var(--ink)}dd{margin:0}
 #hud{position:fixed;left:24px;right:24px;bottom:20px;display:none;gap:24px;font-size:15px;color:var(--soft);text-shadow:0 1px 6px #001;pointer-events:none}.playing #hud{display:flex}#count{color:var(--pearl)}#keys{margin-left:auto}
 #caption{position:fixed;left:0;right:0;top:16vh;text-align:center;opacity:0;transition:opacity 1.2s;pointer-events:none;text-shadow:0 2px 24px #012;padding:0 20px}#caption.show{opacity:1}#zone{font:400 clamp(34px,6vw,68px)/1.1 Georgia,serif}#line{color:var(--soft)}
@@ -39,6 +50,7 @@ details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;
   <details><summary>Controls</summary><dl>
     <dt>Trigger or pinch</dt><dd>Glide where that hand points</dd><dt>Grip and pull</dt><dd>Swim with your arms</dd><dt>Left stick</dt><dd>Swim where you look</dd><dt>Right stick</dt><dd>Turn smoothly, rise and sink. Click it to switch to snap turns</dd>
     <dt>A / B</dt><dd>Drift with the current / torch</dd><dt>Left stick click</dt><dd>Open the creature book. Or tap the display on your left wrist with your other hand</dd><dt>X / Y</dt><dd>Mute / return to the start</dd><dt>Desktop</dt><dd>WASD, drag to look, Space and C to rise and sink, Shift for speed, F torch, T drift, B creature book, M mute</dd></dl></details>
+  <p id="more"><a href="https://foxhollow.games/">More from Foxhollow Games</a></p>
 </main>
 <div id="caption" aria-live="polite"><div id="zone"></div><div id="line"></div></div>
 <div id="hud"><span id="depth"></span><span id="count"></span><span id="mode"></span><span id="keys">WASD swim · drag to look · F torch · T drift · B book</span></div>
