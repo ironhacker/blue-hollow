@@ -15,6 +15,7 @@ import { buildTrail, buildDolphinFriend, buildRide } from './friends.js';
 import { APP, openApp } from './app.js';
 import { buildMenu } from './menu.js';
 import { note as jotDown, tick, keepLog } from './log.js';
+import { beats as beatClock } from './clock.js';
 import * as audio from './audio.js';
 
 const $ = id => document.getElementById(id), params = new URLSearchParams(location.search);
@@ -69,7 +70,7 @@ async function main() {
   }
   const hud = () => { $('count').textContent = `${found} of ${pearls.items.length} pearls`; $('depth').textContent = `${Math.max(0,-player.head.y).toFixed(0)} m deep`; $('mode').textContent = player.ride ? 'Riding the manta' : player.drift ? 'Drifting with the current' : ''; };
   function drawWrist() {
-    const { x, c, t: tex } = wrist, near = pearls.items.filter(p => !p.found).map(p => p.pos.distanceTo(player.head)).sort((a,b) => a-b)[0]; x.clearRect(0,0,c.width,c.height); x.fillStyle = 'rgba(3,24,34,.9)'; x.beginPath(); x.roundRect(4,4,c.width-8,c.height-8,44); x.fill(); x.strokeStyle = '#e8a33d'; x.lineWidth = 6; x.stroke();
+    const { x, c, t: tex } = wrist, near = pearls.items.filter(p => !p.found).map(p => p.pos.distanceTo(player.head)).sort((a,b) => a-b)[0]; const key = [(-player.head.y).toFixed(1),zone,found,near?.toFixed(0),life.met.length,player.ride,player.drift,player.torch,fps,level].join(); if (key === shownWrist) return; shownWrist = key; x.clearRect(0,0,c.width,c.height); x.fillStyle = 'rgba(3,24,34,.9)'; x.beginPath(); x.roundRect(4,4,c.width-8,c.height-8,44); x.fill(); x.strokeStyle = '#e8a33d'; x.lineWidth = 6; x.stroke();
     x.textAlign = 'left'; x.fillStyle = '#f2fbff'; x.font = '600 92px system-ui'; x.fillText(player.head.y > 0 ? 'Surface' : `${(-player.head.y).toFixed(1)} m`,38,118); x.font = '400 34px system-ui'; x.fillStyle = '#a9dbe6'; x.fillText(ZONES[Math.max(0,zone)].name,40,172); x.fillStyle = '#ffd48a'; x.fillText(`Pearls ${found}/${pearls.items.length}`,40,236); x.fillStyle = '#a9dbe6'; x.fillText(near ? `Nearest ${near.toFixed(0)} m` : 'All found',40,284); x.textAlign = 'right'; x.fillStyle = '#ffd48a'; x.fillText(`Book ${life.met.length}/${CREATURES.length}`,c.width-38,74); x.fillStyle = '#a9dbe6'; x.font = '400 24px system-ui'; x.fillText('Tap for menu',c.width-38,108); x.font = '400 34px system-ui'; x.fillText(player.ride ? 'Manta ride' : player.drift ? 'Drift on' : 'Drift: A',c.width-38,236); x.fillText(player.torch ? 'Torch on' : 'Torch: B',c.width-38,284); x.font = '400 24px system-ui'; x.fillStyle = 'rgba(169,219,230,.7)'; x.fillText(fps ? `${fps} fps, detail ${LEVELS.length-level}/${LEVELS.length}` : 'measuring speed', c.width-38, 322); tex.needsUpdate = true;
   }
   player.on.torch = () => { player.torch = !player.torch; }; const hidden = () => secretness(player.head.toArray()) > .3, noDrift = () => hidden() && (tell('No current to ride in here. Explore at your own pace'), true);   // the drift and the manta only know the main route
@@ -144,7 +145,7 @@ async function main() {
   }
   function begin() { started = true; player.active = true; document.body.classList.add('playing'); audio.startAudio(); zone = -1; hud(); }
 
-  const THIN = ['coral','plate','brain','tubes','fan','grass','fern','root'], thinned = []; scene.traverse(o => { const g = o.geometry; if (g?.isInstancedBufferGeometry && Number.isFinite(g.instanceCount) && (THIN.includes(o.userData.kind) || (o.userData.school && o.userData.school !== 'clown'))) thinned.push([o,g.instanceCount]); });
+  const THIN = ['coral','plate','brain','tubes','fan','grass','fern','root'], thinned = []; scene.traverse(o => { const g = o.geometry; if (o.userData.school && o.userData.school !== 'clown') o.userData.fish = g.instanceCount; else if (g?.isInstancedBufferGeometry && Number.isFinite(g.instanceCount) && THIN.includes(o.userData.kind)) thinned.push([o,g.instanceCount]); });
   function thin(share) { for (const [o,full] of thinned) for (const g of o.userData.lod ?? [o.geometry]) g.instanceCount = Math.max(1,Math.ceil(full*share)); }
   function setLevel(n) {
     level = n; const L = LEVELS[n]; U.uFine.value = L.fine; U.uLite.value = L.lite; renderer.xr.setFoveation(L.fov); dust.geometry.setDrawRange(0, L.dust); thin(L.thin ?? 1);
@@ -155,19 +156,23 @@ async function main() {
   // Shows what is near enough to see at detail level n, and says how far that is. The reef looks out to sea, so it sees further, except at the lightest level.
   function cullTo(n, reef) {
     const L = LEVELS[n], range = L.far*(1+(L.thin ? 0 : reef*.27))*(player.head.y > 0 ? 1.3 : 1); U.uFar.value = range; look(player.head);
-    for (const o of cullable) { const { seen, cull, lod } = o.userData, gap = cull.c.distanceTo(player.head)-cull.r, turn = gap+(o.userData.closer ?? 0); o.userData.gap = gap; o.visible = seen && gap < range*(cull.reach ?? 1); if (lod && o.visible) { const near = o.geometry === lod[0]; if (near ? turn > 2 || n >= (o.userData.nearTo ?? 1) : turn < 0 && n < (o.userData.nearTo ?? 1)) o.geometry = lod[near ? 1 : 0]; } }
+    for (const o of cullable) { const { seen, cull, lod } = o.userData, gap = cull.c.distanceTo(player.head)-cull.r, turn = gap+(o.userData.closer ?? 0); o.userData.gap = gap; o.visible = seen && gap < range*(cull.reach ?? 1); const fish = o.userData.fish;
+      if (fish && o.visible) o.geometry.instanceCount = Math.max(1,Math.ceil(fish*(L.thin ?? 1)*(older ? 1-.7*Math.min(1,Math.max(0,(gap-2)/14)) : 1)));      // Quest 2: a school shows fewer fish the further off it is
+       if (lod && o.visible) { const near = o.geometry === lod[0]; if (near ? turn > 2 || n >= (o.userData.nearTo ?? 1) : turn < 0 && n < (o.userData.nearTo ?? 1)) o.geometry = lod[near ? 1 : 0]; } }
     return range;
   }
   // ---------- frame ----------
-  const Vt = new THREE.Vector3(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), rs = new THREE.Vector2(); let last = 0, seen = 0, missed = 0, span = 0, fps = 0, warm = 0, wasXR = false;
-  const where = () => { const p = player.head, i = renderer.info.render; return `${ZONES[Math.max(0,zone)].name} (${p.toArray().map(v => v.toFixed(0)).join(', ')}) facing ${Math.round(Math.atan2(-player.fwd.x,-player.fwd.z)*57.3)}\u00b0, detail ${LEVELS.length-level}/${LEVELS.length}, ${Math.round(i.triangles/1000)}k triangles, ${i.calls} draws`; };
-  const doing = () => (menu.mesh.visible ? 'in the menu' : reading() ? 'reading the book' : player.ride ? 'on the manta' : player.drift ? 'drifting' : 'swimming')+(mermaid.mesh.visible ? ', mermaid near' : '');
+  const Vt = new THREE.Vector3(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), rs = new THREE.Vector2(); let last = 0, seen = 0, missed = 0, span = 0, fps = 0, warm = 0, wasXR = false, real = 0, shownWrist = ''; const beat = beatClock();
+  const where = () => { const p = player.head, i = renderer.info.render; return `${ZONES[Math.max(0,zone)].name} (${p.toArray().map(v => v.toFixed(0)).join(', ')}) facing ${Math.round(Math.atan2(-player.fwd.x,-player.fwd.z)*57.3)}\u00b0, detail ${LEVELS.length-level}/${LEVELS.length}, ${Math.round(i.triangles/1000)}k triangles, ${i.calls} draws, ${crowd()}`; };
+  const doing = () => (menu.mesh.visible ? 'in the menu' : reading() ? 'reading the book' : player.ride ? 'on the manta' : player.drift ? 'drifting' : 'swimming')+(mermaid.mesh.visible ? ', mermaid near' : '')+company();
+  const company = () => { let name = '', d = 6; for (const s of swim.list) if (s.m.visible && s.m.position.distanceTo(player.head) < d) { d = s.m.position.distanceTo(player.head); name = `, ${s.m.userData.model} ${d.toFixed(1)} m away`; } return name; };
+  const crowd = () => { let f = 0, a = 0; for (const o of fish.children) if (o.visible && o.userData.school) f += o.geometry.instanceCount; for (const s of swim.list) if (s.m.visible) a++; return `${f} fish and ${a} large animals in range`; };
   function frame(now) { const t0 = performance.now();
-    if (renderer.xr.isPresenting && away(renderer.xr.getSession())) { tick(Math.max(0,(now-last)/1000),0,() => `behind the Meta menu, ${where()}`); last = now; seen = missed = span = warm = 0; renderer.render(scene,camera); return; }
+    if (renderer.xr.isPresenting && away(renderer.xr.getSession())) { tick(Math.max(0,(now-last)/1000),0,renderer.xr.getSession().frameRate || 72,() => `behind the Meta menu, ${where()}`); last = now; seen = missed = span = warm = real = 0; renderer.render(scene,camera); return; }
     // Step by whole display refreshes on the headset's own clock. Timing from when this code happens to run
     // makes steps uneven, which shows up as judder when the whole view turns.
-    const xr = renderer.xr.isPresenting, hz = xr ? renderer.xr.getSession()?.frameRate || 72 : 0; if (xr !== wasXR) { wasXR = xr; last = now; seen = missed = span = warm = 0; }
-    let raw = Math.max(0, (now-last)/1000); last = now; const beats = Math.max(1, Math.round(raw*hz)); if (xr) raw = beats/hz; const dt = Math.min(raw, .05); t += dt; player.update(dt,t); if (player.recentred && !player.place) { player.recentred = false; if (book.mesh.visible) rigPlace(book.mesh,1.15,.12); if (menu.mesh.visible) rigPlace(menu.mesh,1.05,.14); } U.uTime.value = t; U.uHead.value.copy(player.head);
+    const xr = renderer.xr.isPresenting, hz = xr ? renderer.xr.getSession()?.frameRate || 72 : 0; if (xr !== wasXR) { wasXR = xr; last = now; seen = missed = span = warm = real = 0; beat.reset(); }
+    let raw = Math.max(0, (now-last)/1000); last = now; const elapsed = raw, beats = xr ? beat.count(Math.min(raw,1),hz) : 1; if (xr) raw = beats/hz; const dt = Math.min(raw, .05); t += dt; player.update(dt,t); if (player.recentred && !player.place) { player.recentred = false; if (book.mesh.visible) rigPlace(book.mesh,1.15,.12); if (menu.mesh.visible) rigPlace(menu.mesh,1.05,.14); } U.uTime.value = t; U.uHead.value.copy(player.head);
     const w = zoneWeights(player.head.toArray()), k = U.uFogK.value.set(0,0,0); w.forEach((a,i) => { k.x += a*ZONES[i].fog[0]; k.y += a*ZONES[i].fog[1]; k.z += a*ZONES[i].fog[2]; });
     const cave = U.uCave.value = CAVES ? w.slice(7).reduce((s,a) => s+a,0) : 0, ex = w.reduce((s,a,i) => s+a*ZONES[i].exposure,0)*(player.head.y > 0 && cave < .5 ? .28 : 1), airy = player.head.y > 0; if (started && airy !== wasAir) { wasAir = airy; audio.setAir(airy, cave > .5); if (!airy) bubbles.emit(player.head,14,.05); } if (airy && cave < .5 && (birdT -= dt) < 0) { birdT = 1.5+Math.random()*4; audio.bird(); } U.uExp.value += (ex-U.uExp.value)*(t < 1 || !started || !adapted ? 1 : Math.min(1, dt*(airy || U.uExp.value < ex*.6 ? 3 : .9)));  // eyes adapt slowly, faster across the surface
     adapted = started;
@@ -185,13 +190,13 @@ async function main() {
     if (cave > 0) lair.userData.update(dt,player.head);
     if (started) { spotter.update(dt,player.head,player.fwd,life.met,meet); if (xr) readPages(dt); } showNotes(dt,xr); treasures(dt,xr);
     for (const p of pearls.items) { if (p.found) { const u = p.u.uK; if (u.value > 0) { u.value -= dt*.9; p.u.uC.value.lerp(player.head,dt*2.5); } else p.o.visible = false; continue; } p.pos.y = p.home.y+Math.sin(t*.8+p.i)*.12; p.u.uC.value.copy(p.pos); const d = p.pos.distanceTo(player.head); p.o.visible = d < 55; if (started && (d < 1.25 || player.hands.some(h => h.src && h.world.distanceTo(p.pos) < .4))) collect(p); }
-    if (started) { breathT -= dt; if (breathT < 0) { breathIn = !breathIn; if (breathIn) { audio.inhale(); breathT = 2.6; } else { audio.exhale(); if (!wasAir) bubbles.emit(Vt.set(0,-.22,-.22).applyQuaternion(player.quat).add(player.head),9,.05); breathT = 3.6; } } if ((whaleT -= dt) < 0) { whaleT = 50+Math.random()*50; if (w[5] > .2 || finale) audio.whale(); } if ((wristT -= dt) < 0) { wristT = .3; if (xr) drawWrist(); hud(); } }
+    if (started) { breathT -= dt; if (breathT < 0) { breathIn = !breathIn; if (breathIn) { audio.inhale(); breathT = 2.6; } else { audio.exhale(); if (!wasAir) bubbles.emit(Vt.set(0,-.22,-.22).applyQuaternion(player.quat).add(player.head),9,.05); breathT = 3.6; } } if ((whaleT -= dt) < 0) { whaleT = 50+Math.random()*50; if (w[5] > .2 || finale) audio.whale(); } if ((wristT -= dt) < 0) { wristT = .5; if (xr) drawWrist(); hud(); } }
     bubbles.update(dt,t); if (titleT >= 0) { titleT += dt; const a = Math.min(1,titleT/1.2)*Math.min(1,Math.max(0,(6-titleT)/1.5)); title.m.material.opacity = a; title.m.visible = xr && a > 0; if (title.m.visible) keepFacing(title.m,2.6,-.2,dt); if (titleT > 6) titleT = -1; }
     vig.u.value = xr ? player.artificial*.75 : 0; vig.mesh.visible = xr && vig.u.value > .03;
     renderer.getDrawingBufferSize(rs); const eye = xr ? renderer.xr.getCamera().cameras[0] : null; POINT_SCALE.value = eye ? eye.viewport.w*.5*eye.projectionMatrix.elements[5] : rs.y*.5*camera.projectionMatrix.elements[5];
-    // Judge two seconds at a time: if more than 6% of refreshes were missed, drop a level until the next visit. One long stall counts as at most 3.
-    if (xr && started && raw < .5 && (warm += raw) > 4) { seen++; missed += Math.min(3, beats-1); span += raw; if (span > 2) { fps = Math.round(seen/span); if (missed/(seen+missed) > .06 && level < LEVELS.length-1) { jotDown(`detail lowered to ${LEVELS.length-1-level}/${LEVELS.length}: ${where()}`); setLevel(level+1); warm = 2.5; } seen = missed = span = 0; } }
-    renderer.render(scene,camera); if (started && xr) tick(raw,performance.now()-t0,() => `${doing()}, ${where()}`);
+    // Judge two seconds at a time: if more than 3% of refreshes were missed, drop a level until the next visit. One long stall counts as at most 3.
+    if (xr && started && raw < .5 && (warm += raw) > 4) { seen++; missed += Math.min(3, beats-1); span += raw; real += elapsed; if (span > 2) { fps = Math.round(seen/real); real = 0; if (missed/(seen+missed) > .03 && level < LEVELS.length-1) { jotDown(`detail lowered to ${LEVELS.length-1-level}/${LEVELS.length}: ${where()}`); setLevel(level+1); warm = 2.5; } seen = missed = span = 0; } }
+    renderer.render(scene,camera); if (started && xr) tick(elapsed,performance.now()-t0,hz,() => `${doing()}, ${where()}`);
   }
   renderer.compile(scene,camera); player.setDrift(true);
   if (params.has('pos')) { player.drift = false; player.head.set(...params.get('pos').split(',').map(Number)); [player.yaw,player.pitch] = (params.get('look') || '0,0').split(',').map(Number); if (params.has('dark')) player.torch = false; begin(); }
@@ -202,7 +207,7 @@ async function main() {
   if (ok) { vr.disabled = false; vr.textContent = 'Enter VR'; } else { vr.hidden = true; $('novr').hidden = false; }
   const kit = { optionalFeatures: ['local-floor','hand-tracking'] };
   function dive(s) {                                  // begin at the Sunwell, in a VR session
-    jotDown(`began, ${older ? 'Quest 2 or Pro' : 'full'} version`); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; player.place = true; begin();
+    jotDown(`began in the ${lobby ? 'app' : 'browser'}, ${older ? 'Quest 2 or Pro' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}`); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; player.place = true; begin();
     s.addEventListener('visibilitychange',() => pause(s.visibilityState !== 'visible')); s.addEventListener('end',() => { pause(false); document.body.classList.remove('playing'); showBook(false); showMenu(false); tally(); jotDown('left VR'); keepLog(); });
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
   }

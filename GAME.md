@@ -126,6 +126,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/app.js`, `assets/manifest.json` | The Quest store app: opening straight into VR, its name and icons |
 | `src/lobby.js` | The begin menu shown in the app while the game loads. Its title letters (Cormorant Garamond, Open Font License) are inside the file |
 | `src/menu.js` | The menu inside the game, for VR |
+| `src/clock.js` | Counts screen refreshes per frame, so the world moves evenly when frames are late |
 | `src/log.js` | Running notes on speed and place, kept on the headset |
 | `src/audio.js` | Sound and music, all made by code |
 | `tools/bake.mjs` | Builds the cave files, and plants the scenery |
@@ -150,7 +151,7 @@ The store app is this same website in a wrapper made by Meta's tool, so a releas
 - Before the press to begin, the lobby draws every part of the game once, unseen (`warm` in `src/lobby.js`), so nothing has to be prepared in the middle of a swim.
 - To see it without the app: open the test site with `?app` in the headset's browser and press "Preview the app".
 - Meta asks for at least 60 frames a second. Detail steps down through five levels when frames are missed, and less is shown behind the Meta menu (`rest` in `src/main.js`). The lightest level draws about 40% fewer triangles than the one before.
-- **Reading the notes:** in VR, a line starting `[Blue Hollow]` goes to the browser console every five seconds: frames a second, slowest frame, place, position, direction, detail level, triangles, and what the diver was doing. The last two visits are in `localStorage` as `log` and `log-before`. Nothing is sent anywhere; the privacy page says so, so keep it that way.
+- **Reading the notes:** in VR, a line starting `[Blue Hollow]` goes to the browser console every five seconds: frames a second, slowest frame, gaps, share of uneven frames, place, nearest large animal, position, direction, detail level, triangles, and what the diver was doing. The last two visits are in `localStorage` as `log` and `log-before`. Nothing is sent anywhere; the privacy page says so, so keep it that way.
 - The game holds still, goes quiet and puts the hands away while the Meta menu is open or the headset is off (`away` and `pause` in `src/main.js`). This applies in the browser too.
 - Recentring the headset keeps the diver where they are (`watchRecentre` in `src/player.js`).
 - Mermaids stay out of the icons and all store text.
@@ -211,6 +212,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | Jitter close to animals: movement keeps true time when frames are late (it ran slow and uneven before); the frame rate on the wrist display is the real one (it could show 72 at 60); detail steps down at half as many missed frames; on Quest 2 a school shows fewer fish the further off it is; the wrist display repaints only when something on it changes |
 | Dec 28, 2026 | For the Quest store: a redesigned begin menu; a menu inside the game; smoother on Quest 2 (everything prepared before the dive, nearest things drawn first, a fifth and lighter detail level, less shown behind the Meta menu); running notes on speed and place, kept on the headset |
 | Dec 28, 2026 | Prepared for the Quest store: the packaged app opens straight into VR with a lobby; the game pauses behind the Meta menu and when the headset is off; recentring no longer moves the diver; app manifest and icons added |
 | Dec 28, 2026 | The page names foxhollow.games as its main address and has a picture and text for shared links; the start screen links to Foxhollow Games |
