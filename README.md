@@ -18,9 +18,9 @@ Fourteen pearls are hidden along the way, and the ones you find stay found betwe
 
 ## Play
 
-Open **https://ironhacker.github.io/blue-hollow/** in the Quest browser and choose **Enter VR**.
+Open **https://foxhollow.games/blue-hollow/** in the Quest browser and choose **Enter VR**.
 
-Every push to `main` publishes the site (**Settings → Pages → Deploy from a branch → main, / (root)**).
+Every push to `main` publishes the test site, https://ironhacker.github.io/blue-hollow/ (**Settings → Pages → Deploy from a branch → main, / (root)**).
 
 | | Quest 3 | Desktop |
 |---|---|---|
@@ -44,6 +44,8 @@ WebXR needs HTTPS or `localhost`. To test on a headset over USB, run `adb revers
 ## Publish
 
 Run `npm run stamp -- "what changed"` before each push. It writes `version.json`, which lets headsets pick up the update at once and shows the note on the start screen.
+
+foxhollow.games shows the `release` branch, which moves only when a version is released. The steps are in [CLAUDE.md](CLAUDE.md).
 
 ## How it works
 

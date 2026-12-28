@@ -3,7 +3,8 @@
 The living overview of the game: what is in it, how it is made, what is decided and what comes next.
 **Starting a new session? Read this first. Finishing a change? Update the parts it touched, and add a line to the change log.**
 
-- Play: https://ironhacker.github.io/blue-hollow/ (every push to `main` publishes it)
+- Play: https://foxhollow.games/blue-hollow/ (the released version, from the `release` branch)
+- Test site: https://ironhacker.github.io/blue-hollow/ (every push to `main` publishes it)
 - How to play, controls and running it locally: [README.md](README.md)
 
 ## 1. What the game is
@@ -131,7 +132,8 @@ Tips: paint anything that should come in many colours in one strong orange with 
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
 4. Update this document and the README.
 5. `npm run stamp -- "Updated <date>: what changed"`, commit, push to `main`.
-6. After a minute or two, check the live site: `live`.
+6. After a minute or two, check the test site: `live`.
+7. Only when the owner says "release": follow the release steps in [CLAUDE.md](CLAUDE.md) to publish to foxhollow.games.
 
 ## 6. Switches
 
@@ -187,6 +189,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | Released on foxhollow.games from the `release` branch; `main` is now the test site. The game itself is unchanged |
 | Dec 27, 2026 | From players' feedback: the whale has two flippers instead of three, in the game and in the creature book; mermaids swim about 40% slower |
 | Dec 27, 2026 | Reef replanted by light, slope and current; brain coral made smooth and round; about 100 rocks that floated in open water removed; old and new crabs side by side in the pools |
 | Dec 27, 2026 | Messages always face you; no more black triangles on coral, with better far shapes; whale, turtle, manta, dolphins and clownfish kept clear of rock and temple; dolphins and mermaids made rarer; fainter hand trail |
