@@ -121,7 +121,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/book.js` | Creature book: the page, the animals, what counts as a meeting |
 | `src/friends.js` | Treasures you can see: trail, dolphin friend, manta ride |
 | `src/caves.js` | What stands in the hidden caves: the lost ship, lantern and octopus |
-| `src/app.js`, `assets/app.json` | The Quest store app: opening straight into VR, the lobby while it loads, its name and icons |
+| `src/app.js`, `assets/manifest.json` | The Quest store app: opening straight into VR, the lobby while it loads, its name and icons |
 | `src/audio.js` | Sound and music, all made by code |
 | `tools/bake.mjs` | Builds the cave files, and plants the scenery |
 
@@ -139,13 +139,12 @@ Tips: paint anything that should come in many colours in one strong orange with 
 
 **The Quest store app**
 
-The store app is this same website in a wrapper made by Meta's tool, so a release on foxhollow.games updates it too. The wrapper itself only changes when its name, icon or settings do.
+The store app is this same website in a wrapper made by Meta's tool, so a release on foxhollow.games updates it too. Free, with no ads or purchases. Packaging, signing and the site verification file are done from the owner's laptop, not here.
 
-- It starts at `?app`, goes straight into VR and shows the lobby: the controls, a progress bar, and a press to begin.
+- When `window.getDigitalGoodsService` exists, `src/app.js` goes straight into VR and shows the lobby: the controls, a progress bar, and a press to begin. If VR can't start, or is left, the normal start screen appears with a working Enter VR.
 - The game holds still, goes quiet and puts the hands away while the Meta menu is open or the headset is off (`away` and `pause` in `src/main.js`). This applies in the browser too.
-- `tools/quest/project.mjs` writes the Android project from `tools/quest/twa-manifest.json` and corrects the settings Meta's tool gets wrong. The package name `games.foxhollow.bluehollow` can never change once the app is uploaded.
-- The signing key and its passwords are never kept in this repository. Losing the key means the app can no longer be updated.
-- It needs `/.well-known/assetlinks.json` at the root of foxhollow.games, holding the fingerprint of the signing key. That file lives outside this repository.
+- Recentring the headset keeps the diver where they are (`watchRecentre` in `src/player.js`).
+- Mermaids stay out of the icons and all store text.
 
 ## 6. Switches
 
@@ -156,7 +155,7 @@ Add these to the web address.
 | `?crabs=classic`, `?crabs=sculpted` | Only the original crabs, or only the new ones. Normally every pool has both. `CRABS` in `src/scenery.js` settles it for everyone |
 | `?coral=classic` | The earlier, simpler coral shapes, in the new gardens |
 | `?lite` | The Quest 2 version |
-| `?app` | The Quest store app. In an ordinary browser it falls back to the start screen, because VR there needs a press |
+| `?app` | Acts as the Quest store app, for testing. In an ordinary browser it falls back to the start screen, because VR there needs a press |
 | `?caves` | The hidden caves, unfinished: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
 | `?q=0` to `?q=3` | Fixed starting detail, finest to lightest |
 
@@ -203,7 +202,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
-| Dec 28, 2026 | Prepared for the Quest store: the packaged app opens straight into VR with a lobby; the game pauses behind the Meta menu and when the headset is off; app description, icons and packaging script added |
+| Dec 28, 2026 | Prepared for the Quest store: the packaged app opens straight into VR with a lobby; the game pauses behind the Meta menu and when the headset is off; recentring no longer moves the diver; app manifest and icons added |
 | Dec 28, 2026 | The page names foxhollow.games as its main address and has a picture and text for shared links; the start screen links to Foxhollow Games |
 | Dec 28, 2026 | Released on foxhollow.games from the `release` branch; `main` is now the test site. The game itself is unchanged |
 | Dec 27, 2026 | From players' feedback: the whale has two flippers instead of three, in the game and in the creature book; mermaids swim about 40% slower |

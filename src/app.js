@@ -1,7 +1,7 @@
 // The Quest store app. It opens straight into VR and shows this lobby while the cave loads: the controls, a progress bar, and a press to begin.
-// The app starts at ?app (see assets/app.json). getDigitalGoodsService exists only inside a packaged app, never in an ordinary browser tab.
+// Meta's sign of a packaged app is getDigitalGoodsService; ?app is for testing. Should a browser tab ever show that sign too, VR is refused there without a press and the start screen appears as usual.
 import * as THREE from 'three';
-export const APP = new URLSearchParams(location.search).has('app') || 'getDigitalGoodsService' in window;
+export const APP = window.getDigitalGoodsService !== undefined || new URLSearchParams(location.search).has('app');
 
 const CONTROLS = [['Trigger or pinch','Glide where that hand points'],['Grip and pull','Swim with your arms'],['Left stick','Swim where you look'],['Right stick','Turn, rise and sink'],['A','Drift with the current'],['B','Torch'],['Tap your left wrist','Creature book']];
 
@@ -9,6 +9,7 @@ export async function openApp(renderer) {
   if (!await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false)) return null;
   // opening the app counts as the press that VR needs, but only for a moment, so this comes before any loading
   const session = await navigator.xr.requestSession('immersive-vr',{ optionalFeatures: ['local-floor','hand-tracking'] }).catch(() => null); if (!session) return null;
+  navigator.storage?.persist?.().catch(() => {});           // ask the headset not to clear pearls and the book when space runs low
   let ended = false, done = 0, loaded = false, go; session.addEventListener('end',() => { ended = true; go?.(null); });
   const hands = [0,1].map(i => renderer.xr.getController(i)); for (const h of hands) { h.addEventListener('connected',e => { h.userData.src = e.data; }); h.addEventListener('disconnected',() => { h.userData.src = null; }); }
 
@@ -32,7 +33,9 @@ export async function openApp(renderer) {
     const p = camera.position; if (!page.visible && p.lengthSq() > 1e-6) { const f = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion); f.y = 0; f.normalize(); page.position.copy(p).addScaledVector(f,2.2); page.rotation.y = Math.atan2(-f.x,-f.z); page.visible = true; }
     if (done !== shown) { shown = done; draw(); } motes.rotation.y = now*.00001; renderer.render(scene,camera);
   });
-  await renderer.xr.setSession(session); if (session.supportedFrameRates?.includes?.(72)) session.updateTargetFrameRate(72).catch(() => {});
+  try { await renderer.xr.setSession(session); } catch { renderer.setAnimationLoop(null); await session.end().catch(() => {}); return null; }
+  renderer.xr.getReferenceSpace()?.addEventListener('reset',() => { page.visible = false; });      // recentred: bring the page round in front again
+  if (session.supportedFrameRates?.includes?.(72)) session.updateTargetFrameRate(72).catch(() => {});
   return {
     progress(p) { done = p; },
     // resolves with the session at the first press, or with null if VR was left before that
