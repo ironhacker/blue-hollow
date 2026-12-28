@@ -29,7 +29,8 @@ Every push to `main` publishes the test site, https://ironhacker.github.io/blue-
 | Turn | Right stick (click it to switch between smooth and 30° snap) | Drag |
 | Drift tour | A | T |
 | Torch | B | F |
-| Creature book | Left stick click, or tap the wrist display | B |
+| Menu | Left menu button, tap the wrist display, or pinch with your left palm facing you | |
+| Creature book | Left stick click, or from the menu | B |
 | Mute | X | M |
 | Return to start | Y | |
 
@@ -54,6 +55,6 @@ foxhollow.games shows the `release` branch, which moves only when a version is r
 - `src/shaders.js` is the shared water model: colour absorption, light scattered in the water, caustics and the torch.
 - Plants, ruins, small creatures, rock textures and sound are generated in code at start-up. The sculpted animals and corals are in `assets/`.
 - [GAME.md](GAME.md) is the design document: places, characters, how things are made, and what is next. `tools/dev/` holds the checks and the model-making scripts.
-- Quest 2 and Quest Pro load a lighter cave (`assets/cave-lite.dat`), draw at a slightly lower resolution and see a little less far. Any headset that misses frames steps down through four detail levels. The wrist display shows the current frame rate and level. Add `?lite` to the address to try the lighter version on a desktop.
+- Quest 2 and Quest Pro load a lighter cave (`assets/cave-lite.dat`), draw at a slightly lower resolution and see a little less far. Any headset that misses frames steps down through five detail levels. The wrist display shows the current frame rate and level. Add `?lite` to the address to try the lighter version on a desktop.
 
 [three.js](https://threejs.org) r188 is included in `vendor/` (MIT licence, see `vendor/LICENSE`).

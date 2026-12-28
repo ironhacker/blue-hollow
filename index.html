@@ -50,7 +50,7 @@ details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;
   <p id="news" style="margin:14px 0 0;font-size:15px;color:var(--soft)"></p>
   <details><summary>Controls</summary><dl>
     <dt>Trigger or pinch</dt><dd>Glide where that hand points</dd><dt>Grip and pull</dt><dd>Swim with your arms</dd><dt>Left stick</dt><dd>Swim where you look</dd><dt>Right stick</dt><dd>Turn smoothly, rise and sink. Click it to switch to snap turns</dd>
-    <dt>A / B</dt><dd>Drift with the current / torch</dd><dt>Left stick click</dt><dd>Open the creature book. Or tap the display on your left wrist with your other hand</dd><dt>X / Y</dt><dd>Mute / return to the start</dd><dt>Desktop</dt><dd>WASD, drag to look, Space and C to rise and sink, Shift for speed, F torch, T drift, B creature book, M mute</dd></dl></details>
+    <dt>A / B</dt><dd>Drift with the current / torch</dd><dt>Menu</dt><dd>Creature book, sound, turning and more. Or tap the display on your left wrist, or pinch with your left palm facing you</dd><dt>Left stick click</dt><dd>Open the creature book</dd><dt>X / Y</dt><dd>Mute / return to the start</dd><dt>Desktop</dt><dd>WASD, drag to look, Space and C to rise and sink, Shift for speed, F torch, T drift, B creature book, M mute</dd></dl></details>
   <p id="more"><a href="https://foxhollow.games/">More from Foxhollow Games</a></p>
 </main>
 <div id="caption" aria-live="polite"><div id="zone"></div><div id="line"></div></div>
@@ -58,11 +58,14 @@ details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;
 <div id="toast" role="status"></div>
 <div id="book" hidden></div>
 <script>
+// The installed app opens straight into VR: ask at once, before anything else loads (src/app.js takes it from here).
+if ((window.getDigitalGoodsService !== undefined || /[?&]app\b/.test(location.search)) && navigator.xr) window.vrAsked = navigator.xr.isSessionSupported('immersive-vr').then(ok => ok ? navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }) : null).then(s => { s?.addEventListener('end', () => { s.over = true; }); return s; }).catch(() => null);
 // Browsers may keep files for ten minutes. version.json is always fetched fresh and holds a hash of every file, so an update shows at once and unchanged files are not downloaded again.
 fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).catch(() => ({ files: {} })).then(v => {
   window.fileURL = f => f + (v.files[f] ? '?v=' + v.files[f] : '');
   const imports = { three: './vendor/three.module.js' }; for (const f in v.files) if (f.startsWith('src/')) imports['./' + f] = './' + fileURL(f);
   const map = document.createElement('script'); map.type = 'importmap'; map.textContent = JSON.stringify({ imports }); document.head.append(map);
+  for (const u of ['./vendor/three.module.js', './vendor/three.core.js', ...Object.values(imports).slice(1)]) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = u; document.head.append(l); }   // all at once, not one after another
   if (v.news) document.getElementById('news').textContent = v.news;
   const main = document.createElement('script'); main.type = 'module'; main.src = fileURL('src/main.js'); document.body.append(main);
 });

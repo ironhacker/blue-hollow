@@ -15,7 +15,8 @@ function worley(seed, p) {
 }
 const wrap = (data, s, aniso) => { const t = new THREE.DataTexture(data, s, s, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = aniso; t.needsUpdate = true; return t; };
 
-export function causticTexture() {
+let caustics; export const causticTexture = () => caustics ??= paintCaustics();      // the store app's lobby needs it first
+function paintCaustics() {
   const S = 256, d = new Uint8Array(S*S*4), w1 = worley(5, 6), w2 = worley(8, 11), n = tileNoise(3);
   for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
     const u = x/S, v = y/S, a = u + .05*(n(u*6,v*6,6)-.5), b = v + .05*(n(u*6+9,v*6,6)-.5);

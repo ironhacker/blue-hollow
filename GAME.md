@@ -38,7 +38,9 @@ Metres; the water surface is height 0. The seven places form one closed swimming
 
 Fourteen pearls are hidden, two in each place. Found pearls are remembered on that headset between visits; **Hide the pearls again** on the start screen begins a new hunt.
 
-**Creature book.** 18 animals to meet. One is added when you look at it, close by with nothing in between, for about a second; anemones also count when touched. Unmet animals show as shapes with a hint of where to look. Open it by tapping the wrist display with the right hand, by clicking the left stick, or with B on a desktop. Meeting everyone gives the rainbow torch.
+**Creature book.** 18 animals to meet. One is added when you look at it, close by with nothing in between, for about a second; anemones also count when touched. Unmet animals show as shapes with a hint of where to look. Open it from the menu, by clicking the left stick, or with B on a desktop. Meeting everyone gives the rainbow torch.
+
+**Menu (VR).** Creature book, sound, turning style, the controls, and return to the start. Open it with the menu button on the left controller, a pinch with the left palm facing you, or a tap on the wrist display with the right hand. The first two rely on what the Quest browser passes on and still need confirming on a headset; the wrist tap always works.
 
 **Treasures** unlock at the most pearls ever held, so hiding the pearls again never takes them away:
 
@@ -121,14 +123,17 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/book.js` | Creature book: the page, the animals, what counts as a meeting |
 | `src/friends.js` | Treasures you can see: trail, dolphin friend, manta ride |
 | `src/caves.js` | What stands in the hidden caves: the lost ship, lantern and octopus |
-| `src/app.js`, `assets/manifest.json` | The Quest store app: opening straight into VR, the lobby while it loads, its name and icons |
+| `src/app.js`, `assets/manifest.json` | The Quest store app: opening straight into VR, its name and icons |
+| `src/lobby.js` | The begin menu shown in the app while the game loads. Its title letters (Cormorant Garamond, Open Font License) are inside the file |
+| `src/menu.js` | The menu inside the game, for VR |
+| `src/log.js` | Running notes on speed and place, kept on the headset |
 | `src/audio.js` | Sound and music, all made by code |
 | `tools/bake.mjs` | Builds the cave files, and plants the scenery |
 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -141,7 +146,11 @@ Tips: paint anything that should come in many colours in one strong orange with 
 
 The store app is this same website in a wrapper made by Meta's tool, so a release on foxhollow.games updates it too. Free, with no ads or purchases. Packaging, signing and the site verification file are done from the owner's laptop, not here.
 
-- When `window.getDigitalGoodsService` exists, `src/app.js` goes straight into VR and shows the lobby: the controls, a progress bar, and a press to begin. If VR can't start, or is left, the normal start screen appears with a working Enter VR.
+- When `window.getDigitalGoodsService` exists, `src/app.js` goes straight into VR and shows the lobby: the title, the controls, 14 pearls that light up as it loads, and a press to begin. `index.html` asks for VR before anything else loads. If VR can't start, or is left, the normal start screen appears with a working Enter VR.
+- Before the press to begin, the lobby draws every part of the game once, unseen (`warm` in `src/lobby.js`), so nothing has to be prepared in the middle of a swim.
+- To see it without the app: open the test site with `?app` in the headset's browser and press "Preview the app".
+- Meta asks for at least 60 frames a second. Detail steps down through five levels when frames are missed, and less is shown behind the Meta menu (`rest` in `src/main.js`). The lightest level draws about 40% fewer triangles than the one before.
+- **Reading the notes:** in VR, a line starting `[Blue Hollow]` goes to the browser console every five seconds: frames a second, slowest frame, place, position, direction, detail level, triangles, and what the diver was doing. The last two visits are in `localStorage` as `log` and `log-before`. Nothing is sent anywhere; the privacy page says so, so keep it that way.
 - The game holds still, goes quiet and puts the hands away while the Meta menu is open or the headset is off (`away` and `pause` in `src/main.js`). This applies in the browser too.
 - Recentring the headset keeps the diver where they are (`watchRecentre` in `src/player.js`).
 - Mermaids stay out of the icons and all store text.
@@ -155,9 +164,9 @@ Add these to the web address.
 | `?crabs=classic`, `?crabs=sculpted` | Only the original crabs, or only the new ones. Normally every pool has both. `CRABS` in `src/scenery.js` settles it for everyone |
 | `?coral=classic` | The earlier, simpler coral shapes, in the new gardens |
 | `?lite` | The Quest 2 version |
-| `?app` | Acts as the Quest store app, for testing. In an ordinary browser it falls back to the start screen, because VR there needs a press |
+| `?app` | Acts as the Quest store app, for testing. In a headset's browser, press "Preview the app" first, because VR there needs a press |
 | `?caves` | The hidden caves, unfinished: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
-| `?q=0` to `?q=3` | Fixed starting detail, finest to lightest |
+| `?q=0` to `?q=4` | Fixed starting detail, finest to lightest |
 
 ## 7. Next
 
@@ -173,7 +182,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 1. **Ask first** how these fixes look in the headset: messages turned sideways, black triangles on coral, floating rocks, the replanted reef and rounder brain coral, animals passing through rock, rarer dolphins and mermaids, slower mermaids, the whale with two flippers. Also ask whether the reef still feels smooth.
 2. **Crabs: old, new or both?** Each pool now has both designs. Once chosen, set `CRABS` in `src/scenery.js`, or keep the mix.
-3. **Make the manta ride easy to find.** At present: find all 14 pearls, open the creature book (left stick click or a wrist tap; B on a keyboard), press "Call a manta". The unlock message only says "A manta carries you around the Hollow. Open your book". Suggested:
+3. **Make the manta ride easy to find.** At present: find all 14 pearls, open the creature book (left stick click or the menu; B on a keyboard), press "Call a manta". The unlock message only says "A manta carries you around the Hollow. Open your book". Suggested:
    - When the 14th pearl is found, have a manta come to the diver by itself, wait close by, and let a touch start the ride. `buildRide` in `src/friends.js` draws the ride; `player.setDrift(true,true)` in `src/main.js` starts it.
    - Say in the message how to open the book, and that swimming ends the ride.
    - Consider a lower price than all 14 pearls, or a short first ride.
@@ -202,6 +211,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | For the Quest store: a redesigned begin menu; a menu inside the game; smoother on Quest 2 (everything prepared before the dive, nearest things drawn first, a fifth and lighter detail level, less shown behind the Meta menu); running notes on speed and place, kept on the headset |
 | Dec 28, 2026 | Prepared for the Quest store: the packaged app opens straight into VR with a lobby; the game pauses behind the Meta menu and when the headset is off; recentring no longer moves the diver; app manifest and icons added |
 | Dec 28, 2026 | The page names foxhollow.games as its main address and has a picture and text for shared links; the start screen links to Foxhollow Games |
 | Dec 28, 2026 | Released on foxhollow.games from the `release` branch; `main` is now the test site. The game itself is unchanged |

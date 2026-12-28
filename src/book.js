@@ -75,7 +75,7 @@ export function buildBook(state, { count, use }) {
     if (what?.[0] === 'k' && open(TREASURES[0]) && (TORCHES[i] || all())) use('torch',i);
     else if (what?.[0] === 't' && i && open(TREASURES[i])) use(TREASURES[i].id); draw(); return what;
   }
-  return { mesh, dot, canvas: c, draw, point, press, W, H, open, all, get hover() { return hover; } };
+  return { mesh, dot, canvas: c, draw, point, press, W, H, size: [1.1,.88], open, all, get hover() { return hover; } };
 }
 
 // Watches for meetings: an animal counts once you have looked at it, close by and with nothing in between, for a moment.

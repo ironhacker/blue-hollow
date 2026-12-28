@@ -47,8 +47,8 @@ export class Player {
       if (!h.src.hand) {
         if (left) want.addScaledVector(fwd,-y*2.4).addScaledVector(right,x*1.8);
         else { want.y -= y*1.6; if (!this.snap) steer = -Math.sign(x)*Math.max(0,(Math.abs(x)-.15)/.85)**1.9; else if (Math.abs(x) > .65 && this.snapReady) { turn = -Math.sign(x)*Math.PI/6; this.snapReady = false; } else if (Math.abs(x) < .3) this.snapReady = true; }
-        for (const [b,name] of [[4, left?'mute':'drift'],[5, left?'recentre':'torch'],[3, left?'book':'turnStyle']]) { const k = (left?'l':'r')+b, p = !!gp?.buttons[b]?.pressed; if (p && !this.buttons[k]) this.on[name]?.(); this.buttons[k] = p; }
-      }
+        for (const [b,name] of [[4, left?'mute':'drift'],[5, left?'recentre':'torch'],[3, left?'book':'turnStyle'],[7, left && 'menu']]) { const k = (left?'l':'r')+b, p = !!gp?.buttons[b]?.pressed; if (p && !this.buttons[k]) this.on[name]?.(); this.buttons[k] = p; }
+      } else if (left) { const p = !!gp?.buttons[4]?.pressed; if (p && !this.buttons.palm) this.on.menu?.(); this.buttons.palm = p; }   // the palm-up pinch, which the Quest browser reports as the hand's menu button
       if (h.select && !h.reading) want.add(V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(2.9));      // glide where you point
       if (h.squeeze) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true; }   // swim stroke
     } else { h.world.set(0,-999,0); h.speed = 0; }

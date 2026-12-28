@@ -2,13 +2,16 @@
 import * as THREE from 'three';
 import { material } from './shaders.js';
 
-export async function modelGeo(name) {               // quantised: positions, uvs, normals, tags, indices
+// every sculpted file on its way, so the store app can wait for the animals before it begins
+export const loads = { asked: 0, done: 0 }; const track = p => { loads.asked++; const f = () => { loads.done++; }; p.then(f,f); return p; };
+export const modelGeo = name => track(readGeo(name)), modelMap = (name, color) => track(readMap(name,color));
+async function readGeo(name) {               // quantised: positions, uvs, normals, tags, indices
   const res = await fetch(fileURL(`assets/${name}.dat`)); if (!res.ok) throw Error(`${name}: HTTP ${res.status}`);
   const b = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), [n, m] = new Uint32Array(b, 0, 2), g = new THREE.BufferGeometry(); let o = 8;
   const put = (key, T, size) => { g.setAttribute(key, new THREE.BufferAttribute(new T(b, o, n*size), size, true)); o += n*size*T.BYTES_PER_ELEMENT; };
   put('position', Int16Array, 4); put('uv', Uint16Array, 2); put('normal', Int8Array, 4); put('aTag', Int8Array, 4); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o, m), 1)); return g;
 }
-export async function modelMap(name, color) { const img = await new THREE.ImageBitmapLoader().loadAsync(fileURL(`assets/${name}.webp`)); const t = new THREE.Texture(img); t.flipY = false; t.generateMipmaps = true; t.anisotropy = 4; if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
+async function readMap(name, color) { const img = await new THREE.ImageBitmapLoader().loadAsync(fileURL(`assets/${name}.webp`)); const t = new THREE.Texture(img); t.flipY = false; t.generateMipmaps = true; t.anisotropy = 4; if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
 // Turns N by the normal map, without stored tangents.
 export const BUMP = /* glsl */`vec3 bump(sampler2D m, vec3 N, vec3 w, vec2 uv, float k) { vec3 dx = dFdx(w), dy = dFdy(w); vec2 a = dFdx(uv), b = dFdy(uv); vec3 px = cross(dy,N), py = cross(N,dx), T = px*a.x + py*b.x, B = px*a.y + py*b.y;
   float s = inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); vec3 t = texture2D(m,uv).xyz*2.-1.; t.xy *= k; return normalize(T*s*t.x - B*s*t.y + N*max(t.z,.05)); }`;
