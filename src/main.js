@@ -226,7 +226,7 @@ async function main() {
   if (ok) { vr.disabled = false; vr.textContent = 'Enter VR'; } else { vr.hidden = true; $('novr').hidden = false; }
   const kit = { optionalFeatures: ['local-floor','hand-tracking'] };
   function dive(s) {                                  // begin at the Sunwell, in a VR session
-    jotDown(`began in the ${lobby ? 'app' : 'browser'}, ${older ? 'Quest 2 or Pro' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; player.place = true; vrNow = s; begin();
+    jotDown(`version ${window.gameVersion}, began in the ${lobby ? 'app' : 'browser'}, ${older ? 'Quest 2 or Pro' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; player.place = true; vrNow = s; begin();
     s.addEventListener('visibilitychange',() => { pause(s.visibilityState !== 'visible'); sound(); }); s.addEventListener('end',() => { vrNow = null; pause(false); document.body.classList.remove('playing'); sound(); showBook(false); showMenu(false); tally(); jotDown('left VR'); keepLog(); });
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
   }

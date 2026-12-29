@@ -213,6 +213,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | A four-character version, printed by `npm run stamp`, shows on the start screen, on the Controls page of the menu inside the game and in the notes |
 | Dec 28, 2026 | The first mermaid is loaded before the dive and each later one is handed to the headset while nobody is about, so she no longer arrives with a hitch; detail recovers a little sooner |
 | Dec 28, 2026 | The sound keeps a tenth of a second in hand, against crackling when the headset is busy, as when recording video |
 | Dec 28, 2026 | No more hitch on entering a place: the start screen prepares the whole game ahead (`prepare` in `src/main.js`), as the app's lobby does, now including the rock itself, and the place names are painted before the dive |

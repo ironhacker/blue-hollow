@@ -1,5 +1,5 @@
 {
- "news": "Updated Dec 28: smoother on Quest 2, and the ring gate's glyphs fixed",
+ "news": "Updated Dec 28, late: the version now shows on this page and under Controls",
  "files": {
   "src/app.js": "a248b2a201",
   "src/audio.js": "1a15dda6f6",
@@ -12,8 +12,8 @@
   "src/friends.js": "714695ad8d",
   "src/lobby.js": "0565164451",
   "src/log.js": "a3823ca6c6",
-  "src/main.js": "43ae06fc33",
-  "src/menu.js": "6be9ed5aac",
+  "src/main.js": "6e5c627276",
+  "src/menu.js": "4117138ad5",
   "src/mermaids.js": "3fd80fe62b",
   "src/models.js": "77e48c08b7",
   "src/player.js": "2659f41800",

@@ -26,7 +26,7 @@ export function buildMenu({ state, use }) {
   function draw() {
     x.clearRect(0,0,W,H); box(4,4,W-8,H-8,44,'rgba(3,26,37,.95)','#e8a33d',5); text(help ? 'Controls' : 'Blue Hollow',52,92,'400 58px Georgia, serif',INK);
     box(W-100,38,60,60,30,'#0b3a4b',SOFT); text('\u00d7',W-70,84,'400 50px system-ui, sans-serif',INK,'center');
-    if (help) { HELP.forEach(([k,does],i) => { const y = 180+i*62; text(k,350,y,'600 34px system-ui, sans-serif',PEARL,'right'); text(does,384,y,'400 34px system-ui, sans-serif',INK); }); box(48,H-106,200,70,35,'#0b3a4b',SOFT); text('Back',148,H-59,'600 34px system-ui, sans-serif',INK,'center'); }
+    if (help) { HELP.forEach(([k,does],i) => { const y = 180+i*62; text(k,350,y,'600 34px system-ui, sans-serif',PEARL,'right'); text(does,384,y,'400 34px system-ui, sans-serif',INK); }); box(48,H-106,200,70,35,'#0b3a4b',SOFT); text('Back',148,H-59,'600 34px system-ui, sans-serif',INK,'center'); text(`Version ${window.gameVersion}`,W-52,H-59,'400 28px system-ui, sans-serif',SOFT,'right'); }
     else rows().forEach(([,name,value],i) => { const y = ROW.y+i*ROW.step; box(ROW.x,y,ROW.w,ROW.h,26,'#0c4256'); text(name,ROW.x+36,y+73,'600 42px system-ui, sans-serif',INK); text(value,ROW.x+ROW.w-36,y+73,'400 40px system-ui, sans-serif',PEARL,'right'); });
     tex.needsUpdate = true;
   }

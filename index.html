@@ -66,7 +66,8 @@ fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).c
   const imports = { three: './vendor/three.module.js' }; for (const f in v.files) if (f.startsWith('src/')) imports['./' + f] = './' + fileURL(f);
   const map = document.createElement('script'); map.type = 'importmap'; map.textContent = JSON.stringify({ imports }); document.head.append(map);
   for (const u of ['./vendor/three.module.js', './vendor/three.core.js', ...Object.values(imports).slice(1)]) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = u; document.head.append(l); }   // all at once, not one after another
-  if (v.news) document.getElementById('news').textContent = v.news;
+  let n = 7; for (const c of Object.values(v.files).join('')) n = (n*31+c.charCodeAt(0))%1679616; window.gameVersion = v.files['src/main.js'] ? n.toString(36).padStart(4,'0') : 'unknown';   // four characters that change with any file; tools/stamp.mjs prints the same
+  document.getElementById('news').textContent = [v.news, `Version ${gameVersion}`].filter(Boolean).join(' \u00b7 ');
   const main = document.createElement('script'); main.type = 'module'; main.src = fileURL('src/main.js'); document.body.append(main);
 });
 </script>
