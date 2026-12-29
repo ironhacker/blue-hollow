@@ -227,6 +227,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 29, 2026 | The preview's button outlines and code beads are sent to the headset before the dive, not when first shown |
 | Dec 29, 2026 | A try-out of a free preview, only with `?preview` on the test site: The Sunwell is free to swim, with a sign at its two ways out, a pretend $2.99 button and a family code. The normal game is unchanged |
 | Dec 29, 2026 | Rule: nothing near the diver may change at once; far off, in the haze, is fine. Fish now come and go only beyond about 12 m (clownfish 8 m) and shrink away one by one; sunbeams and specks fade when the detail level changes, and Quest 2 keeps all its grass; turtles change shape at 28 m. The Enter VR button waits until everything has been drawn once: going in sooner sent the rest to the headset during the dive, each piece with a hitch. A frame over 25 ms is noted in the running notes with what was new in it |
 | Dec 29, 2026 | Quest 2: rock and sea fans no longer change shape as you swim up to them either. Rock has one lighter shape written into the cave files by `far-shapes.mjs` (about a third of the triangles, never more than 20 cm off, and about 3.5 MB less to download); large animals change shape only much further off; sea fans and grass go in larger blocks, for about a tenth fewer draws; and what the rock hides is skipped far more exactly (`*-lite-see.dat`, made by `see-lite.cjs`) |

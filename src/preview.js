@@ -54,18 +54,18 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer }) {
   // ---------- the sign: every page is painted before the dive, so nothing is repainted in the water ----------
   const maps = Object.fromEntries(Object.entries(PAGES).map(([k,p]) => { const t = paint(p); renderer.initTexture(t); return [k,t]; }));
   const flat = (color, more) => new THREE.MeshBasicMaterial({ color, transparent: true, depthTest: false, depthWrite: false, toneMapped: false, ...more });
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(...SIZE), flat(0xffffff,{ map: maps.offer })); mesh.renderOrder = 58; mesh.visible = false; scene.add(mesh);
+  const sheet = new THREE.Mesh(new THREE.PlaneGeometry(...SIZE), flat(0xffffff,{ map: maps.offer })), mesh = new THREE.Group(); sheet.renderOrder = 58; mesh.add(sheet); mesh.visible = false; scene.add(mesh);      // a group, so that outlines and beads are sent to the headset before the dive too: what hangs under a hidden mesh is not
   const add = (geo, mat, order, z) => { const m = new THREE.Mesh(geo,mat); m.renderOrder = order; m.position.z = z; m.visible = false; mesh.add(m); return m; }, K = SIZE[0]/W, put = (m, X, Y) => { m.position.x = (X-W/2)*K; m.position.y = (H/2-Y)*K; };
   const dot = add(new THREE.CircleGeometry(.009,20),flat(0xffd48a),60,.004), lit = flat(0xffffff), full = flat(0xffd48a), hollow = flat(0x2b6470);
   const round = (p, w, h, r) => { const x = w/2, y = h/2; p.moveTo(-x+r,-y); p.lineTo(x-r,-y); p.absarc(x-r,-y+r,r,-Math.PI/2,0); p.lineTo(x,y-r); p.absarc(x-r,y-r,r,0,Math.PI/2); p.lineTo(-x+r,y); p.absarc(-x+r,y-r,r,Math.PI/2,Math.PI); p.lineTo(-x,-y+r); p.absarc(-x+r,-y+r,r,Math.PI,Math.PI*1.5); return p; };
   const rims = new Map(); for (const { keys } of Object.values(PAGES)) for (const { w, h } of keys) { if (rims.has(w+'x'+h)) continue; const r = 44, s = round(new THREE.Shape(),(w+14)*K,(h+14)*K,(r+7)*K); s.holes.push(round(new THREE.Path(),w*K,h*K,r*K)); rims.set(w+'x'+h,add(new THREE.ShapeGeometry(s,8),lit,59,.002)); }
   const beads = Array.from({ length: LONG },(_,i) => { const m = add(new THREE.CircleGeometry(.022,24),hollow,59,.002); put(m,W/2+(i-(LONG-1)/2)*84,210); return m; });
 
-  let page = 'offer', hover = null, typed = '', at = null, alpha = 0, sent = false, left = 0, gliding = false; const inks = [mesh.material,dot.material,lit,full,hollow];
+  let page = 'offer', hover = null, typed = '', at = null, alpha = 0, sent = false, left = 0, gliding = false; const inks = [sheet.material,dot.material,lit,full,hollow];
   const ready = () => alpha > .5 && page !== 'done';
   const rim = () => { for (const m of rims.values()) m.visible = false; const k = PAGES[page].keys.find(k => k.id === hover); if (k) { const m = rims.get(k.w+'x'+k.h); put(m,k.x+k.w/2,k.y+k.h/2); m.visible = true; } };
   const count = () => beads.forEach((m,i) => { m.visible = page === 'code' || page === 'wrong'; m.material = i < typed.length ? full : hollow; });
-  function turnTo(name) { page = name; hover = null; if (name !== 'wrong') typed = ''; mesh.material.map = maps[name]; rim(); count(); }
+  function turnTo(name) { page = name; hover = null; if (name !== 'wrong') typed = ''; sheet.material.map = maps[name]; rim(); count(); }
   function set(now) { open = now; try { now ? localStorage.setItem(SAVE,'1') : localStorage.removeItem(SAVE); } catch { /* not remembered */ } Object.assign(player,now ? whole : short); if (player.drift) player.setDrift(true,player.ride); again.hidden = !now; }
   function unlock(how) { set(true); left = 3.5; turnTo('done'); cheer(); note(`preview: opened with ${how}`); }
   async function tryCode(s) { const ok = await fingerprint(s).catch(() => '') === CODE; if (open || typed !== s) return; if (ok) unlock('the code'); else { note('preview: wrong code'); typed = ''; turnTo('wrong'); } }
@@ -92,7 +92,7 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer }) {
   }
 
   // ---------- without a headset: the mouse, and the start screen ----------
-  const el = renderer.domElement, ray = new THREE.Raycaster(); let down = null; const spot = e => { if (renderer.xr.isPresenting || !ready()) return null; ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera); const hit = ray.intersectObject(mesh,false)[0]; return hit ? point(hit.uv.x*W,(1-hit.uv.y)*H) : point(null); };
+  const el = renderer.domElement, ray = new THREE.Raycaster(); let down = null; const spot = e => { if (renderer.xr.isPresenting || !ready()) return null; ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera); const hit = ray.intersectObject(sheet,false)[0]; return hit ? point(hit.uv.x*W,(1-hit.uv.y)*H) : point(null); };
   el.addEventListener('pointerdown',e => { down = [e.clientX,e.clientY]; }); el.addEventListener('pointermove',e => { el.style.cursor = spot(e) ? 'pointer' : ''; }); el.addEventListener('click',e => { if (down && Math.hypot(e.clientX-down[0],e.clientY-down[1]) < 6 && press(spot(e)) === 'close') dismiss(); });
   const again = document.createElement('button'); again.id = 'relock'; again.textContent = 'Test: close the caves again'; again.onclick = () => { set(false); turnTo('offer'); }; document.querySelector('.go').append(again);
   set(open); turnTo('offer');
