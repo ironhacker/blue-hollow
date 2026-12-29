@@ -136,14 +136,17 @@ async function main() {
     if (found === pearls.items.length) { finale = 1; setTimeout(() => { say('The Hollow Wakes','Every pearl found. Swim on, and watch it glow'); audio.whale(); },1800); }
   }
   // The Meta menu, or taking the headset off: everything holds still and goes quiet, and the hands are put away, until you are back.
-  const pause = on => { jotDown(on ? 'paused: Meta menu open or headset off' : 'back in the game'); if (on) keepLog(); audio.hold(on); player.hands.forEach(h => { h.select = h.squeeze = h.pressed = h.reading = false; h.fresh = true; }); };
+  const pause = on => { jotDown(on ? 'paused: Meta menu open or headset off' : 'back in the game'); if (on) keepLog(); player.hands.forEach(h => { h.select = h.squeeze = h.pressed = h.reading = false; h.fresh = true; }); };
   let resting = false; const rest = on => {              // behind the Meta menu the headset is drawing two things at once, so show less
     resting = on; shafts.visible = dust.visible = trail.mesh.visible = !on; bubbles.mesh.visible = !on; cullTo(on ? LEVELS.length-1 : level,0); };
-  function away(session) {
+  function away(session) { sound();                  // asked every frame too, in case the headset doesn't announce a change
     if (session.visibilityState === 'visible') { if (resting) rest(false); return false; } if (!resting) rest(true);
     player.hands.forEach(h => { h.ray.visible = h.grip.visible = h.select = h.squeeze = false; h.fresh = true; }); joints.forEach(m => { m.visible = false; }); beam.visible = false; return true;
   }
-  function begin() { started = true; player.active = true; document.body.classList.add('playing'); audio.startAudio(); zone = -1; hud(); }
+  // Sound plays only while someone is in the game and it is in front: in VR that means no Meta menu, elsewhere that the page is showing.
+  let vrNow = null; const sound = () => audio.hold(!document.body.classList.contains('playing') || (vrNow ? vrNow.visibilityState !== 'visible' : document.hidden));
+  document.addEventListener('visibilitychange',sound); addEventListener('pageshow',sound); addEventListener('pagehide',() => audio.hold(true));
+  function begin() { started = true; player.active = true; document.body.classList.add('playing'); sound(); audio.startAudio(s => jotDown(`sound ${s}`)); zone = -1; hud(); }
 
   const THIN = ['coral','plate','brain','tubes','fan','grass','fern','root'], thinned = []; scene.traverse(o => { const g = o.geometry; if (o.userData.school && o.userData.school !== 'clown') o.userData.fish = g.instanceCount; else if (g?.isInstancedBufferGeometry && Number.isFinite(g.instanceCount) && THIN.includes(o.userData.kind)) thinned.push([o,g.instanceCount]); });
   function thin(share) { for (const [o,full] of thinned) for (const g of o.userData.lod ?? [o.geometry]) g.instanceCount = Math.max(1,Math.ceil(full*share)); }
@@ -212,8 +215,8 @@ async function main() {
   if (ok) { vr.disabled = false; vr.textContent = 'Enter VR'; } else { vr.hidden = true; $('novr').hidden = false; }
   const kit = { optionalFeatures: ['local-floor','hand-tracking'] };
   function dive(s) {                                  // begin at the Sunwell, in a VR session
-    jotDown(`began in the ${lobby ? 'app' : 'browser'}, ${older ? 'Quest 2 or Pro' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; player.place = true; begin();
-    s.addEventListener('visibilitychange',() => pause(s.visibilityState !== 'visible')); s.addEventListener('end',() => { pause(false); document.body.classList.remove('playing'); showBook(false); showMenu(false); tally(); jotDown('left VR'); keepLog(); });
+    jotDown(`began in the ${lobby ? 'app' : 'browser'}, ${older ? 'Quest 2 or Pro' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; player.place = true; vrNow = s; begin();
+    s.addEventListener('visibilitychange',() => { pause(s.visibilityState !== 'visible'); sound(); }); s.addEventListener('end',() => { vrNow = null; pause(false); document.body.classList.remove('playing'); sound(); showBook(false); showMenu(false); tally(); jotDown('left VR'); keepLog(); });
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
   }
   vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',kit); dive(s); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) await s.updateTargetFrameRate(72).catch(() => {}); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };

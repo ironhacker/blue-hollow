@@ -1,8 +1,8 @@
 {
- "news": "Updated Dec 28: smoother swimming and menu on Quest 2",
+ "news": "Updated Dec 28: smoother on Quest 2, and the music stops behind the Meta menu",
  "files": {
   "src/app.js": "a248b2a201",
-  "src/audio.js": "c7649ae160",
+  "src/audio.js": "17fafdb72e",
   "src/book.js": "02e0946367",
   "src/cave.js": "1d895383a3",
   "src/caves.js": "4d3e493db0",
@@ -12,7 +12,7 @@
   "src/friends.js": "714695ad8d",
   "src/lobby.js": "f1c3db667b",
   "src/log.js": "a3823ca6c6",
-  "src/main.js": "45f4f84147",
+  "src/main.js": "854cf73085",
   "src/menu.js": "6be9ed5aac",
   "src/mermaids.js": "e233516cf8",
   "src/models.js": "77e48c08b7",

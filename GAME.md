@@ -40,7 +40,7 @@ Fourteen pearls are hidden, two in each place. Found pearls are remembered on th
 
 **Creature book.** 18 animals to meet. One is added when you look at it, close by with nothing in between, for about a second; anemones also count when touched. Unmet animals show as shapes with a hint of where to look. Open it from the menu, by clicking the left stick, or with B on a desktop. Meeting everyone gives the rainbow torch.
 
-**Menu (VR).** Creature book, sound, turning style, the controls, and return to the start. Open it with the menu button on the left controller, a pinch with the left palm facing you, or a tap on the wrist display with the right hand. The menu button was confirmed on a Quest 2 on Dec 28; the palm pinch still needs confirming; the wrist tap always works.
+**Menu (VR).** Creature book, sound, turning style, the controls, and return to the start. Open it with the menu button on the left controller, a pinch with the left palm facing you, or a tap on the wrist display with the right hand. The menu button and the palm pinch were both confirmed on a Quest 2 on Dec 28.
 
 **Treasures** unlock at the most pearls ever held, so hiding the pearls again never takes them away:
 
@@ -153,7 +153,7 @@ The store app is this same website in a wrapper made by Meta's tool, so a releas
 - Meta asks for at least 60 frames a second. Detail steps down through five levels when frames are missed, comes back after 20 smooth seconds (`detail` tests it), and less is shown behind the Meta menu (`rest` in `src/main.js`). The lightest level draws about 40% fewer triangles than the one before.
 - Painting a canvas panel (menu, book, wrist display) can cost the headset a frame, so repaint one only when its words change and it can be seen. The outline round a menu row is a shape of its own for that reason.
 - **Reading the notes:** in VR, a line starting `[Blue Hollow]` goes to the browser console every five seconds: frames a second, slowest frame, gaps, share of uneven frames, place, nearest large animal, position, direction, detail level, triangles, and what the diver was doing. The last two visits are in `localStorage` as `log` and `log-before`. Event lines say whether the headset allows bare hands and when a hand or controller is seen: with neither, check hand tracking in the headset's settings and the site's permission in its browser. Nothing is sent anywhere; the privacy page says so, so keep it that way.
-- The game holds still, goes quiet and puts the hands away while the Meta menu is open or the headset is off (`away` and `pause` in `src/main.js`). This applies in the browser too.
+- The game holds still, goes quiet and puts the hands away while the Meta menu is open or the headset is off (`away` and `pause` in `src/main.js`). The sound also stops on leaving VR and while the page is hidden (`sound` in `src/main.js`, `hold` in `src/audio.js`). This applies in the browser too.
 - Recentring the headset keeps the diver where they are (`watchRecentre` in `src/player.js`).
 - Mermaids stay out of the icons and all store text.
 
@@ -213,6 +213,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | The music fades out and stops behind the Meta menu, after leaving VR and while the page is hidden, instead of crackling on; it fades back in on return |
 | Dec 28, 2026 | A late frame while swimming: which rock each thing stands near is worked out once, not at every few metres; crabs, starfish and anemones shrink away before they are left out |
 | Dec 28, 2026 | The notes say whether the headset allows bare hands, and when it hands over to them |
 | Dec 28, 2026 | From a Quest 2 test: pointing at the menu no longer repaints it, the wrist display repaints only while in view, detail comes back when the headset keeps pace, crabs, starfish and anemones are drawn only nearby on Quest 2; the notes say how the menu was opened, the slowest game work and how many panels were repainted |
