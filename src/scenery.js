@@ -224,7 +224,9 @@ function temple() {
   put(box(1.6,1.0,5).rotateX(.42).rotateZ(.1), X+6.6, top+1.3, Z-5);
   // the ring gate, cut with glyphs
   const ring = new THREE.TorusGeometry(4.7,.62,8,72); put(ring, X, ringY, Z, (x,y,z) => 1); put(box(4.2,1.6,2.6), X, ringY-5.7, Z); put(box(2.6,1.2,2), X, ringY-4.9, Z);
-  for (let i = 0; i < 24; i++) { const a = i/24*6.283; for (const s of [-1,1]) { const q = new THREE.PlaneGeometry(.34,.5+.25*(i%3)).toNonIndexed(); if (s < 0) q.rotateY(Math.PI); q.translate(0,4.7,s*.64).rotateZ(a); q.translate(X,ringY,Z); glow.push({ g: q, tag: () => i/24 }); } }
+  // each glyph lies on the ring, folded over its middle edge; flat ones stood off the stone and showed as loose triangles
+  for (let i = 0; i < 24; i++) { const a = i/24*6.2832; for (const s of [-1,1]) { const q = new THREE.PlaneGeometry(.5,.5,4,4).toNonIndexed(), w = q.attributes.position; if (s < 0) q.rotateY(Math.PI);
+    for (let j = 0; j < w.count; j++) w.setZ(j,s*(.635-.4155*Math.abs(w.getY(j)))); q.translate(0,4.7,0).rotateZ(a); q.translate(X,ringY,Z); glow.push({ g: q, tag: () => i/24 }); } }
   for (let i = 0; i < 7; i++) { const pts = [[0,0],[.22,0],[.42,.3],[.45,.6],[.3,.95],[.14,1.1],[.14,1.3],[.22,1.38]].map(p => new THREE.Vector2(...p)), a = new THREE.LatheGeometry(pts,16).scale(1.2,1.2,1.2); if (i%2) a.rotateZ(1.45).rotateY(r()*6).translate(0,.4,0); put(a, X+(i%2?1:-1)*(3.6+r()*1.3), top+.02, Z-11+i*3.6); }
   const M = (list, mat) => { const geo = merge(list), m = new THREE.Mesh(geo, mat); geo.computeBoundingSphere(); m.userData.cull = { c: geo.boundingSphere.center.clone(), r: geo.boundingSphere.radius }; g.add(m); return m; };
   const vert = `attribute float aTag; varying vec3 vW, vN; varying float vT; void main() { vW = position; vN = normal; vT = aTag; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }`;
@@ -236,8 +238,13 @@ function temple() {
       vec3 L = v.rgb*(1.5 + N.y) + sunLight(vW, v.a, max(dot(N,uSunDir),0.)) + torch(vW,N)*3.2 + vec3(.3,1.2,1.4)*(.5+.5*dot(N,rv/rd))*6./(4.+rd*rd)*uGlow;
       gl_FragColor = vec4(finish(applyWater(alb*L*(.55+.45*smoothstep(.1,.5,t.b)), vW)),1.); }` }));
   const gl = M(glow, material({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertex: vert, fragment: /* glsl */`varying vec3 vW, vN; varying float vT; void main() {
-      vec3 q = vW - vec3(${X.toFixed(1)},${ringY.toFixed(1)},${Z.toFixed(1)}); float a = atan(q.y,q.x), R = length(q.xy); vec2 u = vec2(fract(a/6.2832*24.*1.)-.5, (R-4.7)*2.);
-      float k = floor(vT*24.+.5), g = min(abs(length(u*vec2(1.6,1.)) - .28 - .1*sin(k*2.)), abs(u.x*sin(k) + u.y*cos(k))); float line = smoothstep(.09,.02,g);
+      vec3 q = vW - vec3(${X.toFixed(1)},${ringY.toFixed(1)},${Z.toFixed(1)}); float a = atan(q.y,q.x), R = length(q.xy); vec2 u = vec2((fract(a/6.2832*24.+.5)-.5)*.2618*R, R-4.7);      // metres from the middle of this glyph
+      float k = floor(vT*24.+.5), m = mod(k,4.); if (mod(floor(k/4.),2.) > .5) u = -u; float d = length(u), g;      // four signs from the sea, every other set turned over
+      if (m < .5) g = min(max(abs(u.y+.03-.035*sin(u.x*38.))*.75, abs(u.x)-.16), max(0.,length(u-vec2(0.,.11))-.016));      // a wave under a bubble
+      else if (m < 1.5) g = max(abs(fract(d/.056-atan(u.y,u.x)/6.2832+.5)-.5)*.056, d-.155);      // a shell
+      else if (m < 2.5) g = min(max(abs(d-.13), .02-u.y), min(max(abs(d-.07), .02-u.y), max(0.,length(u+vec2(0.,.05))-.018)));      // ripples
+      else g = min(max(abs(abs(u.y)-.075*cos(clamp(u.x*11.,-1.7,1.7)))*.8, max(u.x-.15,-u.x-.19)), max(0.,length(u-vec2(.075,.012))-.010));      // a fish
+      float line = smoothstep(.019,.008,g)*smoothstep(.225,.20,d);
       float run = .45 + .55*pow(.5+.5*sin(vT*6.2832*2. - uTime*.8), 4.); gl_FragColor = vec4(vec3(.45,1.5,1.6)*line*run*uGlow*exp(-distance(vW,cameraPosition)*.03), 1.); }` })); gl.renderOrder = 20;
   return g;
 }

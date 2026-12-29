@@ -1,5 +1,5 @@
 {
- "news": "Updated Dec 28: smoother on Quest 2, and the music stops behind the Meta menu",
+ "news": "Updated Dec 28: smoother on Quest 2, and the ring gate's glyphs fixed",
  "files": {
   "src/app.js": "a248b2a201",
   "src/audio.js": "17fafdb72e",
@@ -17,7 +17,7 @@
   "src/mermaids.js": "e233516cf8",
   "src/models.js": "77e48c08b7",
   "src/player.js": "2659f41800",
-  "src/scenery.js": "70854d8e18",
+  "src/scenery.js": "b4bfc27e5a",
   "src/shaders.js": "2d57d972e3",
   "src/textures.js": "8fc7b7bfab",
   "src/world.js": "a746182087",

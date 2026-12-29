@@ -213,6 +213,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | The glyphs on the temple's ring gate lie on the stone and show whole; before, bits of them hung in front of it as pale triangles |
 | Dec 28, 2026 | The music fades out and stops behind the Meta menu, after leaving VR and while the page is hidden, instead of crackling on; it fades back in on return |
 | Dec 28, 2026 | A late frame while swimming: which rock each thing stands near is worked out once, not at every few metres; crabs, starfish and anemones shrink away before they are left out |
 | Dec 28, 2026 | The notes say whether the headset allows bare hands, and when it hands over to them |
