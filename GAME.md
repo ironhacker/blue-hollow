@@ -126,6 +126,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/app.js`, `assets/manifest.json` | The Quest store app: opening straight into VR, its name and icons |
 | `src/lobby.js` | The begin menu shown in the app while the game loads. Its title letters (Cormorant Garamond, Open Font License) are inside the file |
 | `src/menu.js` | The menu inside the game, for VR |
+| `src/preview.js` | The free preview try-out (`?preview`), loaded only then: the two ways out of The Sunwell, the sign and its pages |
 | `src/clock.js` | Counts screen refreshes per frame, so the world moves evenly when frames are late |
 | `src/log.js` | Running notes on speed and place, kept on the headset |
 | `src/audio.js` | Sound and music, all made by code |
@@ -134,7 +135,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind. After every bake, also run `tools/dev/models/far-shapes.mjs`: it lightens the rock in the two Quest 2 cave files. Then `tools/dev/see-lite.cjs` (about eight minutes): it works out what can be seen from every 4 m of water, so Quest 2 skips what the rock hides (the caves version still uses the coarser table from the bake). Run it after any change to where scenery, fish or rock is, or how it is split into blocks; until then the game warns in the console and uses the coarser table from the bake. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `detail` (detail drops and comes back). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `detail` (detail drops and comes back), `preview` (the free preview try-out). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -167,9 +168,21 @@ Add these to the web address.
 | `?coral=classic` | The earlier, simpler coral shapes, in the new gardens |
 | `?lite` | The Quest 2 version |
 | `?app` | Acts as the Quest store app, for testing. In a headset's browser, press "Preview the app" first, because VR there needs a press |
+| `?preview` | A try-out of a free preview, on the test site only (it does nothing on foxhollow.games). See below |
 | `?caves` | The hidden caves, unfinished: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
 | `?caves=pool` | The same, but VR begins beside the pool that leads down to them |
 | `?q=0` to `?q=4` | Fixed starting detail, finest to lightest |
+
+**The free preview try-out (`?preview`)**
+
+An idea being tried, not decided: in the store app The Sunwell is free and one payment opens the rest. The website stays free.
+
+- No payment is made: the $2.99 button is a pretend one, and says so. Real payment would go through Meta and is not built.
+- The Sunwell has two ways out, to the Cathedral and to Ocean's Edge. Each slows you to a stop where you can see what lies beyond, marked by a wreath of light. The drift circles inside The Sunwell until the caves are open.
+- No nagging: the sign shows only at a way out and while you face it. "Not now", or turning back, puts it away.
+- A four-digit family code also opens the caves, remembered on that headset (`preview-open`). Only its fingerprint is in the code, and the code itself must never be written here. Anyone determined can get round it, so it is a convenience, not a lock. To change it, replace `CODE` in `src/preview.js` with the SHA-256 of `blue-hollow:` followed by the new number.
+- Once open, "Test: close the caves again" appears on the start screen.
+- Check it with `tools/dev/preview.cjs`, which also makes sure there is no other way out.
 
 ## 7. Next
 
@@ -214,6 +227,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 29, 2026 | A try-out of a free preview, only with `?preview` on the test site: The Sunwell is free to swim, with a sign at its two ways out, a pretend $2.99 button and a family code. The normal game is unchanged |
 | Dec 29, 2026 | Rule: nothing near the diver may change at once; far off, in the haze, is fine. Fish now come and go only beyond about 12 m (clownfish 8 m) and shrink away one by one; sunbeams and specks fade when the detail level changes, and Quest 2 keeps all its grass; turtles change shape at 28 m. The Enter VR button waits until everything has been drawn once: going in sooner sent the rest to the headset during the dive, each piece with a hitch. A frame over 25 ms is noted in the running notes with what was new in it |
 | Dec 29, 2026 | Quest 2: rock and sea fans no longer change shape as you swim up to them either. Rock has one lighter shape written into the cave files by `far-shapes.mjs` (about a third of the triangles, never more than 20 cm off, and about 3.5 MB less to download); large animals change shape only much further off; sea fans and grass go in larger blocks, for about a tenth fewer draws; and what the rock hides is skipped far more exactly (`*-lite-see.dat`, made by `see-lite.cjs`) |
 | Dec 29, 2026 | Quest 2: corals no longer change shape as you swim up to them, which was jarring in a headset. Each kind has one shape at every distance (`reef-*-one.dat`), replacing the close-up, middle and simplest copies, and none is left out at the lightest detail level |

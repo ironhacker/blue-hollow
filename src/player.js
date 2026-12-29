@@ -64,6 +64,7 @@ export class Player {
     if (CAVES) { this.flow.lerp(slideFlow(this.head,V()),Math.min(1,dt*2.5)); this.head.addScaledVector(this.flow,dt); }
     // rock, surface and the edge of the open sea
     const R = .75, g = V(); for (let i = 0; i < 4; i++) { const d = this.sdf.at(this.head); if (d >= R) break; this.sdf.grad(this.head,g); if (g.lengthSq() < 1e-6) break; g.normalize(); this.head.addScaledVector(g,Math.min(.4,R-d)); const vn = this.vel.dot(g); if (vn < 0) this.vel.addScaledVector(g,-vn); }
+    this.limit?.(this.head,this.vel);                 // the free preview's way out, if there is one (src/preview.js)
     const cap = openAir(this.head.x, this.head.z) ? 1.6 : -.45; if (this.head.y > cap) { this.head.y = Math.max(cap, this.head.y-dt*2.5); this.vel.y = Math.min(0,this.vel.y); }
     if (Math.abs(this.head.y) < .32) this.head.y += (Math.abs(this.vel.y) > .08 ? Math.sign(this.vel.y) : Math.sign(this.head.y || 1))*dt*1.1;   // never linger with the waterline across the eyes
     if (this.head.z > 93) this.vel.z -= (this.head.z-93)*dt*3; this.head.z = Math.min(this.head.z, 98);

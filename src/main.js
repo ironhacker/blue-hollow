@@ -33,6 +33,7 @@ const LEVELS = [
   { fine: 0, lite: 1, far: 54, rays: .5, dust: 500, fov: 1 }, { fine: 0, lite: 1, far: 42, rays: .3, dust: 250, fov: 1 },
   { fine: 0, lite: 1, far: 36, rays: .15, dust: 120, fov: 1, thin: .55 },       // thin: the share of small corals, grass and fish that is drawn
 ];
+const PREVIEW = params.has('preview') && location.hostname !== 'foxhollow.games';      // a try-out for the test site only: see src/preview.js
 const older = /Quest( 2| Pro)?[;)]/.test(navigator.userAgent) || params.has('lite');   // Quest, Quest 2, Quest Pro
 const floor = older ? 2 : 0; let level = Math.min(LEVELS.length-1, Math.max(floor, +(params.get('q') ?? floor) || 0));
 renderer.xr.setFramebufferScaleFactor(older ? .85 : 1);
@@ -111,7 +112,7 @@ async function main() {
   const turn = e => { const r = book.canvas.getBoundingClientRect(); return book.point((e.clientX-r.left)/r.width*book.W, (e.clientY-r.top)/r.height*book.H); };
   book.canvas.addEventListener('pointermove', turn); book.canvas.addEventListener('click', e => { if (book.press(turn(e)) === 'close') showBook(false); }); $('book').addEventListener('click', e => { if (e.target === $('book')) showBook(false); }); addEventListener('keydown', e => { if (e.key === 'Escape' && !$('book').hidden) showBook(false); });
   function readPages(dt) {                            // VR: point and press on the book or the menu; tap the wrist display to open or close the menu
-    const page = menu.mesh.visible ? menu : book, hide = () => page === menu ? showMenu(false) : showBook(false);
+    const page = menu.mesh.visible ? menu : gate?.open && !book.mesh.visible ? gate : book, hide = () => page === menu ? showMenu(false) : page === gate ? gate.dismiss() : showBook(false);
     const ray = new THREE.Ray(), q = new THREE.Quaternion(), hit = new THREE.Vector3(), plane = new THREE.Plane(), n = new THREE.Vector3(); let shown = null;
     if (page.mesh.visible) { page.mesh.getWorldQuaternion(q); n.set(0,0,1).applyQuaternion(q); plane.setFromNormalAndCoplanarPoint(n,page.mesh.getWorldPosition(hit)); }
     for (const h of player.hands) { const press = h.select && !h.pressed; h.pressed = h.select; if (!page.mesh.visible || !h.src) { if (!h.select) h.reading = false; continue; }
@@ -126,6 +127,7 @@ async function main() {
     if (noteT <= 0 && notes.length && titleT < 0) { const s = notes.shift(); noteT = 3.8; const { x, c, t: tex } = slip; x.clearRect(0,0,c.width,c.height); x.fillStyle = 'rgba(3,32,45,.88)'; x.beginPath(); x.roundRect(4,30,c.width-8,c.height-60,60); x.fill(); x.strokeStyle = '#ffd48a'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#f2fbff'; x.textAlign = 'center'; x.font = '500 40px system-ui, sans-serif'; x.fillText(s,c.width/2,c.height/2+14); tex.needsUpdate = true; if (xr) rigPlace(slip.m,1.5,.42); $('toast').textContent = s; }
     if (noteT > 0) noteT -= dt; const a = Math.max(0,Math.min(1,noteT*2,(3.8-noteT)*3)); slip.m.material.opacity = a; slip.m.visible = xr && a > 0; if (slip.m.visible) keepFacing(slip.m,1.5,.42,dt); $('toast').classList.toggle('show',noteT > .4 && !xr);
   }
+  const gate = PREVIEW ? (await import('./preview.js')).buildPreview({ scene, camera, renderer, player, note: jotDown, cheer() { audio.sparkle(); buzz(.5); } }) : null;
   const LIGHT = new THREE.Color(), WHITE = new THREE.Color(1,1,1);
   function treasures(dt, xr) {
     const rgb = life.best >= TREASURES[0].pearls ? TORCHES[life.torch] : TORCHES[0]; if (rgb) LIGHT.setRGB(...rgb); else LIGHT.setHSL(t*.06%1,.85,.72); U.uTorchCol.value.set(LIGHT.r,LIGHT.g,LIGHT.b);
@@ -216,7 +218,7 @@ async function main() {
 
     const range = cullTo(level,w[5]); scenery.userData.touch(dt, started ? player.hands.map(h => h.world) : [], i => { player.hands[i].src?.gamepad?.hapticActuators?.[0]?.pulse?.(.25,60); meet('anem'); }); swim.update(t,player.head,range+10); if (started && (cave < .3 || mermaid.mesh.visible)) mermaid.update(dt,player.head,Vt.set(0,0,-1).applyQuaternion(player.quat));
     if (cave > 0) lair.userData.update(dt,player.head);
-    if (started) { spotter.update(dt,player.head,player.fwd,life.met,meet); if (xr) readPages(dt); } showNotes(dt,xr); treasures(dt,xr);
+    if (started) { spotter.update(dt,player.head,player.fwd,life.met,meet); if (xr) readPages(dt); } showNotes(dt,xr); treasures(dt,xr); if (started) gate?.update(dt,reading());
     for (const p of pearls.items) { if (p.found) { const u = p.u.uK; if (u.value > 0) { u.value -= dt*.9; p.u.uC.value.lerp(player.head,dt*2.5); } else p.o.visible = false; continue; } p.pos.y = p.home.y+Math.sin(t*.8+p.i)*.12; p.u.uC.value.copy(p.pos); const d = p.pos.distanceTo(player.head); p.o.visible = d < 55; if (started && (d < 1.25 || player.hands.some(h => h.src && h.world.distanceTo(p.pos) < .4))) collect(p); }
     if (started) { breathT -= dt; if (breathT < 0) { breathIn = !breathIn; if (breathIn) { audio.inhale(); breathT = 2.6; } else { audio.exhale(); if (!wasAir) bubbles.emit(Vt.set(0,-.22,-.22).applyQuaternion(player.quat).add(player.head),9,.05); breathT = 3.6; } } if ((whaleT -= dt) < 0) { whaleT = 50+Math.random()*50; if (w[5] > .2 || finale) audio.whale(); } if ((wristT -= dt) < 0) { wristT = .25; if (xr && t-wristAt > 1 && inView(wrist.m)) drawWrist(); hud(); } }
     bubbles.update(dt,t); if (titleT >= 0) { titleT += dt; const a = Math.min(1,titleT/1.2)*Math.min(1,Math.max(0,(6-titleT)/1.5)); title.m.material.opacity = a; title.m.visible = xr && a > 0; if (title.m.visible) keepFacing(title.m,2.6,-.2,dt); if (titleT > 6) titleT = -1; }
@@ -245,7 +247,7 @@ async function main() {
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
   }
   vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',kit); dive(s); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) await s.updateTargetFrameRate(72).catch(() => {}); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };
-  window.__game = { step: frame, cullable, get prepared() { return !painting.length && !!prep && !prep.length; }, signs, lobby, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, menu, showMenu, rest, meet, showBook, friend, ride, trail, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
+  window.__game = { gate, step: frame, cullable, get prepared() { return !painting.length && !!prep && !prep.length; }, signs, lobby, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, menu, showMenu, rest, meet, showBook, friend, ride, trail, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
   if (lobby) { jotDown('cave built'); while (painting.length) { paintSign(painting.shift()); await new Promise(r => setTimeout(r,40)); } await lobby.fill(scene,loads); jotDown('ready to begin'); const s = await lobby.ready(); if (s) { player.adopt(); dive(s); } draw(renderer,frame); }
 }
 main().catch(e => { console.error(e); $('error').textContent = e.message; document.body.classList.add('failed'); });
