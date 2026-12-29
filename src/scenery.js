@@ -57,7 +57,7 @@ const VERT = (extra, unit = 1) => INSTANCE + /* glsl */`
     vW = w + iPos; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 // Small plants and animals shrink away with distance, each at a distance that suits its size: a tall one stands until the haze has it, a tiny one goes when it is only a speck.
 // So nothing seems to grow as you swim up to it. HEIGHT: how tall one is for its iScl.y. REACH: how many times its own height away it can still be seen.
-export const REACH = 42, HEIGHT = { anem: .85, tubes: .98, grass: 1.13, coral: .82, vine: .98, starfish: 1, crab: .62 };
+export const REACH = 42, HEIGHT = { brain: 1.08, plate: .94, anem: .85, tubes: .98, grass: 1.13, coral: .82, vine: .98, starfish: 1, crab: .62 };
 const goes = kind => `min(uFar*.95, ${(REACH*HEIGHT[kind]).toFixed(2)}*iScl.y)`, fade = kind => `(1.-smoothstep(.84,1.,distance(iPos,cameraPosition)/${goes(kind)}))`, FADE = kind => `w *= ${fade(kind)}; `;
 const PUSH = reach => `
     vec3 ha = w + iPos - uHandA.xyz, hb = w + iPos - uHandB.xyz; w += ${reach.toFixed(1)}*(normalize(ha+.001)*exp(-dot(ha,ha)*3.)*.3 + normalize(hb+.001)*exp(-dot(hb,hb)*3.)*.3);`;
@@ -98,8 +98,8 @@ const MAT = {
   cup: () => material({ ...two, vertex: VERT(SWAY(.05)), fragment: lit(/* glsl */`
       float near = exp(-.6*dot(vW-uHandA.xyz,vW-uHandA.xyz)) + exp(-.6*dot(vW-uHandB.xyz,vW-uHandB.xyz)), a = atan(vP.x,vP.z), rib = .5+.5*cos(a*12.), lip = smoothstep(.86,1.02,vT)*step(vT,1.2);
       float pulse = .65 + .35*sin(uTime*.7 + vS*6.28 - vT*2.); alb = vC*.14; emi = (vC*(.05 + .30*smoothstep(.35,.9,vT)*(.5+.5*rib) + .75*lip) + mix(vC,vec3(1.),.45)*step(1.2,vT)*1.3)*pulse*(1.+2.*near)*uGlow;`) }),
-  plate: () => material({ ...two, vertex: VERT(''), fragment: lit(`vec4 g = texture2D(uDetail, vP.xz*1.7); alb = mix(vC*vC*.75, vC*vC, vT)*(.55+.7*g.b) + .30*smoothstep(.86,1.,vT)*vC; emi = alb*v.rgb*.9;`, '.45') }),
-  brain: () => material({ vertex: VERT(''), fragment: lit(`vec2 q = vP.xz*(1.7+.5*vP.y); vec2 w = texture2D(uDetail,q*.22+vS).rg*1.6; float m = sin((q.x+w.x*2.)*9.+sin((q.y+w.y)*7.)*2.2)*.5+.5; alb = mix(vC*vC*.42, vC*vC*1.05+.04, smoothstep(.25,.7,m)); emi = alb*v.rgb*.9;`, '.4') }),
+  plate: () => material({ ...two, vertex: VERT(FADE('plate')), fragment: lit(`vec4 g = texture2D(uDetail, vP.xz*1.7); alb = mix(vC*vC*.75, vC*vC, vT)*(.55+.7*g.b) + .30*smoothstep(.86,1.,vT)*vC; emi = alb*v.rgb*.9;`, '.45') }),
+  brain: () => material({ vertex: VERT(FADE('brain')), fragment: lit(`vec2 q = vP.xz*(1.7+.5*vP.y); vec2 w = texture2D(uDetail,q*.22+vS).rg*1.6; float m = sin((q.x+w.x*2.)*9.+sin((q.y+w.y)*7.)*2.2)*.5+.5; alb = mix(vC*vC*.42, vC*vC*1.05+.04, smoothstep(.25,.7,m)); emi = alb*v.rgb*.9;`, '.4') }),
   tubes: () => material({ ...two, vertex: VERT(FADE('tubes')), fragment: lit(`float g = texture2D(uDetail, vec2(atan(vP.x,vP.z)*.6, vP.y*.8)).b; alb = vC*vC*(.35+.55*vT)*(.7+.5*g) + .25*vC*smoothstep(.93,1.,vT); emi = alb*v.rgb*.9;`, '.45') }),
   starfish: () => material({ vertex: VERT(FADE('starfish')), fragment: lit(`float d = texture2D(uCaust, vP.xz*1.3+vS).r; alb = vC*vC*(.8+.3*vP.y*4.) + d*.35; emi = alb*v.rgb*.4;`, '.4') }),
   crab: () => material({ vertex: VERT(`float cu = uTime*(.16+.10*iSeed) + iSeed*17., ck = floor(cu), cf = smoothstep(0.,.22,fract(cu)), go = step(fract(cu),.22);
@@ -141,7 +141,7 @@ async function sculptCrabs(meshes, lite) {
 }
 
 // Sculpted corals. The first, simpler ones stand in while these load, and stay with ?coral=classic.
-const CORAL = new URLSearchParams(location.search).get('coral') ?? 'sculpted', REEF = { coral: FADE('coral'), plate: '', brain: '', tubes: FADE('tubes'), fan: SWAY(.03), anem: ANEMONE + FADE('anem') };
+const CORAL = new URLSearchParams(location.search).get('coral') ?? 'sculpted', REEF = { coral: FADE('coral'), plate: FADE('plate'), brain: FADE('brain'), tubes: FADE('tubes'), fan: SWAY(.03), anem: ANEMONE + FADE('anem') };
 // Lace edges: hand partial cover to the headset's own edge smoothing. The blend settings only keep the picture itself opaque.
 const LACE = { side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 const coralMaterial = (kind, map, nor) => material({ ...(kind === 'fan' && LACE), uniforms: { uMap: { value: map }, uNor: { value: nor } }, defines: { ...(nor && { BUMPY: 1 }), [kind.toUpperCase()]: 1, GLOW: '(dot(v.rgb,vec3(.33))*.5+.035)' },   // GLOW: living coral fluoresces, so warm colours survive in the deep
@@ -161,16 +161,38 @@ const coralMaterial = (kind, map, nor) => material({ ...(kind === 'fan' && LACE)
       #else
       emi = alb*(v.rgb*.45 + GLOW);
       #endif`, '.4', kind === 'fan' ? 'cover' : '1.') });
-const LOW = ['coral','plate','tubes','anem'];      // Quest 2: a third, still simpler shape from about 8 m
-function sculptReef(meshes, lite) {
+const LOW = ['coral','plate','tubes','anem'];      // Quest 2: a still simpler shape from about 8 m
+function sculptReef(meshes, lite, closeUp) {
   for (const kind in REEF) { const n = 'reef-'+kind;
     Promise.all([modelGeo(lite && kind !== 'fan' ? n+'-mid' : n), modelGeo(n+'-far'), modelMap(n, true), lite || kind === 'fan' ? null : modelMap(n+'-n'), lite && LOW.includes(kind) ? modelGeo(n+'-low') : null]).then(([near, far, map, nor, low]) => { const mat = coralMaterial(kind, map, nor);
       for (const g of [near, far, low]) g?.setAttribute('aTag', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-      for (const m of meshes[kind] ?? []) { const old = m.geometry; m.geometry = wear(old, near); m.userData.lod = [m.geometry, wear(old, far)]; if (low) m.userData.lod.push(wear(old, low)); m.userData.nearTo = lite ? 3 : 2; m.userData.closer = kind === 'plate' ? 0 : 1; /* full detail only within about 4 m of the block */ m.material = mat; } }).catch(e => console.warn(e)); }
+      if (lite && kind !== 'fan') { closeUp.add(kind, meshes[kind] ?? [], near, mat); for (const m of meshes[kind] ?? []) { const old = m.geometry; m.geometry = wear(old, far); m.material = mat; if (low) { m.userData.lod = [m.geometry, wear(old, low)]; m.userData.farAt = 8; } } return; }
+      for (const m of meshes[kind] ?? []) { const old = m.geometry; m.geometry = wear(old, near); m.userData.lod = [m.geometry, wear(old, far)]; m.userData.nearTo = lite ? 3 : 2; m.userData.closer = kind === 'plate' ? 0 : 1; /* full detail only within about 4 m of the block */ m.material = mat; } }).catch(e => console.warn(e)); }
 }
 
 // Corals with many triangles go in smaller blocks: only the few within arm's reach are drawn in full, the rest in their simpler shape.
 const TIGHT = { coral: 8, plate: 8, brain: 8, tubes: 8 };
+// Quest 2: only the corals within arm's reach or so are drawn in full, one by one, and their simpler copies shrink to nothing meanwhile.
+function closeUps(group) {
+  const kinds = [], at = V(1e9,0,0), NEAR = 4.5, MOST = 12;      // a large one counts from further off
+  let was = -1;
+  return {
+    add(kind, meshes, shape, mat) {
+      const ib = new THREE.InstancedInterleavedBuffer(new Float32Array(MOST*14),14,1); ib.setUsage(THREE.DynamicDrawUsage); const g = new THREE.InstancedBufferGeometry(); g.index = shape.index; Object.assign(g.attributes, shape.attributes); g.instanceCount = 0;
+      for (const [a,s,o] of [['iPos',3,0],['iQuat',4,3],['iScl',3,7],['iCol',3,10],['iSeed',1,13]]) g.setAttribute(a, new THREE.InterleavedBufferAttribute(ib, s, o));
+      const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.visible = false; m.userData.kind = kind; group.add(m); const all = [];
+      for (const q of meshes) { const b = q.geometry.attributes.iPos.data, whole = b.array.slice(); for (let i = 0; i < b.count; i++) all.push({ b, o: i*14, whole, p: V(...whole.subarray(i*14,i*14+3)), on: false, d: 0, big: whole[i*14+8]*HEIGHT[kind]*1.6 }); } kinds.push({ m, g, ib, all }); was = -1; },
+    update(head, on) {
+      if (was === +on && at.distanceToSquared(head) < .1) return; was = +on; at.copy(head);
+      for (const { m, g, ib, all } of kinds) {
+        const pick = []; if (on) for (const c of all) { c.d = c.p.distanceTo(head)-c.big; if (c.d < NEAR+(c.on ? .7 : 0)) pick.push(c); } pick.sort((a,b) => a.d-b.d).splice(MOST); const now = new Set(pick); let changed = false;
+        for (const c of all) if (c.on !== now.has(c)) { c.on = !c.on; changed = true; for (let k = 7; k < 10; k++) c.b.array[c.o+k] = c.whole[c.o+k]*(c.on ? .001 : 1); c.b.needsUpdate = true; }
+        if (changed) { pick.forEach((c,i) => ib.array.set(c.whole.subarray(c.o,c.o+14),i*14)); ib.needsUpdate = true; g.instanceCount = pick.length; } m.visible = pick.length > 0; } } };
+}
+// Quest 2: between the Sunwell and Ocean's Edge the reef was the densest in the game. Only the larger corals stay there: they stand out from afar, so nothing more seems to appear on the way in.
+const QUIET = { at: V(14,-26,42), r: 19, least: { coral: .95, tubes: .9, plate: 1.05, brain: .85, fan: .95 } };
+function quieter(kind, d) {
+  const least = QUIET.least[kind]; if (!least) return d; const h = HEIGHT[kind] ?? .77, keep = []; for (let i = 0; i < d.length; i += 14) if (d[i+8]*h >= least || Math.hypot(d[i]-QUIET.at.x,d[i+1]-QUIET.at.y,d[i+2]-QUIET.at.z) > QUIET.r) keep.push(...d.subarray(i,i+14)); return new Float32Array(keep); }
 function blocks(all, n, size = 18) {                // split instances into blocks so hidden ones can be skipped
   const m = new Map(); for (let i = 0; i < n; i++) { const k = [0,1,2].map(a => Math.floor(all[i*14+a]/size)).join(); (m.get(k) || m.set(k,[]).get(k)).push(i); }
   return [...m.values()].map(ids => { const d = new Float32Array(ids.length*14); ids.forEach((i,j) => d.set(all.subarray(i*14,i*14+14), j*14)); return d; });
@@ -191,16 +213,16 @@ export function buildScenery({ head, view }, lite = false) {
   const group = new THREE.Group(), geo = {}, far = {}, mat = {}, crabs = [], reef = {};
   const firstCrabs = new Set(), pick = (a, odd) => { const o = []; for (let i = odd; i*14 < a.length; i += 2) o.push(...a.subarray(i*14,i*14+14)); return new Float32Array(o); };
   const halves = data => { const a = pick(data,0), b = pick(data,1); firstCrabs.add(b); return b.length ? [a,b] : [a]; };        // every other crab is the first design, so each pool has both
-  for (const [key, { n: total, at }] of Object.entries(head.inst)) for (const data of blocks(view(Float32Array, at, total*14), total, TIGHT[key.split(':')[0]] ?? (/^anem:[56]/.test(key) ? 12 : 18)).flatMap(d => key.startsWith('crab') && CRABS === 'mixed' ? halves(d) : [d])) {
+  for (const [key, { n: count, at }] of Object.entries(head.inst)) { const every = lite ? quieter(key.split(':')[0],view(Float32Array, at, count*14)) : view(Float32Array, at, count*14); for (const data of blocks(every, every.length/14, TIGHT[key.split(':')[0]] ?? (/^anem:[56]/.test(key) ? 12 : 18)).flatMap(d => key.startsWith('crab') && CRABS === 'mixed' ? halves(d) : [d])) {
     const kind = key.split(':')[0], n = data.length/14, goes = HEIGHT[kind] && bySize(data,REACH*HEIGHT[kind]), first = kind === 'crab' && firstCrabs.has(data), box = new THREE.Box3(); for (let i = 0; i < n; i++) box.expandByPoint(V(data[i*14],data[i*14+1],data[i*14+2]));
     const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += kind === 'palm' ? 7 : TIGHT[kind] ? 2 : 5; let m;
     if (kind === 'star') m = stars(data, n);
     else { const ib = new THREE.InstancedInterleavedBuffer(data, 14, 1), make = src => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, src.attributes); g.instanceCount = n; [['iPos',3,0],['iQuat',4,3],['iScl',3,7],['iCol',3,10],['iSeed',1,13]].forEach(([a,s,o]) => g.setAttribute(a, new THREE.InterleavedBufferAttribute(ib, s, o))); g.boundingSphere = ball; return g; };
       const g = make(geo[kind] ??= GEO[kind](lite)); m = new THREE.Mesh(g, mat[kind] ??= MAT[kind]()); if (kind === 'strand') m.renderOrder = 20;
       if (!lite && GEO[kind].length) m.userData.lod = [g, make(far[kind] ??= GEO[kind](true))]; }   // simpler shapes in the distance
-    m.geometry.boundingSphere = ball; m.userData.kind = kind; m.userData.cull = { c: ball.center.clone(), r: ball.radius, goes }; group.add(m); if (kind === 'crab') { m.userData.first = first; crabs.push(m); } if (kind in REEF && key !== 'anem:3') (reef[kind] ??= []).push(m);
-  }
-  if (CORAL !== 'classic') sculptReef(reef, lite);
+    m.geometry.boundingSphere = ball; m.userData.kind = kind; m.userData.cull = { c: ball.center.clone(), r: ball.radius, goes, sky: ['palm','fern','vine'].includes(kind) && ball.center.y > -1 }; group.add(m); if (kind === 'crab') { m.userData.first = first; crabs.push(m); } if (kind in REEF && key !== 'anem:3') (reef[kind] ??= []).push(m);
+  } }
+  const closeUp = group.userData.closeUp = closeUps(group); if (CORAL !== 'classic') sculptReef(reef, lite, closeUp);
   if (CRABS !== 'classic') sculptCrabs(crabs, lite).catch(e => console.warn(e));
   group.add(temple()); group.userData.touch = anemoneTouch(head.inst, view); return group;
 }

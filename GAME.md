@@ -133,7 +133,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 
 **Publishing checklist**
 
-1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
+1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind. After every bake, also run `tools/dev/models/far-shapes.mjs`: its shapes for distant rock belong to one exact cave file. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
 2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `detail` (detail drops and comes back). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
@@ -214,6 +214,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | Quest 2: lighter coral between the Sunwell and Ocean's Edge (`QUIET` in `src/scenery.js`), from laps in a headset; about half as many triangles in that view. Distant rock and large animals have simpler shapes (`*-lite-far.dat`), and corals are drawn in full only within about 4.5 m |
 | Dec 28, 2026 | The installed app drew everything twice, for the headset and for the page behind it, which made it jerky at a shown 120 frames per second. What is drawn now goes through `draw` in `src/app.js`; never call `renderer.setAnimationLoop` during VR |
 | Dec 28, 2026 | From a full lap on Quest 2: plants no longer grow up as you approach (each is drawn as far as its size can be seen, `REACH` in `src/scenery.js`); a third, simpler coral shape from about 8 m (`reef-*-low.dat`, made by `coral-far.mjs`) and smaller coral blocks, about a fifth fewer triangles at the heaviest place; a change of detail moves the edge of sight slowly; `tools/dev/load-lite.cjs` counts triangles |
 | Dec 28, 2026 | A four-character version, printed by `npm run stamp`, shows on the start screen, on the Controls page of the menu inside the game and in the notes |

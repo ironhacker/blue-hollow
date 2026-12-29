@@ -11,13 +11,17 @@ async function readGeo(name) {               // quantised: positions, uvs, norma
   const put = (key, T, size) => { g.setAttribute(key, new THREE.BufferAttribute(new T(b, o, n*size), size, true)); o += n*size*T.BYTES_PER_ELEMENT; };
   put('position', Int16Array, 4); put('uv', Uint16Array, 2); put('normal', Int8Array, 4); put('aTag', Int8Array, 4); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o, m), 1)); return g;
 }
+// Quest 2: the same corners with far fewer triangles, for things a long way off (made by tools/dev/models/far-shapes.mjs). One list per piece.
+export const farShapes = name => track(fetch(fileURL(`assets/${name}-far.dat`)).then(res => { if (!res.ok) throw Error(`${name}-far: HTTP ${res.status}`); return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then(b => {
+  const n = new Uint32Array(b,0,1)[0], len = new Uint32Array(b,4,n); let o = 4+n*4; return [...len].map(k => { const a = new Uint16Array(b,o,k); o += k*2; return a; }); }));
+export const simpler = (g, list) => { const f = new THREE.BufferGeometry(); Object.assign(f.attributes,g.attributes); f.setIndex(new THREE.BufferAttribute(list,1)); f.boundingSphere = g.boundingSphere; return f; };
 async function readMap(name, color) { const img = await new THREE.ImageBitmapLoader().loadAsync(fileURL(`assets/${name}.webp`)); const t = new THREE.Texture(img); t.flipY = false; t.generateMipmaps = true; t.anisotropy = 4; if (color) t.colorSpace = THREE.SRGBColorSpace; t.needsUpdate = true; return t; }
 // Turns N by the normal map, without stored tangents.
 export const BUMP = /* glsl */`vec3 bump(sampler2D m, vec3 N, vec3 w, vec2 uv, float k) { vec3 dx = dFdx(w), dy = dFdy(w); vec2 a = dFdx(uv), b = dFdy(uv); vec3 px = cross(dy,N), py = cross(N,dx), T = px*a.x + py*b.x, B = px*a.y + py*b.y;
   float s = inversesqrt(max(max(dot(T,T),dot(B,B)),1e-12)); vec3 t = texture2D(m,uv).xyz*2.-1.; t.xy *= k; return normalize(T*s*t.x - B*s*t.y + N*max(t.z,.05)); }`;
 
 // The whale, turtles and dolphins. flap: [fin reach, beats, body wave]; unit: metres per 1.0 of stored position.
-const cache = {}; let phase = 0;
+const FAR = ['manta','turtle','whale','whaleshark'], cache = {}; let phase = 0;
 export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, mapLite, fishlike, arms, glow }) {
   const u = { uMap: { value: null }, uNor: { value: null }, uFlap: { value: new THREE.Vector3(...flap) }, uDim: { value: new THREE.Vector4(unit, size, phase++*1.7, alb) }, uShine: { value: shine }, uLamp: { value: glow || 0 } };
   const m = new THREE.Mesh(new THREE.BufferGeometry(), material({ side: THREE.DoubleSide, uniforms: u, defines: { ...(!lite && { BUMPY: 1 }), ...(fishlike && { FISHLIKE: 1 }), ...(arms && { ARMS: 1 }), ...(glow && { GLOWS: 1 }) },
@@ -49,7 +53,7 @@ export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, ma
       alb = mix(alb,alb*alb,.2)*uDim.w; vec3 S = sunLight(vW,v.a,.06+.70*max(dot(N,uSunDir),0.)), L = v.rgb*(1.15+.75*N.y) + S + torch(vW,N)*2.2;
       vec3 H = normalize(V+uSunDir); gl_FragColor = vec4(finish(applyWater(alb*L + uShine*pow(max(dot(N,H),0.),24.)*(S+v.rgb) + v.rgb*.25*pow(1.-abs(dot(N,V)),4.) + lamp,vW)),1.); }` }));
   m.rotation.order = 'YXZ'; m.frustumCulled = false; m.userData.model = name; const id = name+(lite ? '-lite' : '');
-  cache[id] ??= Promise.all([modelGeo(id), modelMap(lite && mapLite ? id : name, true), lite ? null : modelMap(name+'-n')]);
-  m.userData.ready = cache[id].then(([g, a, b]) => { m.geometry = g; u.uMap.value = a; u.uNor.value = b; return true; }).catch(e => { console.warn(e); return false; });
+  cache[id] ??= Promise.all([modelGeo(id), modelMap(lite && mapLite ? id : name, true), lite ? null : modelMap(name+'-n'), lite && FAR.includes(name) ? farShapes(id).catch(e => console.warn(e)) : null]).then(([g,a,b,f]) => [g,a,b,f && simpler(g,f[0])]);
+  m.userData.ready = cache[id].then(([g, a, b, f]) => { m.geometry = g; if (f) m.userData.lod = [g,f]; u.uMap.value = a; u.uNor.value = b; return true; }).catch(e => { console.warn(e); return false; });
   return m;
 }

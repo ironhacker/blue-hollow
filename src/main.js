@@ -46,7 +46,7 @@ async function main() {
   let lobby = null; const cave = loadCave(p => { $('bar').style.transform = `scaleX(${p})`; lobby?.progress(p*.7); }, (CAVES ? 'caves' : 'cave') + (older ? '-lite.dat' : '.dat')); cave.catch(() => {});     // on its way before anything else; a failure is reported where it is awaited
   if (APP) lobby = await openApp(renderer);      // the Quest store app is in VR from the first moment, and loads there
   U.uCaust.value = causticTexture(); U.uDetail.value = detailTexture();
-  const data = await cave, { group, sdf } = buildCave(data); scene.add(group);
+  const data = await cave, { group, sdf } = buildCave(data, older); scene.add(group);
   const scenery = buildScenery(data, older), fish = buildFish(sdf, data, older), jellies = buildJellies(sdf), swim = buildSwimmers(sdf, older), shafts = buildShafts(sdf), dust = buildDust(), bubbles = buildBubbles(), pearls = buildPearls(data.head.pearls, sdf), beam = buildBeam(), vig = buildVignette();
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
   const lair = CAVES && buildHiddenCaves(sdf, older); if (lair) scene.add(lair);
@@ -153,7 +153,7 @@ async function main() {
   function begin() { started = true; player.active = true; document.body.classList.add('playing'); sound(); audio.startAudio(s => jotDown(`sound ${s}`)); zone = -1; hud(); }
 
   // At the lightest level the smallest corals and grass are left out (the big ones and everything else stay, so nothing you know disappears), one by one rather than all at once.
-  scene.traverse(o => { if (o.userData.school && o.userData.school !== 'clown') o.userData.fish = o.geometry.instanceCount; });
+  scene.traverse(o => { if (o.userData.school && (older || o.userData.school !== 'clown')) o.userData.fish = o.geometry.instanceCount; });
   const THIN = ['coral','tubes','grass']; let share = 1, far = 0, farAt = 0; const was = new THREE.Vector3();
   function setLevel(n) {
     level = n; const L = LEVELS[n]; U.uFine.value = L.fine; U.uLite.value = L.lite; renderer.xr.setFoveation(L.fov); dust.geometry.setDrawRange(0, L.dust);
@@ -166,10 +166,12 @@ async function main() {
     const L = LEVELS[n], goal = L.far*(1+(L.thin ? 0 : reef*.27))*(player.head.y > 0 ? 1.3 : 1); look(player.head);
     // a change of detail moves the edge of sight slowly, so plants don't all shrink or shoot up at once
     const s = t-farAt, jump = resting || !started || s > 1 || s < 0 || was.distanceTo(player.head) > 3, step = (to, from, by) => jump ? to : from+Math.max(-by*s,Math.min(by*s,to-from)); far = step(goal,far,player.head.y > 0 ? 40 : 3); share = step(L.thin ?? 1,share,.15); farAt = t; was.copy(player.head); const range = U.uFar.value = far;
+    const deep = older && player.head.y < -18; scenery.userData.closeUp.update(player.head,older && n < 3);
     for (const o of cullable) { const { seen, cull, lod } = o.userData, gap = cull.c.distanceTo(player.head)-cull.r, turn = gap+(o.userData.closer ?? 0); o.userData.gap = gap; const goes = cull.goes; o.visible = seen && gap < (goes ? Math.min(range*.95,goes[0]) : range);
       if (goes && o.visible) { let n = THIN.includes(o.userData.kind) ? Math.ceil(goes.length*share) : goes.length; while (n > 1 && goes[n-1] < gap) n--; for (const g of lod ?? [o.geometry]) g.instanceCount = n; } const fish = o.userData.fish;
-      if (fish && o.visible) o.geometry.instanceCount = Math.max(1,Math.ceil(fish*(L.thin ?? 1)*(older ? 1-.7*Math.min(1,Math.max(0,(gap-2)/14)) : 1)));      // Quest 2: a school shows fewer fish the further off it is
-       if (lod && o.visible) { const k = lod.indexOf(o.geometry), full = n < (o.userData.nearTo ?? 1); let to = turn < (k ? 0 : 2) && full ? 0 : 1; if (to && lod[2] && turn > (k === 2 ? 7 : 8)) to = 2; if (to !== k) o.geometry = lod[to]; } }
+      if (deep && cull.sky) o.visible = false; if (fish && o.userData.school === 'clown') { const n = Math.ceil(fish*Math.min(1,(13-gap)/6)); if (n > 0) o.geometry.instanceCount = n; else o.visible = false; }      // clownfish are a few centimetres long
+      else if (fish && o.visible) o.geometry.instanceCount = Math.max(1,Math.ceil(fish*(L.thin ?? 1)*(older ? 1-.7*Math.min(1,Math.max(0,(gap-2)/14)) : 1)));      // Quest 2: a school shows fewer fish the further off it is
+       if (lod && o.visible) { const k = lod.indexOf(o.geometry), full = n < (o.userData.nearTo ?? 1); const { farAt } = o.userData, to = farAt ? (turn > farAt-(k ? 1 : 0) ? 1 : 0) : turn < (k ? 0 : 2) && full ? 0 : 1; if (to !== k) o.geometry = lod[to]; } }
     return range;
   }
   // ---------- frame ----------

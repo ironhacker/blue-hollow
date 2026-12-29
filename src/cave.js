@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GRID, SHAFTS, SUN, CAVES, SECRET, surfacePoint } from './world.js';
 import { U, material } from './shaders.js';
+import { farShapes, simpler } from './models.js';
 
 export async function loadCave(onProgress, file = 'cave.dat') {
   const res = await fetch(fileURL(`assets/${file}`)); if (!res.ok) throw Error(`Could not load the cave (HTTP ${res.status})`);
@@ -20,7 +21,7 @@ export function makeVisibility({ head, view }, objects) {
     for (const m of chunks) { const k = m.userData.cull.chunk; m.userData.seen = all || !!(row[k>>3] & 1<<(k&7)); }
     for (const { m, u, by } of loose) m.userData.seen = all || u.c.distanceTo(p) < u.r || by.some(q => q.userData.seen); };
 }
-export function buildCave({ head, view }) {
+export function buildCave({ head, view }, lite) {
   const group = new THREE.Group(), { n, h, at } = head.vol;
   const t = new THREE.Data3DTexture(view(Uint8Array, at, n[0]*n[1]*n[2]*4), ...n); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   U.uVol.value = t; U.uVolMin.value.set(GRID.min[0]-h/2, GRID.min[1]-h/2, GRID.min[2]-h/2); U.uVolInv.value.set(1/(n[0]*h), 1/(n[1]*h), 1/(n[2]*h));
@@ -72,6 +73,7 @@ export function buildCave({ head, view }) {
     const m = new THREE.Mesh(g, mat); m.position.copy(lo); m.scale.setScalar(c.sz); m.updateMatrixWorld(); m.matrixAutoUpdate = false;
     m.userData.cull = { c: mid, r: hi.distanceTo(lo)/2, chunk: group.children.length }; group.add(m);
   }
+  if (lite) { const rock = group.children.slice(); farShapes((CAVES ? 'caves' : 'cave')+'-lite').then(f => { if (f.length === rock.length) rock.forEach((m,i) => { if (f[i].length) { m.userData.lod = [m.geometry, simpler(m.geometry,f[i])]; m.userData.farAt = 16; } }); }).catch(e => console.warn(e)); }
 
   // open water behind everything
   const sea = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), material({ side: THREE.BackSide, depthWrite: false,
