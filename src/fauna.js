@@ -40,10 +40,10 @@ export function buildFish(sdf, data, older) {
   const mat = material({ side: THREE.DoubleSide,
     vertex: /* glsl */`attribute float aTag; attribute vec4 iA, iB; attribute vec3 iC1, iC2; varying vec3 vW, vN, vP, vC1, vC2; varying vec2 vUv; varying float vT;
       // iA = centre, orbit radius; iB = phase, vertical offset, radial offset, size*sign(speed)
-      uniform float uSpeed, uTight;
+      uniform float uSpeed, uTight, uMany;       // uMany: how many fish show; the last ones shrink away, never vanish at once
       vec3 path(float t) { float a = t*uSpeed/iA.w + iB.x; float r = iA.w*(.72 + .22*sin(a*2.+iA.x) ) + iB.z;
         return iA.xyz + vec3(cos(a)*r, iB.y + sin(a*1.7+iA.z)*1.3*uTight + .15*sin(t*.9+iB.x*50.), sin(a)*r*.85); }
-      void main() { vec3 p = position*iB.w; float t = uTime; vec3 c = path(t), d = normalize(path(t+.08)-c);
+      void main() { vec3 p = position*iB.w*clamp((uMany - float(gl_InstanceID))/uMany*4.,0.,1.); float t = uTime; vec3 c = path(t), d = normalize(path(t+.08)-c);
         vec3 away = c - uHead; float n = exp(-dot(away,away)*.22); c += normalize(away+.001)*n*1.6;            // part around the diver
         vec3 r = normalize(cross(vec3(0.,1.,0.),d)), u = cross(d,r); float w = sin(t*(7.+uSpeed*3.) + iB.x*60. + position.z*5.)*(.02+.16*pow(.5-position.z,2.))*iB.w;
         #ifdef PICTURE
@@ -72,7 +72,7 @@ export function buildFish(sdf, data, older) {
         #endif
         float sh = pow(max(dot(reflect(-V,N), normalize(vec3(.2,1.,.1))),0.),10.);
         vec3 L = v.rgb*(1.3+.7*N.y) + sunLight(vW,v.a,.15+.45*max(N.y,0.)) + torch(vW,N)*3.; vec3 c = alb*L + sh*(v.rgb*1.6 + torch(vW,N)*.8) + alb*v.rgb*.8; gl_FragColor = vec4(finish(applyWater(c,vW)),1.); }`,
-    uniforms: { uSpeed: { value: 1 }, uTight: { value: 1 }, uPat: { value: 0 }, uMap: { value: null } } });
+    uniforms: { uSpeed: { value: 1 }, uTight: { value: 1 }, uMany: { value: 1e6 }, uPat: { value: 0 }, uMap: { value: null } } });
   const g = new THREE.Group(), r = rng(77);
   // a clownfish family for some of the reef anemones
   const homes = []; for (const k of ['anem:5','anem:6']) { const o = data.head.inst[k]; if (!o) continue; const d = data.view(Float32Array, o.at, o.n*14); let got = 0; for (let i = 0; i < o.n && got < 12; i++) { const o = i*14, s = d[o+7]; if (s <= .7) continue; const at = V(0,.8*s,0).applyQuaternion(new THREE.Quaternion(d[o+3],d[o+4],d[o+5],d[o+6])).add(V(d[o],d[o+1],d[o+2])); if (sdf.at(at) < .8) continue; got++;      /* out along the anemone, clear of the rock it grows on */ homes.push([at.toArray(), 4, .35, .5, .15, [1,.36,.04], [1,1,1], .35, 'clown']); } }
@@ -81,7 +81,7 @@ export function buildFish(sdf, data, older) {
     for (let i = 0; i < n; i++) { const q = () => (r()+r()+r()-1.5)*spread; A.push(p.x,p.y,p.z,R); B.push(home ? i*1.7 : q()*.42/spread*2.2+(i%3)*.12, q()*.55, q()*.6, size*(.7+r()*.6)); const k = .85+r()*.3; C.push(...a.map(x=>x*k)); D.push(...b.map(x=>x*k)); }
     const geo = new THREE.InstancedBufferGeometry(); geo.index = body.index; Object.assign(geo.attributes, body.attributes); geo.instanceCount = n;
     [['iA',A,4],['iB',B,4],['iC1',C,3],['iC2',D,3]].forEach(([k,v,s]) => geo.setAttribute(k, new THREE.InstancedBufferAttribute(new Float32Array(v), s)));
-    geo.boundingSphere = new THREE.Sphere(p, R+5); const m = mat.clone(); for (const k in mat.uniforms) if (!['uSpeed','uTight','uPat','uMap'].includes(k)) m.uniforms[k] = mat.uniforms[k]; m.uniforms.uSpeed = { value: speed }; m.uniforms.uTight = { value: home ? .12 : 1 }; m.uniforms.uPat = { value: K.pat }; m.uniforms.uMap = { value: null };
+    geo.boundingSphere = new THREE.Sphere(p, R+5); const m = mat.clone(); for (const k in mat.uniforms) if (!['uSpeed','uTight','uMany','uPat','uMap'].includes(k)) m.uniforms[k] = mat.uniforms[k]; m.uniforms.uSpeed = { value: speed }; m.uniforms.uTight = { value: home ? .12 : 1 }; m.uniforms.uMany = { value: 1e6 }; m.uniforms.uPat = { value: K.pat }; m.uniforms.uMap = { value: null };
     const mesh = new THREE.Mesh(geo, m); mesh.userData.school = kind; mesh.userData.cull = { c: p, r: R+4 }; g.add(mesh);
     if (PAINTED.includes(kind)) (painted[kind] ??= Promise.all([older ? null : modelGeo('fish-'+kind), modelGeo(`fish-${kind}-lite`), modelMap('fish-'+kind, true)])).then(([near, far, map]) => {
       const wear = src => { const q = new THREE.InstancedBufferGeometry(); q.index = src.index; Object.assign(q.attributes, geo.attributes, src.attributes); q.instanceCount = n; q.boundingSphere = geo.boundingSphere; return q; };

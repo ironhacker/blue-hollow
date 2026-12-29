@@ -7,15 +7,15 @@ const ADD = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlen
 
 export function buildShafts(sdf) {                    // god rays: axis-aligned billboards along the sun direction
   const g = new THREE.Group(), r = rng(31), quad = new THREE.PlaneGeometry(1, 1, 1, 1).translate(.0,.5,0);
-  const mat = material({ ...ADD, side: THREE.DoubleSide,
-    vertex: /* glsl */`attribute vec4 iA, iB; varying vec2 vU; varying vec3 vW; varying float vS, vK, vF; void main() { vec3 ax = -uSunDir, top = iA.xyz; vec3 mid = top + ax*iA.w*position.y; vec3 V = mid - cameraPosition; vec3 s = cross(ax,V); float l = length(s); s /= max(l,.001);
-      float w = iB.x*(1. + position.y*.55); vW = mid + s*position.x*w; vU = vec2(position.x*2., position.y); vS = iB.y; vK = iB.z; vF = iA.w; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+  const mat = material({ ...ADD, side: THREE.DoubleSide, uniforms: { uRays: g.userData.rays = { value: 1 } },
+    vertex: /* glsl */`uniform float uRays; attribute vec4 iA, iB; varying vec2 vU; varying vec3 vW; varying float vS, vK, vF; void main() { vec3 ax = -uSunDir, top = iA.xyz; vec3 mid = top + ax*iA.w*position.y; vec3 V = mid - cameraPosition; vec3 s = cross(ax,V); float l = length(s); s /= max(l,.001);
+      float w = iB.x*(1. + position.y*.55); vW = mid + s*position.x*w; vU = vec2(position.x*2., position.y); vS = iB.y; vK = iB.z*smoothstep(0.,.12,uRays*1.12 - iB.w); vF = iA.w; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`,
     fragment: /* glsl */`varying vec2 vU; varying vec3 vW; varying float vS, vK, vF; void main() { float e = 1.-vU.x*vU.x; e *= e; float d = distance(vW,cameraPosition);
       float n = texture2D(uCaust, vec2(vU.x*.10 + vS*7., uTime*.012 + vS*3.)).r, m = texture2D(uDetail, vec2(vU.x*.05 + vS*5. + uTime*.006, uTime*.01 + vS)).b;
       float a = e*smoothstep(0.,.16,vU.y)*(.30 + 1.1*n)*smoothstep(.28,.72,m); a *= exp(-vU.y*vF*.040)*smoothstep(1.,.72,vU.y)*smoothstep(.6,5.,d)*exp(-d*.024);
       vec3 c = mix(vec3(.80,1.,.90), vec3(.22,.72,.95), clamp(vU.y*vF/26.,0.,1.)); gl_FragColor = vec4(c*a*vK*.34, 1.); }` });
   const make = (rows, c, rad) => { const geo = new THREE.InstancedBufferGeometry(); geo.index = quad.index; Object.assign(geo.attributes, quad.attributes); geo.instanceCount = rows.length;
-    geo.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(rows.flatMap(q => q.slice(0,4))),4)); geo.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(rows.flatMap(q => [...q.slice(4),0])),4));
+    geo.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(rows.flatMap(q => q.slice(0,4))),4)); geo.setAttribute('iB', new THREE.InstancedBufferAttribute(new Float32Array(rows.flatMap((q,i) => [...q.slice(4),i < 3 ? -1 : i/rows.length])),4));
     geo.boundingSphere = new THREE.Sphere(new THREE.Vector3(...c), rad); const m = new THREE.Mesh(geo, mat); m.renderOrder = 15; m.userData.cull = { c: geo.boundingSphere.center, r: rad }; m.userData.full = rows.length; g.add(m); };
   for (const s of SHAFTS) { const p = surfacePoint(s), rows = []; for (let i = 0; i < s.rays; i++) { const a = r()*6.283, q = Math.sqrt(r())*s.r*.9, x = p[0]+Math.cos(a)*q, z = p[2]+Math.sin(a)*q; let L = 2; for (; L < 62; L += .5) if (sdf.f(x-SUN[0]*L, -SUN[1]*L, z-SUN[2]*L) < -.2) break; if (L < 8) continue; rows.push([x,0,z,L+4,s.w[0]+r()*(s.w[1]-s.w[0]),r(),s.power*(.5+r()*.7)]); }
     make(rows, s.at.map((v,i) => (v+p[i])/2), 34); }
@@ -26,12 +26,12 @@ export function buildShafts(sdf) {                    // god rays: axis-aligned 
 export function buildDust() {                         // marine snow; in the dark it lights up where your hands stir it
   const n = 1500, B = 15, r = rng(9), g = new THREE.BufferGeometry(), a = new Float32Array(n*3).map(() => r()*B), s = new Float32Array(n).map(() => r());
   g.setAttribute('position', new THREE.BufferAttribute(a,3)); g.setAttribute('aS', new THREE.BufferAttribute(s,1));
-  const u = { uPx: POINT_SCALE, uBio: { value: 0 } };
+  const u = { uPx: POINT_SCALE, uBio: { value: 0 }, uMany: { value: n } };
   const m = new THREE.Points(g, material({ ...ADD, uniforms: u,
-    vertex: /* glsl */`uniform float uPx, uBio; attribute float aS; varying vec3 vC; void main() { float B = ${B.toFixed(1)}; vec3 p = position + vec3(sin(uTime*.13+aS*30.)*.5, -uTime*.035*(.5+aS), cos(uTime*.11+aS*20.)*.5) + uTime*vec3(.03,0.,.02);
+    vertex: /* glsl */`uniform float uPx, uBio, uMany; attribute float aS; varying vec3 vC; void main() { float B = ${B.toFixed(1)}; vec3 p = position + vec3(sin(uTime*.13+aS*30.)*.5, -uTime*.035*(.5+aS), cos(uTime*.11+aS*20.)*.5) + uTime*vec3(.03,0.,.02);
       p = mod(p - uHead, B) - B*.5; float e = 1. - smoothstep(B*.32,B*.5,length(p)); p += uHead; vec4 v = viewMatrix*vec4(p,1.); float d = length(v.xyz); vec4 L = vol(p); vec3 t = torch(p, normalize(uTorchPos.xyz-p));
       float ha = distance(p,uHandA.xyz), hb = distance(p,uHandB.xyz), stir = uHandA.w*exp(-ha*ha*3.) + uHandB.w*exp(-hb*hb*3.);
-      vC = L.rgb*.55 + sunLight(p,L.a,.35)*.22 + t*.8 + mix(vec3(.1,.8,1.),vec3(.4,1.,.5),aS)*(uBio*(.10 + .3*pow(.5+.5*sin(uTime*(.4+aS)+aS*60.),8.)) + stir*1.8)*uGlow; vC *= e*smoothstep(.15,.6,d)*step(p.y,-.03);
+      vC = L.rgb*.55 + sunLight(p,L.a,.35)*.22 + t*.8 + mix(vec3(.1,.8,1.),vec3(.4,1.,.5),aS)*(uBio*(.10 + .3*pow(.5+.5*sin(uTime*(.4+aS)+aS*60.),8.)) + stir*1.8)*uGlow; vC *= e*smoothstep(.15,.6,d)*step(p.y,-.03)*clamp((uMany - float(gl_VertexID))/30.,0.,1.);
       gl_Position = projectionMatrix*v; gl_PointSize = clamp(uPx*(.010+.018*aS*aS + .02*min(stir,1.))/d, 1.2, 26.); }`,
     fragment: `varying vec3 vC; void main() { float q = length(gl_PointCoord-.5)*2.; if (q > 1.) discard; gl_FragColor = vec4(vC*(1.-q)*(1.-q)*.75, 1.); }` }));
   m.frustumCulled = false; m.renderOrder = 25; m.userData.u = u; return m;
