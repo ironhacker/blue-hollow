@@ -31,16 +31,18 @@ export function buildMermaids(sdf, curve, onNear, bubble, lite) {
       vec3 H = normalize(V+uSunDir), S = (.05+.22*tail)*pow(max(dot(N,H),0.),28.)*(sunLight(vW,v.a,.6)*.5+v.rgb);
       gl_FragColor = vec4(finish(applyWater(alb*L + emi + S + v.rgb*.10*f, vW)),1.); }` }));
   mesh.rotation.order = 'YXZ'; mesh.visible = false; mesh.frustumCulled = false;
-  const a = V(), b = V(), c = V(), g = V(); let wait = 60+Math.random()*60, trail = 0, s = 0, dir = 1, gone = 0, roll = 0, rollAt = 0, sang = false, look = Math.floor(Math.random()*LOOKS.length), ready = -1, busy = null;
+  const a = V(), b = V(), c = V(), g = V(); let wait = 60+Math.random()*60, trail = 0, s = 0, dir = 1, gone = 0, roll = 0, rollAt = 0, sang = false, look = Math.floor(Math.random()*LOOKS.length), ready = -1, busy = null, fresh = false;
   const nearest = head => { let k = 0, m = 1e9; for (let i = 0; i < n; i++) { const d = P[i].distanceToSquared(head); if (d < m) { m = d; k = i; } } return k/n*len; };
   const at = (x, o) => road.getPointAt((((x/len)%1)+1)%1, o);
   // Only one mermaid is in memory at a time; the next is fetched while nobody is about.
   function load(k) { return busy ??= (async () => { const id = LOOKS[k]+(lite ? '-lite' : ''); const [g, m, r] = await Promise.all([modelGeo('mermaid-'+id), modelMap('mermaid-'+id, true), lite ? null : modelMap('mermaid-'+LOOKS[k]+'-n')]);
-      mesh.geometry.dispose(); for (const t of [u.uMap.value, u.uNor.value]) { t?.dispose(); t?.image?.close?.(); } mesh.geometry = g; u.uMap.value = m; u.uNor.value = r; look = ready = k; })().catch(e => { console.warn(e); ready = -1; wait = 30; }).finally(() => { busy = null; }); }
+      mesh.geometry.dispose(); for (const t of [u.uMap.value, u.uNor.value]) { t?.dispose(); t?.image?.close?.(); } mesh.geometry = g; u.uMap.value = m; u.uNor.value = r; look = ready = k; fresh = true; })().catch(e => { console.warn(e); ready = -1; wait = 30; }).finally(() => { busy = null; }); }
   const next = () => load((look+1)%LOOKS.length);      // each in turn, so all four can be met
   function start(head, from = 24, fwd) {     // she comes from wherever the diver is looking
-    const s0 = nearest(head); dir = Math.random() < .5 ? 1 : -1; if (fwd) { at(s0+12,a).sub(head).normalize(); at(s0-12,b).sub(head).normalize(); dir = a.dot(fwd) > b.dot(fwd) ? -1 : 1; } s = s0-dir*from; gone = 0; sang = false; roll = 0; rollAt = from-3+Math.random()*9; u.uShow.value = 0; mesh.visible = true; }
-  return { mesh, road, start, load, LOOKS, get ready() { return ready; }, get travelled() { return gone; }, update(dt, head, fwd) {
+    const s0 = nearest(head); dir = Math.random() < .5 ? 1 : -1; if (fwd) { at(s0+12,a).sub(head).normalize(); at(s0-12,b).sub(head).normalize(); dir = a.dot(fwd) > b.dot(fwd) ? -1 : 1; } s = s0-dir*from; gone = 0; sang = false; roll = 0; rollAt = from-3+Math.random()*9; u.uShow.value = 0; fresh = false; mesh.visible = true; }
+  // A newly loaded one is drawn once, fully transparent, while nobody is about: the headset then has her before she appears. Says whether to hide her again afterwards.
+  const unseen = () => { if (!fresh || mesh.visible) return false; fresh = false; u.uShow.value = 0; return mesh.visible = true; };
+  return { mesh, road, start, load, next, unseen, LOOKS, get ready() { return ready; }, get travelled() { return gone; }, update(dt, head, fwd) {
     if (!mesh.visible) { if (ready < 0 && !busy && wait < 12) next(); if ((wait -= dt) < 0 && ready >= 0) start(head, 24, fwd); return; }
     at(s,a); const d = a.distanceTo(head), v = .75 + .75*THREE.MathUtils.smoothstep(d,5,18); s += dir*v*dt; gone += v*dt; u.uBeat.value += dt*(.9+v*1.1);      // unhurried: slower than a drifting diver when she is close
     at(s,a); at(s+dir*.9,b); at(s+dir*2.6,c); mesh.position.copy(a); const near = a.distanceTo(head); if (near < 2.2) { g.subVectors(a,head); if (g.lengthSq() < .01) g.set(0,-1,0); g.y -= .4; mesh.position.addScaledVector(g.normalize(), 2.2-near); sdf.push(mesh.position,.45); }   // in tight places she slips around you

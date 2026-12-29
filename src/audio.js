@@ -3,7 +3,8 @@ import { ZONES } from './world.js';
 let ac, gate, out, wet, pad = [], breath, deep, surf, air = false, muted = false, held = false;
 const env = (g, t, a, p, d) => { g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(p,t+a); g.gain.exponentialRampToValueAtTime(.0001,t+a+d); };
 export function startAudio(told) {
-  if (ac) { wake(); return; } ac = new (window.AudioContext || window.webkitAudioContext)(); out = ac.createGain(); out.gain.value = 0; out.gain.linearRampToValueAtTime(muted?0:.8, ac.currentTime+4); gate = ac.createGain(); gate.gain.value = held ? 0 : 1; out.connect(gate).connect(ac.destination);
+  if (ac) { wake(); return; } ac = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: .1 });      // a tenth of a second in hand, so a busy headset (recording video, say) doesn't break the sound up
+   out = ac.createGain(); out.gain.value = 0; out.gain.linearRampToValueAtTime(muted?0:.8, ac.currentTime+4); gate = ac.createGain(); gate.gain.value = held ? 0 : 1; out.connect(gate).connect(ac.destination);
   ac.onstatechange = () => { told?.(ac.state); if (held && asleep && ac.state === 'running') ac.suspend(); }; if (held) hush();      // stays silent if something else wakes it
   const N = ac.sampleRate*5, ir = ac.createBuffer(2,N,ac.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); let l = 0; for (let i = 0; i < N; i++) { l += ((Math.random()*2-1)-l)*(.45*Math.exp(-i/N*3)+.03); d[i] = l*Math.exp(-i/N*6); } }
   const rev = ac.createConvolver(); rev.buffer = ir; wet = ac.createGain(); wet.gain.value = 1.4; wet.connect(rev).connect(out);

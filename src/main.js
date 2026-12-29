@@ -52,7 +52,7 @@ async function main() {
   const lair = CAVES && buildHiddenCaves(sdf, older); if (lair) scene.add(lair);
   const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); });  const look = makeVisibility(data,cullable);
   const player = new Player(renderer, scene, camera, lair ? lair.userData.solid : sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
-  const mermaid = buildMermaids(sdf, player.curve, () => audio.siren(ZONES[Math.max(0,zone)].chord), p => bubbles.emit(p,3,.12), older); scene.add(mermaid.mesh);
+  const mermaid = buildMermaids(sdf, player.curve, () => audio.siren(ZONES[Math.max(0,zone)].chord), p => bubbles.emit(p,3,.12), older); scene.add(mermaid.mesh); mermaid.next();      // the first one comes along with the rest, before the dive
 
   const trail = buildTrail(), friend = buildDolphinFriend(sdf, older), ride = buildRide(older), spotter = buildSpotter({ sdf, swim, fish, jellies, scenery, mermaid }); scene.add(trail.mesh, friend.group, ride.group);
 
@@ -64,8 +64,12 @@ async function main() {
   player.on.connected = h => { jotDown(`${h.src.handedness} ${h.src.hand ? 'bare hand' : 'controller'} seen`); if (h.src.handedness === 'left') h.grip.add(wrist.m); else h.ray.add(lamp); lamp.visible = !player.hands.some(q => q.src?.hand); };
 
   let zone = -1, found = 0, started = false, finale = 0, titleT = -1, glow = 1, wristT = 0, breathT = 0, birdT = 2, wasAir = false, adapted = false, breathIn = false, whaleT = 40, t = +(params.get('t') || 0);
+  // The names of the places are painted and sent to the headset before the dive: doing it on arrival held up a frame or two each time.
+  const signs = new Map();
+  function sign(big, small, tex = title.t) { const { x, c } = title; x.clearRect(0,0,c.width,c.height); x.textAlign = 'center'; x.shadowColor = 'rgba(0,20,35,.9)'; x.shadowBlur = 26; x.fillStyle = '#f2fbff'; x.font = '400 104px Georgia, serif'; x.fillText(big,c.width/2,170); x.fillStyle = '#a9dbe6'; x.font = '400 40px system-ui, sans-serif'; x.fillText(small,c.width/2,250); tex.needsUpdate = true; }
+  function paintSign(z) { const t = new THREE.CanvasTexture(title.c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; sign(z.name,z.line,t); renderer.initTexture(t); signs.set(z.name+z.line,t); }
   function say(big, small) {
-    const { x, c, t: tex, m } = title; x.clearRect(0,0,c.width,c.height); x.textAlign = 'center'; x.shadowColor = 'rgba(0,20,35,.9)'; x.shadowBlur = 26; x.fillStyle = '#f2fbff'; x.font = '400 104px Georgia, serif'; x.fillText(big,c.width/2,170); x.fillStyle = '#a9dbe6'; x.font = '400 40px system-ui, sans-serif'; x.fillText(small,c.width/2,250); tex.needsUpdate = true; titleT = 0;
+    const { m } = title, ready = signs.get(big+small); if (!ready) sign(big,small); m.material.map = ready ?? title.t; titleT = 0;
     player.rig.add(m); rigPlace(m,2.6,-.2); $('zone').textContent = big; $('line').textContent = small; $('caption').classList.add('show'); clearTimeout(say.h); say.h = setTimeout(() => $('caption').classList.remove('show'),6500);
   }
   const hud = () => { $('count').textContent = `${found} of ${pearls.items.length} pearls`; $('depth').textContent = `${Math.max(0,-player.head.y).toFixed(0)} m deep`; $('mode').textContent = player.ride ? 'Riding the manta' : player.drift ? 'Drifting with the current' : ''; };
@@ -172,6 +176,13 @@ async function main() {
   const inView = m => m.parent && m.getWorldPosition(Vt).sub(player.head).normalize().dot(player.fwd) > .7;      // repainting costs a frame, so only while it can be seen
   const paints = () => wrist.t.version+title.t.version+slip.t.version+menu.mesh.material.map.version+book.mesh.material.map.version; let painted = 0; const repaints = () => { const now = paints(), n = now-painted; painted = now; return `${n} panel repaints`; };
   const crowd = () => { let f = 0, a = 0; for (const o of fish.children) if (o.visible && o.userData.school) f += o.geometry.instanceCount; for (const s of swim.list) if (s.m.visible) a++; return `${f} fish and ${a} large animals in range`; };
+  // On the start screen, everything in the game is drawn once, a few pieces a frame, under the picture you see (the app's lobby does the same): the headset then has it all before the dive.
+  let prep = null; const painting = ZONES.slice();
+  function prepare() {
+    if (painting.length) { paintSign(painting.shift()); return; } if (!prep) { if (loads.done < loads.asked) return; prep = []; for (const k of [0,1]) scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) { const g = (o.userData.lod ?? [o.geometry])[k]; if (g && Object.keys(g.attributes).length) prep.push([o,g]); } }); }
+    if (!prep.length) return; const now = new Map(prep.splice(0,4)), was = []; scene.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine)) { if (!o.visible) { was.push([o,false,o.frustumCulled,null]); o.visible = true; } return; } was.push([o,o.visible,o.frustumCulled,o.geometry]); o.visible = now.has(o); if (o.visible) { o.geometry = now.get(o); o.frustumCulled = false; } });
+    renderer.render(scene,camera); for (const [o,v,f,g] of was) { o.visible = v; o.frustumCulled = f; if (g) o.geometry = g; }
+  }
   function frame(now) { const t0 = performance.now();
     if (renderer.xr.isPresenting && away(renderer.xr.getSession())) { tick(Math.max(0,(now-last)/1000),0,renderer.xr.getSession().frameRate || 72,() => `behind the Meta menu, ${where()}`); last = now; seen = missed = span = warm = real = 0; renderer.render(scene,camera); return; }
     // Step by whole display refreshes on the headset's own clock. Timing from when this code happens to run
@@ -200,11 +211,11 @@ async function main() {
     vig.u.value = xr ? player.artificial*.75 : 0; vig.mesh.visible = xr && vig.u.value > .03;
     renderer.getDrawingBufferSize(rs); const eye = xr ? renderer.xr.getCamera().cameras[0] : null; POINT_SCALE.value = eye ? eye.viewport.w*.5*eye.projectionMatrix.elements[5] : rs.y*.5*camera.projectionMatrix.elements[5];
     // Judge two seconds at a time. More than 3% of refreshes missed twice running, or 10% once, and detail drops a level. One long stall counts as at most 3.
-    // Twenty smooth seconds bring a level back. If that turns out too much, it drops again and waits twice as long before the next try. Pages held open don't count.
-    if (xr && started && !reading() && raw < .5 && (warm += raw) > 4) { seen++; missed += Math.min(3, beats-1); span += raw; real += elapsed; if (span > 2) { fps = Math.round(seen/real); const lost = missed/(seen+missed); seen = missed = span = real = 0; rough = lost > .03 ? rough+1 : 0; calm = lost <= .02 ? calm+1 : 0;
+    // Twenty smooth seconds bring a level back; so-so ones in between neither count nor start it over. If that turns out too much, it drops again and waits twice as long before the next try. Pages held open don't count.
+    if (xr && started && !reading() && raw < .5 && (warm += raw) > 4) { seen++; missed += Math.min(3, beats-1); span += raw; real += elapsed; if (span > 2) { fps = Math.round(seen/real); const lost = missed/(seen+missed); seen = missed = span = real = 0; rough = lost > .03 ? rough+1 : 0; calm = lost <= .02 ? calm+1 : lost <= .04 ? calm : 0;
       if ((rough > 1 || lost > .1) && level < LEVELS.length-1) { if (t-raised < 60) need = Math.min(160,need*2); jotDown(`detail lowered to ${LEVELS.length-1-level}/${LEVELS.length}, ${Math.round(lost*100)}% missed: ${where()}`); setLevel(level+1); warm = 2.5; rough = calm = 0; }
       else if (calm >= need && level > best0) { setLevel(level-1); raised = t; calm = 0; warm = 2.5; jotDown(`detail raised to ${LEVELS.length-level}/${LEVELS.length}`); } } }
-    renderer.render(scene,camera); if (started && xr) tick(elapsed,performance.now()-t0,hz,() => `${doing()}, ${where()}, ${repaints()}`);
+    if (!started && !lobby) prepare(); const guest = started && mermaid.unseen(); renderer.render(scene,camera); if (guest) mermaid.mesh.visible = false; if (started && xr) tick(elapsed,performance.now()-t0,hz,() => `${doing()}, ${where()}, ${repaints()}`);
   }
   renderer.compile(scene,camera); player.setDrift(true);
   if (params.has('pos')) { player.drift = false; player.head.set(...params.get('pos').split(',').map(Number)); [player.yaw,player.pitch] = (params.get('look') || '0,0').split(',').map(Number); if (params.has('dark')) player.torch = false; begin(); }
@@ -220,7 +231,7 @@ async function main() {
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
   }
   vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',kit); dive(s); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) await s.updateTargetFrameRate(72).catch(() => {}); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };
-  window.__game = { step: frame, lobby, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, menu, showMenu, rest, meet, showBook, friend, ride, trail, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
-  if (lobby) { jotDown('cave built'); await lobby.fill(scene,loads); jotDown('ready to begin'); const s = await lobby.ready(); if (s) { player.adopt(); dive(s); } renderer.setAnimationLoop(frame); }
+  window.__game = { step: frame, get prepared() { return !painting.length && !!prep && !prep.length; }, signs, lobby, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, menu, showMenu, rest, meet, showBook, friend, ride, trail, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
+  if (lobby) { jotDown('cave built'); while (painting.length) { paintSign(painting.shift()); await new Promise(r => setTimeout(r,40)); } await lobby.fill(scene,loads); jotDown('ready to begin'); const s = await lobby.ready(); if (s) { player.adopt(); dive(s); } renderer.setAnimationLoop(frame); }
 }
 main().catch(e => { console.error(e); $('error').textContent = e.message; document.body.classList.add('failed'); });

@@ -213,6 +213,9 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | The first mermaid is loaded before the dive and each later one is handed to the headset while nobody is about, so she no longer arrives with a hitch; detail recovers a little sooner |
+| Dec 28, 2026 | The sound keeps a tenth of a second in hand, against crackling when the headset is busy, as when recording video |
+| Dec 28, 2026 | No more hitch on entering a place: the start screen prepares the whole game ahead (`prepare` in `src/main.js`), as the app's lobby does, now including the rock itself, and the place names are painted before the dive |
 | Dec 28, 2026 | The glyphs on the temple's ring gate lie on the stone and show whole; before, bits of them hung in front of it as pale triangles |
 | Dec 28, 2026 | The music fades out and stops behind the Meta menu, after leaving VR and while the page is hidden, instead of crackling on; it fades back in on return |
 | Dec 28, 2026 | A late frame while swimming: which rock each thing stands near is worked out once, not at every few metres; crabs, starfish and anemones shrink away before they are left out |
