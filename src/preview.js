@@ -7,10 +7,12 @@ import { material } from './shaders.js';
 const GATES = [{ to: 'the Cathedral', c: [5.5,-23.5,-27.5], n: [7,3,-11] }, { to: "Ocean's Edge", c: [10,-21.5,32], n: [8,-5,16] }];
 const STOP = -1.7, SIGN = -.35, WIDE = 8;               // metres along the way out: where you stop, and where the sign hangs; WIDE is more than the tunnels measure
 const LOOP = [[0,-10,6],[7,-11,4],[8,-13,-4],[2,-15,-8],[-6,-14,-7],[-8,-12,1],[-5,-10,7]];      // the drift stays inside while the rest is closed
-const SAVE = 'preview-open', LONG = 4, W = 1000, H = 860, SIZE = [1,.86], INK = '#f2fbff', SOFT = '#a9dbe6', PEARL = '#ffd48a';
-// Only a fingerprint of the family code is kept here. That hides it from a glance, not from someone who tries every number: anything checked in the browser can be got around.
-const CODE = '6a473753b0ffef10487b1347ffa48ed270440e7cd528ebd8ea33e3e90cc18146';
-const fingerprint = async s => [...new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(`blue-hollow:${s}`)))].map(b => b.toString(16).padStart(2,'0')).join('');
+const SAVE = 'preview-open', LONG = 6, W = 1000, H = 860, SIZE = [1,.86], INK = '#f2fbff', SOFT = '#a9dbe6', PEARL = '#ffd48a';
+// Family codes are checked by a small service, never in here. A right code brings back a random pass, which this headset keeps in place of the code.
+// ?codes= points a local copy of the game at a stand-in service, for tools/dev/preview.cjs.
+const SERVICE = (location.hostname === 'localhost' && new URLSearchParams(location.search).get('codes')) || 'https://foxhollow.games/unlock';
+// Asks the service. Only a proper answer counts; anything else (offline, too slow, out of order) is {}, which never says "wrong" and never takes anything away from anyone.
+const ask = (what, body) => fetch(`${SERVICE}/${what}`,{ method: 'POST', credentials: 'omit', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ game: 'blue-hollow', ...body }), signal: AbortSignal.timeout(8000) }).then(async r => r.status === 200 ? await r.json() ?? {} : { many: r.status === 429 }).catch(() => ({}));
 
 const KEYS = ['1','2','3','4','5','6','7','8','9','back','0','rub'].map((id,i) => ({ id, x: 224+i%3*190, y: 288+(i/3|0)*132, w: 172, h: 116, label: { back: 'Back', rub: '\u232b' }[id] ?? id, font: id === 'back' ? 38 : 54 }));
 const PAGES = {
@@ -18,7 +20,9 @@ const PAGES = {
     { id: 'buy', x: 150, y: 390, w: 700, h: 150, label: 'Open them all for $2.99', font: 50, gold: true, small: 'Pay once. No ads, nothing more to buy.' }, { id: 'code', x: 150, y: 640, w: 335, h: 96, label: 'I have a code', font: 36 }, { id: 'close', x: 515, y: 640, w: 335, h: 96, label: 'Not now', font: 36 }] },
   buy: { title: 'This is only a test', lines: ['In the store, Meta\u2019s own payment page','would open here. Nothing is charged.'], tag: true, keys: [
     { id: 'paid', x: 150, y: 420, w: 700, h: 150, label: 'Pretend to pay $2.99', font: 50, gold: true }, { id: 'back', x: 332, y: 640, w: 335, h: 96, label: 'Back', font: 36 }] },
-  code: { title: 'Enter your code', lines: [], keys: KEYS }, wrong: { title: 'Not that one. Try again', lines: [], keys: KEYS },
+  code: { title: 'Enter your code', lines: [], keys: KEYS }, wrong: { title: 'Not that one. Try again', lines: [], keys: KEYS }, busy: { title: 'One moment', lines: ['Checking your code.'], keys: [] },
+  later: { title: 'Please try again later', lines: ['We can\u2019t check codes just now.','Nothing is wrong with yours.'], keys: [{ id: 'code', x: 150, y: 450, w: 335, h: 96, label: 'Try again', font: 36 }, { id: 'back', x: 515, y: 450, w: 335, h: 96, label: 'Back', font: 36 }] },
+  many: { title: 'Too many tries', lines: ['Please try again a little later.'], keys: [{ id: 'back', x: 332, y: 450, w: 335, h: 96, label: 'Back', font: 36 }] },
   done: { title: 'The caves are open', lines: ['Swim on whenever you like.','This headset will remember.'], keys: [] },
 };
 
@@ -30,9 +34,10 @@ function paint({ title, lines, keys, tag }) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-export function buildPreview({ scene, camera, renderer, player, note, cheer }) {
+export function buildPreview({ scene, camera, renderer, player, note, cheer, diving }) {
   const V = () => new THREE.Vector3(), whole = { curve: player.curve, len: player.len }, loop = new THREE.CatmullRomCurve3(LOOP.map(p => new THREE.Vector3(...p)),true,'centripetal'), short = { curve: loop, len: loop.getLength() };
-  let open = false; try { open = localStorage.getItem(SAVE) === '1'; } catch { /* private browsing: not remembered */ }
+  let kept = null; try { kept = JSON.parse(localStorage.getItem(SAVE)); } catch { /* private browsing: not remembered */ }
+  let open = !!(kept?.paid || kept?.pass);              // { paid: true } after the pretend payment, { pass } after a code
 
   // ---------- the ways out: a wreath of light floating just off the rock, clear in the middle so you see what lies beyond ----------
   // How strong it is at each point comes from the distance to rock, so it never ends in a hard edge; pieces with no light in them are left out.
@@ -66,13 +71,17 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer }) {
   const rim = () => { for (const m of rims.values()) m.visible = false; const k = PAGES[page].keys.find(k => k.id === hover); if (k) { const m = rims.get(k.w+'x'+k.h); put(m,k.x+k.w/2,k.y+k.h/2); m.visible = true; } };
   const count = () => beads.forEach((m,i) => { m.visible = page === 'code' || page === 'wrong'; m.material = i < typed.length ? full : hollow; });
   function turnTo(name) { page = name; hover = null; if (name !== 'wrong') typed = ''; sheet.material.map = maps[name]; rim(); count(); }
-  function set(now) { open = now; try { now ? localStorage.setItem(SAVE,'1') : localStorage.removeItem(SAVE); } catch { /* not remembered */ } Object.assign(player,now ? whole : short); if (player.drift) player.setDrift(true,player.ride); again.hidden = !now; }
-  function unlock(how) { set(true); left = 3.5; turnTo('done'); cheer(); note(`preview: opened with ${how}`); }
-  async function tryCode(s) { const ok = await fingerprint(s).catch(() => '') === CODE; if (open || typed !== s) return; if (ok) unlock('the code'); else { note('preview: wrong code'); typed = ''; turnTo('wrong'); } }
+  const keep = what => { try { what ? localStorage.setItem(SAVE,JSON.stringify(what)) : localStorage.removeItem(SAVE); } catch { /* not remembered */ } };
+  function set(now) { open = now; Object.assign(player,now ? whole : short); if (player.drift) player.setDrift(true,player.ride); again.hidden = !now; }
+  function unlock(how, what) { keep(what); set(true); left = 3.5; turnTo('done'); cheer(); note(`preview: opened with ${how}`); }
+  async function tryCode(code) { turnTo('busy'); const a = await ask('code',{ code }); if (open) return;
+    if (a.open === true && a.pass) { unlock('a code',{ pass: a.pass }); return; } const now = a.open === false ? 'wrong' : a.many ? 'many' : 'later'; note(`preview: code not accepted (${now})`); if (page === 'busy') turnTo(now); }
+  // Shows the pass once per visit, while everything loads, and waits for nothing. Only a clear "blocked" ends it, and never during a dive: then it counts from the next visit. What was paid for is not touched.
+  if (kept?.pass) ask('pass',{ pass: kept.pass }).then(a => { if (a.pass !== 'blocked') return; note('preview: this pass was blocked'); keep(kept.paid ? { paid: true } : null); if (!kept.paid && !diving()) set(false); });
   function point(px, py) { const h = px === null || !ready() ? null : PAGES[page].keys.find(k => px >= k.x && px <= k.x+k.w && py >= k.y && py <= k.y+k.h)?.id ?? null; if (h !== hover) { hover = h; rim(); } return h; }
   function press(what) {                             // as in the menu: returns 'close' when the sign should be put away
     if (!what || !ready()) return null; if (what === 'close') return what;
-    if (what === 'buy' || what === 'code') turnTo(what); else if (what === 'back') turnTo('offer'); else if (what === 'paid') unlock('the pretend payment');
+    if (what === 'buy' || what === 'code') turnTo(what); else if (what === 'back') turnTo('offer'); else if (what === 'paid') unlock('the pretend payment',{ paid: true });
     else if (what === 'rub') { typed = typed.slice(0,-1); count(); } else if (typed.length < LONG) { typed += what; count(); if (typed.length === LONG) tryCode(typed); } return what; }
   const dismiss = () => { sent = true; hover = null; rim(); note('preview: not now'); };
 
@@ -94,7 +103,7 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer }) {
   // ---------- without a headset: the mouse, and the start screen ----------
   const el = renderer.domElement, ray = new THREE.Raycaster(); let down = null; const spot = e => { if (renderer.xr.isPresenting || !ready()) return null; ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera); const hit = ray.intersectObject(sheet,false)[0]; return hit ? point(hit.uv.x*W,(1-hit.uv.y)*H) : point(null); };
   el.addEventListener('pointerdown',e => { down = [e.clientX,e.clientY]; }); el.addEventListener('pointermove',e => { el.style.cursor = spot(e) ? 'pointer' : ''; }); el.addEventListener('click',e => { if (down && Math.hypot(e.clientX-down[0],e.clientY-down[1]) < 6 && press(spot(e)) === 'close') dismiss(); });
-  const again = document.createElement('button'); again.id = 'relock'; again.textContent = 'Test: close the caves again'; again.onclick = () => { set(false); turnTo('offer'); }; document.querySelector('.go').append(again);
+  const again = document.createElement('button'); again.id = 'relock'; again.textContent = 'Test: close the caves again'; again.onclick = () => { keep(null); set(false); turnTo('offer'); }; document.querySelector('.go').append(again);
   set(open); turnTo('offer');
   return { mesh, dot, W, H, size: SIZE, point, press, dismiss, update, limit, gates, get open() { return ready(); }, get unlocked() { return open; }, get page() { return page; }, get alpha() { return alpha; }, PAGES };
 }

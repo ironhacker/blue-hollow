@@ -1,5 +1,5 @@
 {
- "news": "Updated Dec 29, 2:28 PM: small fixes behind the scenes",
+ "news": "Updated Dec 29, 2:36 PM: small fixes behind the scenes",
  "files": {
   "src/app.js": "3f3e17d800",
   "src/audio.js": "1a15dda6f6",
@@ -12,12 +12,12 @@
   "src/friends.js": "714695ad8d",
   "src/lobby.js": "13bd03b541",
   "src/log.js": "a3823ca6c6",
-  "src/main.js": "8a77c3794a",
+  "src/main.js": "8569b7963d",
   "src/menu.js": "4117138ad5",
   "src/mermaids.js": "3fd80fe62b",
   "src/models.js": "5f51547385",
   "src/player.js": "1d01100701",
-  "src/preview.js": "1806c1d29d",
+  "src/preview.js": "d73370edf6",
   "src/scenery.js": "d1bd7166ea",
   "src/shaders.js": "2d57d972e3",
   "src/textures.js": "8fc7b7bfab",

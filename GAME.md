@@ -180,7 +180,9 @@ An idea being tried, not decided: in the store app The Sunwell is free and one p
 - No payment is made: the $2.99 button is a pretend one, and says so. Real payment would go through Meta and is not built.
 - The Sunwell has two ways out, to the Cathedral and to Ocean's Edge. Each slows you to a stop where you can see what lies beyond, marked by a wreath of light. The drift circles inside The Sunwell until the caves are open.
 - No nagging: the sign shows only at a way out and while you face it. "Not now", or turning back, puts it away.
-- A four-digit family code also opens the caves, remembered on that headset (`preview-open`). Only its fingerprint is in the code, and the code itself must never be written here. Anyone determined can get round it, so it is a convenience, not a lock. To change it, replace `CODE` in `src/preview.js` with the SHA-256 of `blue-hollow:` followed by the new number.
+- A six-digit family code also opens the caves. Codes are checked by a small service on foxhollow.games (`SERVICE` in `src/preview.js`), so none is written in the game, and none may ever be written here. A right code brings back a pass, which that headset keeps (`preview-open`) in place of the code.
+- The pass is shown to the service once per visit, in the background. Only a clear "blocked" ends the unlock, and never during a dive. If the service or the internet is down, an open game stays open, and a new code gets "try again later". The service allows only a few tries, so tests use a stand-in.
+- The caves themselves are public files, so this is a convenience, not a lock.
 - Once open, "Test: close the caves again" appears on the start screen.
 - Check it with `tools/dev/preview.cjs`, which also makes sure there is no other way out.
 
@@ -227,6 +229,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 29, 2026 | The preview's family code has six digits and is checked by a service, no longer in the game |
 | Dec 29, 2026 | The preview's button outlines and code beads are sent to the headset before the dive, not when first shown |
 | Dec 29, 2026 | A try-out of a free preview, only with `?preview` on the test site: The Sunwell is free to swim, with a sign at its two ways out, a pretend $2.99 button and a family code. The normal game is unchanged |
 | Dec 29, 2026 | Rule: nothing near the diver may change at once; far off, in the haze, is fine. Fish now come and go only beyond about 12 m (clownfish 8 m) and shrink away one by one; sunbeams and specks fade when the detail level changes, and Quest 2 keeps all its grass; turtles change shape at 28 m. The Enter VR button waits until everything has been drawn once: going in sooner sent the rest to the headset during the dive, each piece with a hitch. A frame over 25 ms is noted in the running notes with what was new in it |
