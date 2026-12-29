@@ -12,7 +12,7 @@ import { Player } from './player.js';
 import { buildHiddenCaves } from './caves.js';
 import { buildBook, buildSpotter, CREATURES, TREASURES, TORCHES } from './book.js';
 import { buildTrail, buildDolphinFriend, buildRide } from './friends.js';
-import { APP, openApp } from './app.js';
+import { APP, openApp, draw, doubled } from './app.js';
 import { buildMenu } from './menu.js';
 import { note as jotDown, tick, keepLog } from './log.js';
 import { beats as beatClock } from './clock.js';
@@ -219,11 +219,11 @@ async function main() {
     if (xr && started && !reading() && raw < .5 && (warm += raw) > 4) { seen++; missed += Math.min(3, beats-1); span += raw; real += elapsed; if (span > 2) { fps = Math.round(seen/real); const lost = missed/(seen+missed); seen = missed = span = real = 0; rough = lost > .03 ? rough+1 : 0; calm = lost <= .02 ? calm+1 : lost <= .04 ? calm : 0;
       if ((rough > 1 || lost > .1) && level < LEVELS.length-1) { if (t-raised < 60) need = Math.min(160,need*2); jotDown(`detail lowered to ${LEVELS.length-1-level}/${LEVELS.length}, ${Math.round(lost*100)}% missed: ${where()}`); setLevel(level+1); warm = 2.5; rough = calm = 0; }
       else if (calm >= need && level > best0) { setLevel(level-1); raised = t; calm = 0; warm = 2.5; jotDown(`detail raised to ${LEVELS.length-level}/${LEVELS.length}`); } } }
-    if (!started && !lobby) prepare(); const guest = started && mermaid.unseen(); renderer.render(scene,camera); if (guest) mermaid.mesh.visible = false; if (started && xr) tick(elapsed,performance.now()-t0,hz,() => `${doing()}, ${where()}, ${repaints()}`);
+    if (!started && !lobby) prepare(); const guest = started && mermaid.unseen(); renderer.render(scene,camera); if (guest) mermaid.mesh.visible = false; if (started && xr) tick(elapsed,performance.now()-t0,hz,() => { const n = doubled.n; doubled.n = 0; return `${doing()}, ${where()}, ${repaints()}${n ? `, ${n} page frames left out` : ''}`; });
   }
   renderer.compile(scene,camera); player.setDrift(true);
   if (params.has('pos')) { player.drift = false; player.head.set(...params.get('pos').split(',').map(Number)); [player.yaw,player.pitch] = (params.get('look') || '0,0').split(',').map(Number); if (params.has('dark')) player.torch = false; begin(); }
-  if (!lobby) renderer.setAnimationLoop(frame); document.body.classList.add('ready');
+  if (!lobby) draw(renderer,frame); document.body.classList.add('ready');
 
   $('swim').onclick = () => { begin(); player.setDrift(false); }; $('tour').onclick = () => { if (hidden()) player.on.recentre(); begin(); player.setDrift(true); hud(); };
   const vr = $('vr'), ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
@@ -237,6 +237,6 @@ async function main() {
   }
   vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',kit); dive(s); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) await s.updateTargetFrameRate(72).catch(() => {}); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };
   window.__game = { step: frame, get prepared() { return !painting.length && !!prep && !prep.length; }, signs, lobby, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, menu, showMenu, rest, meet, showBook, friend, ride, trail, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
-  if (lobby) { jotDown('cave built'); while (painting.length) { paintSign(painting.shift()); await new Promise(r => setTimeout(r,40)); } await lobby.fill(scene,loads); jotDown('ready to begin'); const s = await lobby.ready(); if (s) { player.adopt(); dive(s); } renderer.setAnimationLoop(frame); }
+  if (lobby) { jotDown('cave built'); while (painting.length) { paintSign(painting.shift()); await new Promise(r => setTimeout(r,40)); } await lobby.fill(scene,loads); jotDown('ready to begin'); const s = await lobby.ready(); if (s) { player.adopt(); dive(s); } draw(renderer,frame); }
 }
 main().catch(e => { console.error(e); $('error').textContent = e.message; document.body.classList.add('failed'); });

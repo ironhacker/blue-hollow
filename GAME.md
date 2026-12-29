@@ -214,6 +214,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | The installed app drew everything twice, for the headset and for the page behind it, which made it jerky at a shown 120 frames per second. What is drawn now goes through `draw` in `src/app.js`; never call `renderer.setAnimationLoop` during VR |
 | Dec 28, 2026 | From a full lap on Quest 2: plants no longer grow up as you approach (each is drawn as far as its size can be seen, `REACH` in `src/scenery.js`); a third, simpler coral shape from about 8 m (`reef-*-low.dat`, made by `coral-far.mjs`) and smaller coral blocks, about a fifth fewer triangles at the heaviest place; a change of detail moves the edge of sight slowly; `tools/dev/load-lite.cjs` counts triangles |
 | Dec 28, 2026 | A four-character version, printed by `npm run stamp`, shows on the start screen, on the Controls page of the menu inside the game and in the notes |
 | Dec 28, 2026 | The first mermaid is loaded before the dive and each later one is handed to the headset while nobody is about, so she no longer arrives with a hitch; detail recovers a little sooner |

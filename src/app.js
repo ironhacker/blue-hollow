@@ -11,6 +11,12 @@ function preview() {
   return new Promise(done => { vr.onclick = () => { vr.onclick = null; navigator.xr.requestSession('immersive-vr',KIT).catch(() => null).then(s => { rest.forEach(b => { b.hidden = false; }); vr.disabled = true; done(s); }); }; });
 }
 
+// What is drawn each frame: the lobby first, then the game. three.js is told only once, before VR opens: told again during VR, it also starts the page's own clock,
+// and the installed app then drew everything twice, for the headset and for the page behind it. Whatever the page's clock still sends during VR is left out.
+let shown = null, told = false; export const doubled = { n: 0 };
+export function draw(renderer, f) {
+  shown = f; if (told) return; told = true; renderer.setAnimationLoop((now, xrFrame) => { if (renderer.xr.isPresenting && !xrFrame) { doubled.n++; return; } shown?.(now); }); }
+
 export async function openApp(renderer) {
   // index.html asked for VR the moment the page opened, because opening the app counts as the press VR needs only briefly
   const session = await window.vrAsked ?? (TEST && await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false) ? await preview() : null); if (!session || session.over) return null;
@@ -18,8 +24,8 @@ export async function openApp(renderer) {
   let ended = false, go; const over = new Promise(r => session.addEventListener('end',() => { ended = true; go?.(null); r(); }));
   const hands = [0,1].map(i => renderer.xr.getController(i)); for (const h of hands) { h.addEventListener('connected',e => { h.userData.src = e.data; }); h.addEventListener('disconnected',() => { h.userData.src = null; }); }
 
-  const lobby = buildLobby(); renderer.setAnimationLoop(now => lobby.frame(now,renderer));
-  try { await renderer.xr.setSession(session); } catch { renderer.setAnimationLoop(null); await session.end().catch(() => {}); return null; }
+  const lobby = buildLobby(); draw(renderer,now => lobby.frame(now,renderer));
+  try { await renderer.xr.setSession(session); } catch { draw(renderer,null); await session.end().catch(() => {}); return null; }
   renderer.xr.getReferenceSpace()?.addEventListener('reset',lobby.place);      // recentred: bring the page round in front again
   if (session.supportedFrameRates?.includes?.(72)) session.updateTargetFrameRate(72).catch(() => {});
   return {
