@@ -14,6 +14,7 @@ import { buildBook, buildSpotter, CREATURES, TREASURES, TORCHES } from './book.j
 import { buildTrail, buildDolphinFriend, buildRide } from './friends.js';
 import { APP, openApp, draw, doubled } from './app.js';
 import { buildMenu } from './menu.js';
+import { buildTouch } from './touch.js';
 import { note as jotDown, tick, keepLog } from './log.js';
 import { beats as beatClock } from './clock.js';
 import * as audio from './audio.js';
@@ -35,7 +36,8 @@ const LEVELS = [
 ];
 const PREVIEW = params.has('preview') && location.hostname !== 'foxhollow.games';      // a try-out for the test site only: see src/preview.js
 const handed = PREVIEW && location.hash.match(/^#code=([\d\s-]{6,20})$/)?.[1]; if (handed) history.replaceState(null,'',location.pathname+location.search);      // a code brought back from the payment page leaves the address at once
-const older = /Quest( 2| Pro)?[;)]/.test(navigator.userAgent) || params.has('lite');   // Quest, Quest 2, Quest Pro
+const PHONE = !/Quest|OculusBrowser/.test(navigator.userAgent) && (/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && !params.has('full');      // an iPad calls itself a Mac
+const older = /Quest( 2| Pro)?[;)]/.test(navigator.userAgent) || params.has('lite') || PHONE;   // Quest, Quest 2, Quest Pro, and phones
 const floor = older ? 2 : 0; let level = Math.min(LEVELS.length-1, Math.max(floor, +(params.get('q') ?? floor) || 0));
 renderer.xr.setFramebufferScaleFactor(older ? .85 : 1);
 
@@ -128,7 +130,7 @@ async function main() {
     if (noteT <= 0 && notes.length && titleT < 0) { const s = notes.shift(); noteT = 3.8; const { x, c, t: tex } = slip; x.clearRect(0,0,c.width,c.height); x.fillStyle = 'rgba(3,32,45,.88)'; x.beginPath(); x.roundRect(4,30,c.width-8,c.height-60,60); x.fill(); x.strokeStyle = '#ffd48a'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#f2fbff'; x.textAlign = 'center'; x.font = '500 40px system-ui, sans-serif'; x.fillText(s,c.width/2,c.height/2+14); tex.needsUpdate = true; if (xr) rigPlace(slip.m,1.5,.42); $('toast').textContent = s; }
     if (noteT > 0) noteT -= dt; const a = Math.max(0,Math.min(1,noteT*2,(3.8-noteT)*3)); slip.m.material.opacity = a; slip.m.visible = xr && a > 0; if (slip.m.visible) keepFacing(slip.m,1.5,.42,dt); $('toast').classList.toggle('show',noteT > .4 && !xr);
   }
-  const gate = PREVIEW ? (await import('./preview.js')).buildPreview({ scene, camera, renderer, player, note: jotDown, cheer() { audio.sparkle(); buzz(.5); }, diving: () => started, handed }) : null;
+  const gate = PREVIEW ? (await import('./preview.js')).buildPreview({ scene, camera, renderer, player, note: jotDown, cheer() { audio.sparkle(); buzz(.5); }, diving: () => started, handed, tell }) : null;
   const LIGHT = new THREE.Color(), WHITE = new THREE.Color(1,1,1);
   function treasures(dt, xr) {
     const rgb = life.best >= TREASURES[0].pearls ? TORCHES[life.torch] : TORCHES[0]; if (rgb) LIGHT.setRGB(...rgb); else LIGHT.setHSL(t*.06%1,.85,.72); U.uTorchCol.value.set(LIGHT.r,LIGHT.g,LIGHT.b);
@@ -237,12 +239,14 @@ async function main() {
   if (!lobby) draw(renderer,frame); document.body.classList.add('ready');
 
   $('swim').onclick = () => { begin(); player.setDrift(false); }; $('tour').onclick = () => { if (hidden()) player.on.recentre(); begin(); player.setDrift(true); hud(); };
+  const touch = buildTouch({ player, canvas: renderer.domElement, state: () => ({ drift: player.drift, torch: player.torch }), hello: () => tell('Push the round pad to swim. Drag to look'), act(what) { if (what === 'start') { touch.letGo(); showBook(false); document.body.classList.remove('playing'); sound(); tally(); } else player.on[what](); } });
+  for (const id of ['swim','tour']) $(id).addEventListener('click',() => touch.greet());
   const vr = $('vr'), ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
   if (ok) { const ask = performance.now(), wait = () => { if (window.__game.prepared || performance.now()-ask > 25000) { vr.disabled = false; vr.textContent = 'Enter VR'; } else setTimeout(wait,100); }; vr.textContent = 'Getting the caves ready\u2026'; setTimeout(wait,0); }      // entering sooner means pieces reach the headset during the dive, each with a hitch
   else { vr.hidden = true; $('novr').hidden = false; }
   const kit = { optionalFeatures: ['local-floor','hand-tracking'] };
   function dive(s) {                                  // begin at the Sunwell, in a VR session
-    jotDown(`version ${window.gameVersion}, ${window.__game?.prepared || lobby ? 'all' : 'not all'} prepared, began in the ${lobby ? 'app' : 'browser'}, ${older ? 'Quest 2 or Pro' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); const pool = params.get('caves') === 'pool'; player.head.set(...(pool ? [18,1.2,93] : [0,-7,11])); player.vel.set(0,0,0); player.yaw = pool ? .79 : 0;      // ?caves=pool: straight to the hidden caves' way in
+    jotDown(`version ${window.gameVersion}, ${window.__game?.prepared || lobby ? 'all' : 'not all'} prepared, began in the ${lobby ? 'app' : 'browser'}, ${older ? 'lighter' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); const pool = params.get('caves') === 'pool'; player.head.set(...(pool ? [18,1.2,93] : [0,-7,11])); player.vel.set(0,0,0); player.yaw = pool ? .79 : 0;      // ?caves=pool: straight to the hidden caves' way in
     player.place = true; vrNow = s; begin();
     s.addEventListener('visibilitychange',() => { pause(s.visibilityState !== 'visible'); sound(); }); s.addEventListener('end',() => { vrNow = null; pause(false); document.body.classList.remove('playing'); sound(); showBook(false); showMenu(false); tally(); jotDown('left VR'); keepLog(); });
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press

@@ -13,7 +13,7 @@ function slideFlow(head, out) {
 }
 export class Player {
   constructor(renderer, scene, camera, sdf) {
-    Object.assign(this, { renderer, camera, sdf, vel: V(), flow: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, settle: 0, turnMax: 1.22, snap: localStorage.getItem('turn') === 'snap' });
+    Object.assign(this, { renderer, camera, sdf, vel: V(), flow: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, stick: { x: 0, y: 0 }, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, settle: 0, turnMax: 1.22, snap: localStorage.getItem('turn') === 'snap' });
     this.rig = new THREE.Group(); this.rig.add(camera); scene.add(this.rig); camera.rotation.order = this.rig.rotation.order = 'YXZ';   // so rotation.y is the whole turn, not just up to 90 degrees either way
    
     this.curve = new THREE.CatmullRomCurve3(ROUTE.map(p => new THREE.Vector3(p[0],p[1],p[2])), true, 'centripetal'); this.curve.arcLengthDivisions = 600; this.len = this.curve.getLength(); this.u = 0;
@@ -21,11 +21,11 @@ export class Player {
       c.addEventListener('connected', e => { s.src = e.data; s.fresh = true; this.on.connected?.(s); }); c.addEventListener('disconnected', () => { s.src = null; s.select = s.squeeze = false; });
       for (const k of ['select','squeeze']) { c.addEventListener(k+'start', () => { s[k] = true; }); c.addEventListener(k+'end', () => { s[k] = false; }); } return s; });
     renderer.xr.addEventListener('sessionstart', () => { this.place = true; this.rig.rotation.y = this.yaw; this.watchRecentre(); }); renderer.xr.addEventListener('sessionend', () => { this.yaw = this.rig.rotation.y; this.rig.rotation.y = 0; this.pitch = 0; });
-    const el = renderer.domElement; let drag = null;
+    const el = renderer.domElement; let drag = null, finger = null;
     addEventListener('keydown', e => { if (e.repeat || e.ctrlKey || e.metaKey) return; this.keys[e.code] = true; const f = { KeyF: 'torch', KeyT: 'drift', KeyM: 'mute', KeyB: 'book' }[e.code]; if (f) this.on[f]?.(); if (/^(Space|Arrow)/.test(e.code) && this.active) e.preventDefault(); });
     addEventListener('keyup', e => { this.keys[e.code] = false; }); addEventListener('blur', () => { this.keys = {}; });
-    el.addEventListener('pointerdown', e => { drag = [e.clientX,e.clientY]; el.setPointerCapture(e.pointerId); this.looking = true; }); el.addEventListener('pointerup', () => { drag = null; this.looking = false; });
-    el.addEventListener('pointermove', e => { if (!drag) return; this.yaw += (e.clientX-drag[0])*.0035; this.pitch = THREE.MathUtils.clamp(this.pitch+(e.clientY-drag[1])*.0035,-1.5,1.5); drag = [e.clientX,e.clientY]; });
+    el.addEventListener('pointerdown', e => { if (drag) return; finger = e.pointerId; drag = [e.clientX,e.clientY]; el.setPointerCapture(e.pointerId); this.looking = true; }); for (const n of ['pointerup','pointercancel']) el.addEventListener(n, e => { if (e.pointerId !== finger) return; drag = null; this.looking = false; });
+    el.addEventListener('pointermove', e => { if (!drag || e.pointerId !== finger) return; this.yaw += (e.clientX-drag[0])*.0035; this.pitch = THREE.MathUtils.clamp(this.pitch+(e.clientY-drag[1])*.0035,-1.5,1.5); drag = [e.clientX,e.clientY]; });
   }
   setDrift(on, ride = false) { this.drift = on; this.ride = on && ride; if (!on) return; let b = 1e9; for (let i = 0; i < 400; i++) { const d = this.curve.getPointAt(i/400).distanceTo(this.head); if (d < b) { b = d; this.u = i/400; } } }
   watchRecentre() { this.renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { this.place = this.recentred = true; this.settle = 3; }); }   // recentring the headset turns the view but never moves the diver (the camera hears of it a frame late, so hold on for three)
@@ -52,7 +52,7 @@ export class Player {
       if (h.select && !h.reading) want.add(V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(2.9));      // glide where you point
       if (h.squeeze) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true; }   // swim stroke
     } else { h.world.set(0,-999,0); h.speed = 0; }
-    else { const k = this.keys, a = (p,n) => (k[p]?1:0)-(k[n]?1:0), s = k.ShiftLeft ? 5.5 : 2.8; if (this.active) { want.addScaledVector(fwd,(a('KeyW','KeyS')||a('ArrowUp','ArrowDown'))*s).addScaledVector(right,(a('KeyD','KeyA')||a('ArrowRight','ArrowLeft'))*s); want.y += a('Space','KeyC')*s*.7 || a('KeyE','KeyQ')*s*.7; } }
+    else { const k = this.keys, a = (p,n) => (k[p]?1:0)-(k[n]?1:0), s = k.ShiftLeft ? 5.5 : 2.8; if (this.active) { want.addScaledVector(fwd,(a('KeyW','KeyS')||a('ArrowUp','ArrowDown'))*s).addScaledVector(right,(a('KeyD','KeyA')||a('ArrowRight','ArrowLeft'))*s); want.y += a('Space','KeyC')*s*.7 || a('KeyE','KeyQ')*s*.7; want.addScaledVector(fwd,-this.stick.y*2.8).addScaledVector(right,this.stick.x*2); } }      // the stick: the thumb pad on a phone (src/touch.js)
     if (want.lengthSq() > .02 || input) { if (this.drift) { this.drift = this.ride = false; this.on.driftEnd?.(); } }
     if (this.drift) { const tgt = this.curve.getPointAt(this.u), gap = tgt.distanceTo(this.head); if (gap < (this.ride ? 3.5 : 2.5)) this.u = (this.u + dt*(this.ride ? 2.2 : 1.25)/this.len) % 1; want.subVectors(this.curve.getPointAt((this.u+(this.ride ? 3 : 2.2)/this.len)%1), this.head).clampLength(0,this.ride ? 2.3 : 1.35);
       if (!xr && !this.looking) { const a = this.curve.getPointAt((this.u+7/this.len)%1).sub(this.head), y = Math.atan2(-a.x,-a.z)+.22*Math.sin(t*.13), p = Math.atan2(a.y,Math.hypot(a.x,a.z))*.6+.10*Math.sin(t*.17)+.03; let d = y-this.yaw; d = Math.atan2(Math.sin(d),Math.cos(d)); this.yaw += d*Math.min(1,dt*.7); this.pitch += (p-this.pitch)*Math.min(1,dt*.7); } }

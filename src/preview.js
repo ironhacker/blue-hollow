@@ -1,6 +1,6 @@
 // A try-out of selling the game, only with ?preview in the web address and never on foxhollow.games: The Sunwell is free, and its two ways out stop at a sign.
 // There are two signs. The website's leads to a payment page and takes a code (src/shop.js); the Meta app's uses Meta's own purchase and says nothing of codes or the website (src/meta.js).
-// Every payment is a pretend one for now. Loaded only when asked for, so the normal game knows nothing of it.
+// No real money moves for now: the website's payment page is in test mode, and the app's payment is a pretend one. Loaded only when asked for, so the normal game knows nothing of it.
 import * as THREE from 'three';
 import { material } from './shaders.js';
 import { APP } from './app.js';
@@ -12,7 +12,7 @@ const GATES = [{ to: 'the Cathedral', c: [5.5,-23.5,-27.5], n: [7,3,-11] }, { to
 const STOP = -1.7, SIGN = -.35, WIDE = 8;               // metres along the way out: where you stop, and where the sign hangs; WIDE is more than the tunnels measure
 const LOOP = [[0,-10,6],[7,-11,4],[8,-13,-4],[2,-15,-8],[-6,-14,-7],[-8,-12,1],[-5,-10,7]];      // the drift stays inside while the rest is closed
 // Kept apart, because what is bought on the website does not open the Meta app, nor the other way round
-const SAVE = APP ? 'preview-open-meta' : 'preview-open', LONG = 10, SIX = 6, W = 1000, H = 860, SIZE = [1,.86], INK = '#f2fbff', SOFT = '#a9dbe6', PEARL = '#ffd48a';
+const SAVE = APP ? 'preview-open-meta' : 'preview-open', MET = 'preview-met', LONG = 10, SIX = 6, W = 1000, H = 860, SIZE = [1,.86], INK = '#f2fbff', SOFT = '#a9dbe6', PEARL = '#ffd48a';
 const cell = (id, c, r, more = {}) => ({ id, x: 129+c*190, y: 292+r*132, w: 172, h: 116, label: id, font: 54, ...more });
 const KEYS = [...'123456789'].map((d,i) => cell(d,i%3,i/3|0)).concat(cell('back',0,3,{ label: 'Back', font: 38 }),cell('0',1,3),cell('rub',2,3,{ label: '\u232b' }),cell('enter',3,2,{ h: 248, label: 'Open', font: 44, gold: true }));
 const pad = title => ({ title, lines: [], hint: 'Six digits, or ten if you bought it', keys: KEYS });
@@ -46,10 +46,13 @@ function paint({ title, lines, keys, tag, hint, address }) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-export function buildPreview({ scene, camera, renderer, player, note, cheer, diving, handed }) {
+export function buildPreview({ scene, camera, renderer, player, note, cheer, diving, handed, tell }) {
   const V = () => new THREE.Vector3(), whole = { curve: player.curve, len: player.len }, loop = new THREE.CatmullRomCurve3(LOOP.map(p => new THREE.Vector3(...p)),true,'centripetal'), short = { curve: loop, len: loop.getLength() };
   let kept = null; try { kept = JSON.parse(localStorage.getItem(SAVE)); } catch { /* private browsing: not remembered */ }
-  let open = !!(kept?.paid || (APP ? kept?.meta : kept?.pass));      // { pass } after a code, { meta } after Meta's purchase, { paid } after a pretend payment
+  // Whoever played before there was anything to buy keeps the whole game: their pearls or creature book are already here the first time this runs. MET marks that first time, so new players' own finds don't count.
+  let early = false; try { if (!APP) { const read = k => JSON.parse(localStorage.getItem(k)); if (!kept && !localStorage.getItem(MET)) early = !!(read('pearls')?.length || read('book')?.met?.length || read('book')?.best); localStorage.setItem(MET,'1'); } } catch { /* nothing saved, or nothing readable */ }
+  if (early) { kept = { early: true, thanks: true }; try { localStorage.setItem(SAVE,JSON.stringify(kept)); } catch { /* not remembered */ } note('preview: an early player, all open'); }
+  let open = !!(kept?.paid || kept?.early || (APP ? kept?.meta : kept?.pass));      // { pass } after a code, { meta } after Meta's purchase, { paid } after a pretend payment, { early } for those who played before
 
   // ---------- the ways out: a wreath of light floating just off the rock, clear in the middle so you see what lies beyond ----------
   // How strong it is at each point comes from the distance to rock, so it never ends in a hard edge; pieces with no light in them are left out.
@@ -90,7 +93,7 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   async function redeem(code) { const a = await ask('code',{ code, where: 'web' }); if (open) return 'done'; if (a.open === true && a.pass) { unlock('a code',{ pass: a.pass }); return 'done'; } const now = a.open === false && !a.why ? 'wrong' : a.open === false && a.why === 'devices' ? 'devices' : a.many ? 'many' : 'later'; note(`preview: code not accepted (${now})`); return now; }
   async function tryCode(code) { turnTo('busy'); const now = await redeem(code); if (page === 'busy' && now !== 'done') turnTo(now); }
   async function buyFromMeta() { turnTo('busy'); const now = await purchase(); note(`preview: Meta purchase ${now}`); if (now === 'done') { if (!open) unlock('Meta\u2019s purchase',{ meta: true }); } else if (page === 'busy') turnTo(now === 'cancelled' ? 'offer' : 'later'); }
-  const shop = APP ? null : buildShop({ redeem, player, pretend: () => unlock('the pretend payment',{ paid: true }) });
+  const shop = APP ? null : buildShop({ redeem, player });
   // Shows the pass once per visit, while everything loads, and waits for nothing. Only a clear "blocked" ends it, and never during a dive: then it counts from the next visit. What was paid for is not touched.
   if (!APP && kept?.pass) ask('pass',{ pass: kept.pass }).then(a => { if (a.pass !== 'blocked') return; note('preview: this pass was blocked'); keep(kept.paid ? { paid: true } : null); if (!kept.paid && !diving()) set(false); });
   // In the app: whoever already bought it, on this headset or another, finds the caves open. A "no" is never used to close them, because it also comes when Meta can't be reached.
@@ -107,12 +110,14 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
 
   // The sign shows only near a way out, while you face it. "Not now" keeps it away until you have swum well clear and come back.
   function update(dt, busy) {
+    if (greet) { greet = false; keep({ early: true }); tell('Thank you for playing early. It is all yours, free'); }
     measure(player.head); const near = gates.reduce((a,b) => a.r < WIDE && (b.r >= WIDE || Math.abs(a.s) < Math.abs(b.s)) ? a : b), here = near.r < WIDE, facing = player.fwd.dot(near.flat);
     for (const g of gates) { const want = open ? 0 : 1; g.k.value += Math.max(-dt*.4,Math.min(dt*.4,want-g.k.value)); g.mesh.visible = g.k.value > 0 && g.c.distanceTo(player.head) < 45; }
     if (!here || near.s < -11) sent = false; if (left > 0) left -= dt;
     const show = !busy && here && (open ? left > 0 : !sent && near.s > (at ? -6.5 : -5) && near.s < 2 && facing > (at ? -.35 : .2));
     if (show && !at) { at = near; gliding = true; note(`preview: sign shown on the way to ${near.to}`); }
     alpha = Math.max(0,Math.min(1,alpha+(show ? dt : -dt)*1.5)); if (!show && alpha === 0 && at) { at = null; turnTo('offer'); }
+    mesh.scale.setScalar(renderer.xr.isPresenting ? 1 : Math.min(1,2*1.3*Math.tan(camera.fov/2*Math.PI/180)*camera.aspect*.94/SIZE[0]));      // on a phone held upright, narrow enough to see whole
     mesh.visible = alpha > 0; for (const m of inks) m.opacity = alpha; if (!ready()) dot.visible = false; if (!at) return;
     // hangs in the way out, level with your eyes and across from where you are; it glides after you only once you have moved well aside, and never while you point at it
     const { c, flat } = at, side = V().set(-flat.z,0,flat.x), lateral = V().subVectors(player.head,c).dot(side), across = Math.max(-2.2,Math.min(2.2,lateral)), to = player.head.clone().addScaledVector(flat,Math.max(1.2,(SIGN-at.s)/at.n.dot(flat))).addScaledVector(side,across-lateral); to.y -= .06;
@@ -123,7 +128,9 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   // ---------- without a headset: the mouse, and the start screen ----------
   const el = renderer.domElement, ray = new THREE.Raycaster(); let down = null; const spot = e => { if (renderer.xr.isPresenting || !ready()) return null; ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera); const hit = ray.intersectObject(sheet,false)[0]; return hit ? point(hit.uv.x*W,(1-hit.uv.y)*H) : point(null); };
   el.addEventListener('pointerdown',e => { down = [e.clientX,e.clientY]; }); el.addEventListener('pointermove',e => { el.style.cursor = spot(e) ? 'pointer' : ''; }); el.addEventListener('click',e => { if (down && Math.hypot(e.clientX-down[0],e.clientY-down[1]) < 6 && press(spot(e)) === 'close') dismiss(); });
-  const again = document.createElement('button'); again.id = 'relock'; again.textContent = 'Test: close the caves again'; again.onclick = () => { keep(null); set(false); turnTo('offer'); }; document.querySelector('.go').append(again);
+  const again = document.createElement('button'); again.id = 'relock'; again.textContent = 'Test: close the caves again'; again.onclick = () => { keep(null); thanks.hidden = true; set(false); turnTo('offer'); }; document.querySelector('.go').append(again);
+  const thanks = document.createElement('p'); thanks.id = 'early'; thanks.textContent = 'Thank you for playing early. The whole Hollow is yours, free.'; thanks.style.cssText = 'margin:14px 0 0;color:var(--pearl)'; thanks.hidden = !kept?.early; document.querySelector('.go').after(thanks);
+  let greet = !!kept?.thanks;                           // said once in the water too, on the first dive
   set(open); turnTo('offer'); if (shop && handed && !open) shop.arrive(handed);      // back from the payment page. An open device sends nothing, because every send counts as a new device
   return { shop, maps, mesh, dot, W, H, size: SIZE, point, press, dismiss, update, limit, gates, get open() { return ready(); }, get unlocked() { return open; }, get page() { return page; }, get alpha() { return alpha; }, PAGES };
 }

@@ -127,6 +127,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/lobby.js` | The begin menu shown in the app while the game loads. Its title letters (Cormorant Garamond, Open Font License) are inside the file |
 | `src/menu.js` | The menu inside the game, for VR |
 | `src/preview.js`, `src/shop.js`, `src/meta.js` | Selling the game (`?preview`), loaded only then: the ways out of The Sunwell and the sign; the website's panel and codes; Meta's purchase |
+| `src/touch.js` | Swimming on a phone: the thumb pad and buttons |
 | `src/clock.js` | Counts screen refreshes per frame, so the world moves evenly when frames are late |
 | `src/log.js` | Running notes on speed and place, kept on the headset |
 | `src/audio.js` | Sound and music, all made by code |
@@ -135,7 +136,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind. After every bake, also run `tools/dev/models/far-shapes.mjs`: it lightens the rock in the two Quest 2 cave files. Then `tools/dev/see-lite.cjs` (about eight minutes): it works out what can be seen from every 4 m of water, so Quest 2 skips what the rock hides (the caves version still uses the coarser table from the bake). Run it after any change to where scenery, fish or rock is, or how it is split into blocks; until then the game warns in the console and uses the coarser table from the bake. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `detail` (detail drops and comes back), `preview` (the free preview try-out). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `detail` (detail drops and comes back), `preview` (selling the game), `touch` (phones). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -166,7 +167,8 @@ Add these to the web address.
 |---|---|
 | `?crabs=classic`, `?crabs=sculpted` | Only the original crabs, or only the new ones. Normally every pool has both. `CRABS` in `src/scenery.js` settles it for everyone |
 | `?coral=classic` | The earlier, simpler coral shapes, in the new gardens |
-| `?lite` | The Quest 2 version |
+| `?lite` | The Quest 2 version, which phones also get |
+| `?full` | The full version on a phone |
 | `?app` | Acts as the Quest store app, for testing. In a headset's browser, press "Preview the app" first, because VR there needs a press |
 | `?preview` | A try-out of a free preview, on the test site only (it does nothing on foxhollow.games). See below |
 | `?caves` | The hidden caves, unfinished: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
@@ -175,14 +177,15 @@ Add these to the web address.
 
 **Selling the game: the try-out (`?preview`)**
 
-Decided Dec 29, 2026, being built, not released: The Sunwell is free, and $2.99 once opens the rest, the same on the website and in the Meta app. For now only `?preview` on the test site shows it, and every payment is a pretend one.
+Decided Dec 29, 2026, being built, not released: The Sunwell is free, and $2.99 once opens the rest, the same on the website and in the Meta app. For now only `?preview` on the test site shows it, and no real money moves: the website's payment page is in test mode, and the app's payment is a pretend one.
 
 - The Sunwell has two ways out, to the Cathedral and to Ocean's Edge. Each slows you to a stop where you can see what lies beyond, marked by a wreath of light. The drift circles inside The Sunwell until the caves are open.
 - No nagging: the sign shows only at a way out and while you face it. "Not now", or turning back, puts it away.
 - **Website** (`src/shop.js`): the start screen has an Unlock button, and in VR the sign sends you to a phone or computer, or out of VR to the same panel. Buying gives a ten-digit code; family codes have six. A small service on foxhollow.games checks them, so no code may ever be written here. A right code brings back a pass, which that device keeps (`preview-open`) in place of the code.
 - Coming back from the payment page brings the code after `#code=` in the address; it is taken out at once.
 - The pass is shown to the service once per visit, in the background. Only a clear "blocked" ends the unlock, and never during a dive. If the service or the internet is down, an open game stays open, and a new code gets "try again later". The service allows only a few tries, so tests use a stand-in.
-- To take real payments on the website: `REAL` in `src/shop.js`, once the service's payment page is there.
+- Whoever played before anything was for sale keeps the whole game, with a thank-you: their pearls or creature book are already on the device the first time the sign's code runs (`preview-met` marks that time).
+- The payment page is `BUY` in `src/shop.js`, kept by the service. Stripe's test card is 4242 4242 4242 4242. Whether money is real is decided there, not in the game.
 - **Meta app** (`src/meta.js`, seen with `?app&preview`): Meta's own purchase, with no word of codes or the website, as its rules ask. What it remembers (`preview-open-meta`) is separate, because the app and the website may share saved data. To switch it on: `META.on`, once the add-on exists with the ID in `META.sku` and the package has Meta's billing.
 - The caves themselves are public files, so this is a convenience, not a lock.
 - Once open, "Test: close the caves again" appears on the start screen.
@@ -231,6 +234,8 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 29, 2026 | Phones and tablets: a thumb pad to swim, drag to look, buttons, a way back to the start page, and the lighter version (`?full` for the other) |
+| Dec 29, 2026 | The preview's Unlock button leads to the payment page, in test mode; people who played before keep the whole game |
 | Dec 29, 2026 | The preview has two signs: the website's, with a panel to buy or enter a code on any device, and the Meta app's. Payments are pretend ones |
 | Dec 29, 2026 | The preview's family code has six digits and is checked by a service, no longer in the game |
 | Dec 29, 2026 | The preview's button outlines and code beads are sent to the headset before the dive, not when first shown |
