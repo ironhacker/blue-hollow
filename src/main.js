@@ -34,6 +34,7 @@ const LEVELS = [
   { fine: 0, lite: 1, far: 36, rays: .15, dust: 120, fov: 1, thin: .55 },       // thin: the share of small corals, grass and fish that is drawn
 ];
 const PREVIEW = params.has('preview') && location.hostname !== 'foxhollow.games';      // a try-out for the test site only: see src/preview.js
+const handed = PREVIEW && location.hash.match(/^#code=([\d\s-]{6,20})$/)?.[1]; if (handed) history.replaceState(null,'',location.pathname+location.search);      // a code brought back from the payment page leaves the address at once
 const older = /Quest( 2| Pro)?[;)]/.test(navigator.userAgent) || params.has('lite');   // Quest, Quest 2, Quest Pro
 const floor = older ? 2 : 0; let level = Math.min(LEVELS.length-1, Math.max(floor, +(params.get('q') ?? floor) || 0));
 renderer.xr.setFramebufferScaleFactor(older ? .85 : 1);
@@ -127,7 +128,7 @@ async function main() {
     if (noteT <= 0 && notes.length && titleT < 0) { const s = notes.shift(); noteT = 3.8; const { x, c, t: tex } = slip; x.clearRect(0,0,c.width,c.height); x.fillStyle = 'rgba(3,32,45,.88)'; x.beginPath(); x.roundRect(4,30,c.width-8,c.height-60,60); x.fill(); x.strokeStyle = '#ffd48a'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#f2fbff'; x.textAlign = 'center'; x.font = '500 40px system-ui, sans-serif'; x.fillText(s,c.width/2,c.height/2+14); tex.needsUpdate = true; if (xr) rigPlace(slip.m,1.5,.42); $('toast').textContent = s; }
     if (noteT > 0) noteT -= dt; const a = Math.max(0,Math.min(1,noteT*2,(3.8-noteT)*3)); slip.m.material.opacity = a; slip.m.visible = xr && a > 0; if (slip.m.visible) keepFacing(slip.m,1.5,.42,dt); $('toast').classList.toggle('show',noteT > .4 && !xr);
   }
-  const gate = PREVIEW ? (await import('./preview.js')).buildPreview({ scene, camera, renderer, player, note: jotDown, cheer() { audio.sparkle(); buzz(.5); }, diving: () => started }) : null;
+  const gate = PREVIEW ? (await import('./preview.js')).buildPreview({ scene, camera, renderer, player, note: jotDown, cheer() { audio.sparkle(); buzz(.5); }, diving: () => started, handed }) : null;
   const LIGHT = new THREE.Color(), WHITE = new THREE.Color(1,1,1);
   function treasures(dt, xr) {
     const rgb = life.best >= TREASURES[0].pearls ? TORCHES[life.torch] : TORCHES[0]; if (rgb) LIGHT.setRGB(...rgb); else LIGHT.setHSL(t*.06%1,.85,.72); U.uTorchCol.value.set(LIGHT.r,LIGHT.g,LIGHT.b);

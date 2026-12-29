@@ -126,7 +126,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/app.js`, `assets/manifest.json` | The Quest store app: opening straight into VR, its name and icons |
 | `src/lobby.js` | The begin menu shown in the app while the game loads. Its title letters (Cormorant Garamond, Open Font License) are inside the file |
 | `src/menu.js` | The menu inside the game, for VR |
-| `src/preview.js` | The free preview try-out (`?preview`), loaded only then: the two ways out of The Sunwell, the sign and its pages |
+| `src/preview.js`, `src/shop.js`, `src/meta.js` | Selling the game (`?preview`), loaded only then: the ways out of The Sunwell and the sign; the website's panel and codes; Meta's purchase |
 | `src/clock.js` | Counts screen refreshes per frame, so the world moves evenly when frames are late |
 | `src/log.js` | Running notes on speed and place, kept on the headset |
 | `src/audio.js` | Sound and music, all made by code |
@@ -173,15 +173,17 @@ Add these to the web address.
 | `?caves=pool` | The same, but VR begins beside the pool that leads down to them |
 | `?q=0` to `?q=4` | Fixed starting detail, finest to lightest |
 
-**The free preview try-out (`?preview`)**
+**Selling the game: the try-out (`?preview`)**
 
-An idea being tried, not decided: in the store app The Sunwell is free and one payment opens the rest. The website stays free.
+Decided Dec 29, 2026, being built, not released: The Sunwell is free, and $2.99 once opens the rest, the same on the website and in the Meta app. For now only `?preview` on the test site shows it, and every payment is a pretend one.
 
-- No payment is made: the $2.99 button is a pretend one, and says so. Real payment would go through Meta and is not built.
 - The Sunwell has two ways out, to the Cathedral and to Ocean's Edge. Each slows you to a stop where you can see what lies beyond, marked by a wreath of light. The drift circles inside The Sunwell until the caves are open.
 - No nagging: the sign shows only at a way out and while you face it. "Not now", or turning back, puts it away.
-- A six-digit family code also opens the caves. Codes are checked by a small service on foxhollow.games (`SERVICE` in `src/preview.js`), so none is written in the game, and none may ever be written here. A right code brings back a pass, which that headset keeps (`preview-open`) in place of the code.
+- **Website** (`src/shop.js`): the start screen has an Unlock button, and in VR the sign sends you to a phone or computer, or out of VR to the same panel. Buying gives a ten-digit code; family codes have six. A small service on foxhollow.games checks them, so no code may ever be written here. A right code brings back a pass, which that device keeps (`preview-open`) in place of the code.
+- Coming back from the payment page brings the code after `#code=` in the address; it is taken out at once.
 - The pass is shown to the service once per visit, in the background. Only a clear "blocked" ends the unlock, and never during a dive. If the service or the internet is down, an open game stays open, and a new code gets "try again later". The service allows only a few tries, so tests use a stand-in.
+- To take real payments on the website: `REAL` in `src/shop.js`, once the service's payment page is there.
+- **Meta app** (`src/meta.js`, seen with `?app&preview`): Meta's own purchase, with no word of codes or the website, as its rules ask. What it remembers (`preview-open-meta`) is separate, because the app and the website may share saved data. To switch it on: `META.on`, once the add-on exists with the ID in `META.sku` and the package has Meta's billing.
 - The caves themselves are public files, so this is a convenience, not a lock.
 - Once open, "Test: close the caves again" appears on the start screen.
 - Check it with `tools/dev/preview.cjs`, which also makes sure there is no other way out.
@@ -229,6 +231,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 29, 2026 | The preview has two signs: the website's, with a panel to buy or enter a code on any device, and the Meta app's. Payments are pretend ones |
 | Dec 29, 2026 | The preview's family code has six digits and is checked by a service, no longer in the game |
 | Dec 29, 2026 | The preview's button outlines and code beads are sent to the headset before the dive, not when first shown |
 | Dec 29, 2026 | A try-out of a free preview, only with `?preview` on the test site: The Sunwell is free to swim, with a sign at its two ways out, a pretend $2.99 button and a family code. The normal game is unchanged |
