@@ -89,7 +89,7 @@ Mermaid rules: no scales on the upper body, cloth tops, and a fish-like swim.
 | What | Made how | State |
 |---|---|---|
 | Rock, light, water | Drawn and lit by code (`tools/bake.mjs`, `src/shaders.js`) | Good |
-| Reef coral: staghorn, table, brain, tube sponge, anemone | Sculpted model, tinted by the game | New, Dec 2026. Table coral smoothed with `soften.py`; its original sculpt is not kept here. Brain coral rounded with `round-brain.py`. Far copies: `coral-far.mjs`, `brain-far.mjs` |
+| Reef coral: staghorn, table, brain, tube sponge, anemone | Sculpted model, tinted by the game | New, Dec 2026. Table coral smoothed with `soften.py`; its original sculpt is not kept here. Brain coral rounded with `round-brain.py`. Quest 2 draws one shape of each at every distance (`reef-*-one.dat`), so none changes as you swim past; Quest 3 and computers use the full one near and `-far` beyond. Both copies: `coral-far.mjs`, `brain-far.mjs` |
 | Sea fans | Cut-out picture on a curved sheet | New, Dec 2026 |
 | Stalactites | Code | Good shapes; the surface looks like wood grain |
 | Crystals | Code | Flat and papery; needs depth and glow |
@@ -214,6 +214,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 29, 2026 | Quest 2: corals no longer change shape as you swim up to them, which was jarring in a headset. Each kind has one shape at every distance (`reef-*-one.dat`), replacing the close-up, middle and simplest copies, and none is left out at the lightest detail level |
 | Dec 28, 2026 | Quest 2: lighter coral between the Sunwell and Ocean's Edge (`QUIET` in `src/scenery.js`), from laps in a headset; about half as many triangles in that view. Distant rock and large animals have simpler shapes (`*-lite-far.dat`), and corals are drawn in full only within about 4.5 m |
 | Dec 28, 2026 | The installed app drew everything twice, for the headset and for the page behind it, which made it jerky at a shown 120 frames per second. What is drawn now goes through `draw` in `src/app.js`; never call `renderer.setAnimationLoop` during VR |
 | Dec 28, 2026 | From a full lap on Quest 2: plants no longer grow up as you approach (each is drawn as far as its size can be seen, `REACH` in `src/scenery.js`); a third, simpler coral shape from about 8 m (`reef-*-low.dat`, made by `coral-far.mjs`) and smaller coral blocks, about a fifth fewer triangles at the heaviest place; a change of detail moves the edge of sight slowly; `tools/dev/load-lite.cjs` counts triangles |

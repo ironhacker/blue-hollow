@@ -161,34 +161,18 @@ const coralMaterial = (kind, map, nor) => material({ ...(kind === 'fan' && LACE)
       #else
       emi = alb*(v.rgb*.45 + GLOW);
       #endif`, '.4', kind === 'fan' ? 'cover' : '1.') });
-const LOW = ['coral','plate','tubes','anem'];      // Quest 2: a still simpler shape from about 8 m
-function sculptReef(meshes, lite, closeUp) {
+// Quest 2 draws each coral in one shape at every distance (reef-*-one.dat), so none changes as you swim past.
+function sculptReef(meshes, lite) {
   for (const kind in REEF) { const n = 'reef-'+kind;
-    Promise.all([modelGeo(lite && kind !== 'fan' ? n+'-mid' : n), modelGeo(n+'-far'), modelMap(n, true), lite || kind === 'fan' ? null : modelMap(n+'-n'), lite && LOW.includes(kind) ? modelGeo(n+'-low') : null]).then(([near, far, map, nor, low]) => { const mat = coralMaterial(kind, map, nor);
-      for (const g of [near, far, low]) g?.setAttribute('aTag', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-      if (lite && kind !== 'fan') { closeUp.add(kind, meshes[kind] ?? [], near, mat); for (const m of meshes[kind] ?? []) { const old = m.geometry; m.geometry = wear(old, far); m.material = mat; if (low) { m.userData.lod = [m.geometry, wear(old, low)]; m.userData.farAt = 8; } } return; }
+    const one = lite && kind !== 'fan';
+    Promise.all([modelGeo(one ? n+'-one' : n), one ? null : modelGeo(n+'-far'), modelMap(n, true), lite || kind === 'fan' ? null : modelMap(n+'-n')]).then(([near, far, map, nor]) => { const mat = coralMaterial(kind, map, nor);
+      for (const g of [near, far]) g?.setAttribute('aTag', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
+      if (one) { for (const m of meshes[kind] ?? []) { m.geometry = wear(m.geometry, near); m.material = mat; } return; }
       for (const m of meshes[kind] ?? []) { const old = m.geometry; m.geometry = wear(old, near); m.userData.lod = [m.geometry, wear(old, far)]; m.userData.nearTo = lite ? 3 : 2; m.userData.closer = kind === 'plate' ? 0 : 1; /* full detail only within about 4 m of the block */ m.material = mat; } }).catch(e => console.warn(e)); }
 }
 
-// Corals with many triangles go in smaller blocks: only the few within arm's reach are drawn in full, the rest in their simpler shape.
-const TIGHT = { coral: 8, plate: 8, brain: 8, tubes: 8 };
-// Quest 2: only the corals within arm's reach or so are drawn in full, one by one, and their simpler copies shrink to nothing meanwhile.
-function closeUps(group) {
-  const kinds = [], at = V(1e9,0,0), NEAR = 4.5, MOST = 12;      // a large one counts from further off
-  let was = -1;
-  return {
-    add(kind, meshes, shape, mat) {
-      const ib = new THREE.InstancedInterleavedBuffer(new Float32Array(MOST*14),14,1); ib.setUsage(THREE.DynamicDrawUsage); const g = new THREE.InstancedBufferGeometry(); g.index = shape.index; Object.assign(g.attributes, shape.attributes); g.instanceCount = 0;
-      for (const [a,s,o] of [['iPos',3,0],['iQuat',4,3],['iScl',3,7],['iCol',3,10],['iSeed',1,13]]) g.setAttribute(a, new THREE.InterleavedBufferAttribute(ib, s, o));
-      const m = new THREE.Mesh(g, mat); m.frustumCulled = false; m.visible = false; m.userData.kind = kind; group.add(m); const all = [];
-      for (const q of meshes) { const b = q.geometry.attributes.iPos.data, whole = b.array.slice(); for (let i = 0; i < b.count; i++) all.push({ b, o: i*14, whole, p: V(...whole.subarray(i*14,i*14+3)), on: false, d: 0, big: whole[i*14+8]*HEIGHT[kind]*1.6 }); } kinds.push({ m, g, ib, all }); was = -1; },
-    update(head, on) {
-      if (was === +on && at.distanceToSquared(head) < .1) return; was = +on; at.copy(head);
-      for (const { m, g, ib, all } of kinds) {
-        const pick = []; if (on) for (const c of all) { c.d = c.p.distanceTo(head)-c.big; if (c.d < NEAR+(c.on ? .7 : 0)) pick.push(c); } pick.sort((a,b) => a.d-b.d).splice(MOST); const now = new Set(pick); let changed = false;
-        for (const c of all) if (c.on !== now.has(c)) { c.on = !c.on; changed = true; for (let k = 7; k < 10; k++) c.b.array[c.o+k] = c.whole[c.o+k]*(c.on ? .001 : 1); c.b.needsUpdate = true; }
-        if (changed) { pick.forEach((c,i) => ib.array.set(c.whole.subarray(c.o,c.o+14),i*14)); ib.needsUpdate = true; g.instanceCount = pick.length; } m.visible = pick.length > 0; } } };
-}
+// Corals with many triangles go in smaller blocks, so fewer hidden ones are drawn. Much smaller than this costs more in separate draws than it saves.
+const TIGHT = { coral: 12, plate: 12, brain: 12, tubes: 12 };
 // Quest 2: between the Sunwell and Ocean's Edge the reef was the densest in the game. Only the larger corals stay there: they stand out from afar, so nothing more seems to appear on the way in.
 const QUIET = { at: V(14,-26,42), r: 19, least: { coral: .95, tubes: .9, plate: 1.05, brain: .85, fan: .95 } };
 function quieter(kind, d) {
@@ -222,7 +206,7 @@ export function buildScenery({ head, view }, lite = false) {
       if (!lite && GEO[kind].length) m.userData.lod = [g, make(far[kind] ??= GEO[kind](true))]; }   // simpler shapes in the distance
     m.geometry.boundingSphere = ball; m.userData.kind = kind; m.userData.cull = { c: ball.center.clone(), r: ball.radius, goes, sky: ['palm','fern','vine'].includes(kind) && ball.center.y > -1 }; group.add(m); if (kind === 'crab') { m.userData.first = first; crabs.push(m); } if (kind in REEF && key !== 'anem:3') (reef[kind] ??= []).push(m);
   } }
-  const closeUp = group.userData.closeUp = closeUps(group); if (CORAL !== 'classic') sculptReef(reef, lite, closeUp);
+  if (CORAL !== 'classic') sculptReef(reef, lite);
   if (CRABS !== 'classic') sculptCrabs(crabs, lite).catch(e => console.warn(e));
   group.add(temple()); group.userData.touch = anemoneTouch(head.inst, view); return group;
 }

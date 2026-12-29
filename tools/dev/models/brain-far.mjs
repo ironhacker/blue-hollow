@@ -1,7 +1,7 @@
-// The far copy of the brain coral, from its -mid one, keeping the edges of the picture's patches: node brain-far.mjs <assets folder> [triangles]
+// Lighter copies of the brain coral, from its -mid one, keeping the edges of the picture's patches: node brain-far.mjs <assets folder> [triangles] [name]. Quest 2's only copy: 600 one
 import {MeshoptSimplifier as S} from 'meshoptimizer';import {readFileSync as r,writeFileSync as w} from 'fs';import {gunzipSync,gzipSync} from 'zlib';await S.ready;const A=process.argv[2],want=+process.argv[3]||340;
 const b=gunzipSync(r(`${A}/reef-brain-mid.dat`)),nv=b.readUInt32LE(0),ni=b.readUInt32LE(4),X=new Float32Array(nv*3),T=new Float32Array(nv*5),I=new Uint32Array(ni);
 for(let i=0;i<nv;i++){for(let k=0;k<3;k++){X[i*3+k]=b.readInt16LE(8+i*8+k*2)/32767;T[i*5+2+k]=b.readInt8(8+nv*12+i*4+k)/127}for(let k=0;k<2;k++)T[i*5+k]=b.readUInt16LE(8+nv*8+i*4+k*2)/65535}for(let i=0;i<ni;i++)I[i]=b.readUInt16LE(8+nv*20+i*2);
 const [K,e]=S.simplifyWithAttributes(I,X,3,T,5,[1,1,.1,.1,.1],null,want*3,1,[]);const map=new Map(),old=[];const J=[...K].map(i=>{if(!map.has(i)){map.set(i,old.length);old.push(i)}return map.get(i)});
 const part=(at,size)=>Buffer.concat(old.map(i=>b.subarray(at+i*size,at+(i+1)*size))),head=Buffer.alloc(8),idx=Buffer.alloc(J.length*2);head.writeUInt32LE(old.length,0);head.writeUInt32LE(J.length,4);J.forEach((i,k)=>idx.writeUInt16LE(i,k*2));
-w(`${A}/reef-brain-far.dat`,gzipSync(Buffer.concat([head,part(8,8),part(8+nv*8,4),part(8+nv*12,4),part(8+nv*16,4),idx]),{level:9}));console.log('triangles',J.length/3,'corners',old.length,'error',e.toFixed(3));
+w(`${A}/reef-brain-${process.argv[4]||"far"}.dat`,gzipSync(Buffer.concat([head,part(8,8),part(8+nv*8,4),part(8+nv*12,4),part(8+nv*16,4),idx]),{level:9}));console.log('triangles',J.length/3,'corners',old.length,'error',e.toFixed(3));

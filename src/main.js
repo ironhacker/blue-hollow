@@ -154,7 +154,7 @@ async function main() {
 
   // At the lightest level the smallest corals and grass are left out (the big ones and everything else stay, so nothing you know disappears), one by one rather than all at once.
   scene.traverse(o => { if (o.userData.school && (older || o.userData.school !== 'clown')) o.userData.fish = o.geometry.instanceCount; });
-  const THIN = ['coral','tubes','grass']; let share = 1, far = 0, farAt = 0; const was = new THREE.Vector3();
+  const THIN = older ? ['grass'] : ['coral','tubes','grass']; let share = 1, far = 0, farAt = 0; const was = new THREE.Vector3();
   function setLevel(n) {
     level = n; const L = LEVELS[n]; U.uFine.value = L.fine; U.uLite.value = L.lite; renderer.xr.setFoveation(L.fov); dust.geometry.setDrawRange(0, L.dust);
     for (const m of shafts.children) m.geometry.instanceCount = Math.max(3, Math.round(m.userData.full*L.rays));
@@ -166,7 +166,7 @@ async function main() {
     const L = LEVELS[n], goal = L.far*(1+(L.thin ? 0 : reef*.27))*(player.head.y > 0 ? 1.3 : 1); look(player.head);
     // a change of detail moves the edge of sight slowly, so plants don't all shrink or shoot up at once
     const s = t-farAt, jump = resting || !started || s > 1 || s < 0 || was.distanceTo(player.head) > 3, step = (to, from, by) => jump ? to : from+Math.max(-by*s,Math.min(by*s,to-from)); far = step(goal,far,player.head.y > 0 ? 40 : 3); share = step(L.thin ?? 1,share,.15); farAt = t; was.copy(player.head); const range = U.uFar.value = far;
-    const deep = older && player.head.y < -18; scenery.userData.closeUp.update(player.head,older && n < 3);
+    const deep = older && player.head.y < -18;
     for (const o of cullable) { const { seen, cull, lod } = o.userData, gap = cull.c.distanceTo(player.head)-cull.r, turn = gap+(o.userData.closer ?? 0); o.userData.gap = gap; const goes = cull.goes; o.visible = seen && gap < (goes ? Math.min(range*.95,goes[0]) : range);
       if (goes && o.visible) { let n = THIN.includes(o.userData.kind) ? Math.ceil(goes.length*share) : goes.length; while (n > 1 && goes[n-1] < gap) n--; for (const g of lod ?? [o.geometry]) g.instanceCount = n; } const fish = o.userData.fish;
       if (deep && cull.sky) o.visible = false; if (fish && o.userData.school === 'clown') { const n = Math.ceil(fish*Math.min(1,(13-gap)/6)); if (n > 0) o.geometry.instanceCount = n; else o.visible = false; }      // clownfish are a few centimetres long
