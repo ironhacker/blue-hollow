@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { GRID, SHAFTS, SUN, CAVES, SECRET, surfacePoint } from './world.js';
 import { U, material } from './shaders.js';
-import { farShapes, simpler } from './models.js';
 
 export async function loadCave(onProgress, file = 'cave.dat') {
   const res = await fetch(fileURL(`assets/${file}`)); if (!res.ok) throw Error(`Could not load the cave (HTTP ${res.status})`);
@@ -13,15 +12,21 @@ export async function loadCave(onProgress, file = 'cave.dat') {
 }
 
 // Baked visibility: skips rock (and the scenery on it) hidden behind other rock.
-export function makeVisibility({ head, view }, objects) {
+export const tableKey = objects => objects.reduce((h,{ userData: { cull: { c, r } } }) => [c.x,c.y,c.z,r].reduce((h,v) => Math.imul(h,31)+Math.round(v*20) | 0,h),objects.length)>>>0;      // changes when anything is planted, split or ordered differently
+export function makeVisibility({ head, view }, objects, file) {
   const { n, c, s, at } = head.pvs, bits = view(Uint8Array, at, n[0]*n[1]*n[2]*s), chunks = objects.filter(o => o.userData.cull.chunk !== undefined); let last = -1;
   // which pieces of rock each thing stands near never changes, so work it out once: redone at every step into a new cell, it made that frame late on Quest 2
   const loose = objects.filter(o => o.userData.cull.chunk === undefined).map(m => { const u = m.userData.cull; return { m, u, by: chunks.filter(q => q.userData.cull.c.distanceTo(u.c) < u.r + 16) }; });
-  return p => { const i = [p.x,p.y,p.z].map((v,k) => Math.max(0,Math.min(n[k]-1,(v-GRID.min[k])/c|0))), o = i[0]+i[1]*n[0]+i[2]*n[0]*n[1]; if (o === last) return; last = o; const row = bits.subarray(o*s,o*s+s), all = !row.some(b => b);
+  // Quest 2 has a finer table, made by tools/dev/see-lite.cjs for exactly these things: what can be seen from every 4 m of water. Where it says nothing, or fits another version of the scenery, the coarse one is used.
+  let fine; if (file) fetch(fileURL(`assets/${file}`)).then(r => { if (!r.ok) throw Error(`${file}: HTTP ${r.status}`); return new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then(b => {
+    const [key, x, y, z, size, wide, rows] = new Uint32Array(b,0,7); if (key !== tableKey(objects)) throw Error(`${file} does not fit the scenery: run tools/dev/see-lite.cjs`); fine = { n: [x,y,z], size, wide, rows: new Uint8Array(b,28,rows*wide), index: new Uint16Array(b.slice(28+rows*wide)) }; last = -1; }).catch(e => console.warn(e));
+  const cell = (p, n, size) => { const i = [p.x,p.y,p.z].map((v,k) => Math.max(0,Math.min(n[k]-1,(v-GRID.min[k])/size|0))); return i[0]+i[1]*n[0]+i[2]*n[0]*n[1]; };
+  return p => { if (fine) { const o = cell(p,fine.n,fine.size), row = fine.index[o]; if (row !== 65535) { if (last === -2-o) return; last = -2-o; const at = row*fine.wide; objects.forEach((m,k) => { m.userData.seen = !!(fine.rows[at+(k>>3)] & 1<<(k&7)); }); return; } }
+    const o = cell(p,n,c); if (o === last) return; last = o; const row = bits.subarray(o*s,o*s+s), all = !row.some(b => b);
     for (const m of chunks) { const k = m.userData.cull.chunk; m.userData.seen = all || !!(row[k>>3] & 1<<(k&7)); }
     for (const { m, u, by } of loose) m.userData.seen = all || u.c.distanceTo(p) < u.r || by.some(q => q.userData.seen); };
 }
-export function buildCave({ head, view }, lite) {
+export function buildCave({ head, view }) {
   const group = new THREE.Group(), { n, h, at } = head.vol;
   const t = new THREE.Data3DTexture(view(Uint8Array, at, n[0]*n[1]*n[2]*4), ...n); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
   U.uVol.value = t; U.uVolMin.value.set(GRID.min[0]-h/2, GRID.min[1]-h/2, GRID.min[2]-h/2); U.uVolInv.value.set(1/(n[0]*h), 1/(n[1]*h), 1/(n[2]*h));
@@ -73,7 +78,6 @@ export function buildCave({ head, view }, lite) {
     const m = new THREE.Mesh(g, mat); m.position.copy(lo); m.scale.setScalar(c.sz); m.updateMatrixWorld(); m.matrixAutoUpdate = false;
     m.userData.cull = { c: mid, r: hi.distanceTo(lo)/2, chunk: group.children.length }; group.add(m);
   }
-  if (lite) { const rock = group.children.slice(); farShapes((CAVES ? 'caves' : 'cave')+'-lite').then(f => { if (f.length === rock.length) rock.forEach((m,i) => { if (f[i].length) { m.userData.lod = [m.geometry, simpler(m.geometry,f[i])]; m.userData.farAt = 16; } }); }).catch(e => console.warn(e)); }
 
   // open water behind everything
   const sea = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), material({ side: THREE.BackSide, depthWrite: false,

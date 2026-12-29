@@ -1,0 +1,41 @@
+// Quest 2: works out, for every 4 m of water, what can be seen from there past the rock, and writes assets/cave-lite-see.dat (add caves for assets/caves-lite-see.dat).
+// Run after every bake, after far-shapes.mjs, and after any change to how scenery is planted or split into blocks. Until then the game notices the mismatch and uses the coarser table from the bake.
+// node see-lite.cjs [caves], against a local server on port 8080. It takes several minutes.
+const { Worker, isMainThread, parentPort, workerData } = require('worker_threads'), fs = require('fs'), path = require('path'), zlib = require('zlib');
+const CELL = 4, FAR = 88, EDGE = .8, SPOTS = 18;         // EDGE: also look from this far outside the cell. SPOTS: places in each cell to look from
+if (!isMainThread) {
+  const { D, n: [nx,ny,nz], min, C, objs, part, parts, old } = workerData, d = new Int8Array(D), H = -.3;
+  const f = (x,y,z) => { x -= min[0]; y -= min[1]; z -= min[2]; x = x < 0 ? 0 : x > nx-1.001 ? nx-1.001 : x; y = y < 0 ? 0 : y > ny-1.001 ? ny-1.001 : y; z = z < 0 ? 0 : z > nz-1.001 ? nz-1.001 : z; const i = x|0, j = y|0, k = z|0, o = i+j*nx+k*nx*ny, s = nx*ny; x -= i; y -= j; z -= k;
+    const a = d[o]+(d[o+1]-d[o])*x, b = d[o+nx]+(d[o+nx+1]-d[o+nx])*x, c = d[o+s]+(d[o+s+1]-d[o+s])*x, e = d[o+s+nx]+(d[o+s+nx+1]-d[o+s+nx])*x, u = a+(b-a)*y, v = c+(e-c)*y; return (u+(v-u)*z)/12; };
+  const clear = (p, X, Y, Z) => { let x = X-p[0], y = Y-p[1], z = Z-p[2]; const L = Math.hypot(x,y,z), end = L-.7; x /= L; y /= L; z /= L; for (let t = .2; t < end;) { const q = f(p[0]+x*t,p[1]+y*t,p[2]+z*t); if (q < H) return false; t += Math.max(.3,q*.9); } return true; };
+  let seed = 7; const R = () => (seed = seed*16807%2147483647)/2147483647, S = Math.ceil(objs.length/8), out = [];
+  for (let k = 0; k < C[2]; k++) { parentPort.postMessage(k/C[2]); for (let j = 0; j < C[1]; j++) for (let i = 0; i < C[0]; i++) { const o = i+j*C[0]+k*C[0]*C[1]; if (o%parts !== part) continue; const spots = [], w = CELL+2*EDGE, at = [i,j,k].map((v,a) => min[a]+v*CELL-EDGE);
+    for (let q = 0; q < 8; q++) { const p = at.map((v,a) => v+(q>>a&1 ? w : 0)); if (f(...p) > .25) spots.push(p); } for (let q = 0; q < 150 && spots.length < SPOTS; q++) { const p = at.map(v => v+R()*w); if (f(...p) > .25) spots.push(p); }
+    if (!spots.length) continue; const row = new Uint8Array(S), mid = at.map(v => v+w/2);
+    objs.forEach(({ c, r, pts, keep, kind }, m) => { if (keep) { const w = old.index[o]; if (w !== 65535 && old.rows[w*S+(m>>3)] >> (m&7) & 1) row[m>>3] |= 1<<(m&7); return; } const gap = Math.hypot(c[0]-mid[0],c[1]-mid[1],c[2]-mid[2])-r; if (gap > FAR+w) return; let see = gap < w || kind === 'palm' && at[1]+w > -4;      // palms sway high above the beach, clear of any rock
+      for (let a = 0; a < pts.length && !see; a += 3) for (const p of spots) if (clear(p,pts[a],pts[a+1],pts[a+2])) { see = true; break; } if (see) row[m>>3] |= 1<<(m&7); });
+    out.push([o,row]); } }
+  parentPort.postMessage(out);
+} else (async () => {
+  const caves = process.argv.includes('caves'), { chromium } = require('playwright'), b = await chromium.launch({ args: ['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist'] }), p = await b.newPage({ viewport: { width: 64, height: 64 } });
+  await p.goto(`http://localhost:8080/?lite${caves ? '&caves' : ''}`); await p.waitForFunction('window.__game&&__game.prepared',null,{ timeout: 80000 });
+  const got = await p.evaluate(async caves => { const T = await import('three'), { loadCave, tableKey } = await import('./src/cave.js'), { HEIGHT } = await import('./src/scenery.js'), { GRID } = await import('./src/world.js'), g = __game, v = new T.Vector3(), up = new T.Vector3(), q = new T.Quaternion(); g.renderer.setAnimationLoop(null);
+    const { head, view } = await loadCave(() => {},caves ? 'caves-lite.dat' : 'cave-lite.dat'), n = head.sdf.n, sdf = g.player.sdf; let s = 5; const R = () => (s = s*16807%2147483647)/2147483647, r2 = x => Math.round(x*100)/100;
+    const objs = g.cullable.map(o => { const { c, r, chunk } = o.userData.cull, G = o.geometry, pts = [], put = p => pts.push(r2(p.x),r2(p.y),r2(p.z));
+      if (chunk !== undefined) { const P = G.attributes.aPos, N = G.attributes.aNrm, step = Math.max(1,P.count/220); for (let i = 0; i < P.count; i += step) { const k = i|0; v.fromBufferAttribute(P,k).applyMatrix4(o.matrixWorld); up.fromBufferAttribute(N,k); put(v.addScaledVector(up,.5)); } }
+      else if (G?.attributes.iPos) { const A = G.attributes, h = HEIGHT[o.userData.kind] ?? 1; let box = null; if (!HEIGHT[o.userData.kind] || o.userData.kind === 'vine') { const P = A.position, tips = new Set([0,P.count-1]); for (let d = 0; d < 18; d++) { const a = d*2.4, y = 1-d/8.5, w = Math.sqrt(1-y*y); let far = -1e9, k = 0; for (let i = 0; i < P.count; i++) { const m = P.getX(i)*Math.cos(a)*w+P.getY(i)*y+P.getZ(i)*Math.sin(a)*w; if (m > far) { far = m; k = i; } } tips.add(k); } box = [...tips].map(k => new T.Vector3().fromBufferAttribute(P,k)); }      // odd shapes: look at their outermost corners
+         for (let i = 0; i < A.iPos.count; i++) { q.fromBufferAttribute(A.iQuat,i); if (box) { for (const p of box) { v.copy(p).multiply(up.fromBufferAttribute(A.iScl,i)).applyQuaternion(q).add(up.fromBufferAttribute(A.iPos,i)); put(v); } continue; } const tall = A.iScl.getY(i)*h; for (const k of [1,.5]) { v.fromBufferAttribute(A.iPos,i); up.set(0,tall*k+.15,0).applyQuaternion(q); put(v.add(up)); } } }
+      else if (G?.attributes.iScl) for (let i = 0; i < G.attributes.position.count; i++) put(v.fromBufferAttribute(G.attributes.position,i));
+      else for (let i = 0; i < 900 && pts.length < 240; i++) { v.set(R()*2-1,R()*2-1,R()*2-1); if (v.length() > 1) continue; v.multiplyScalar(r).add(c); if (sdf.at(v) > .2) put(v); }
+      return { c: c.toArray(), r, pts, kind: o.userData.kind ?? (chunk !== undefined ? 'rock' : 'other') }; });
+    return { objs, n, min: GRID.min, max: GRID.max, key: tableKey(g.cullable), D: Array.from(view(Int8Array,head.sdf.at,n[0]*n[1]*n[2])) }; },caves); await b.close();
+  const { objs, n, min, max, key } = got, C = min.map((v,a) => Math.ceil((max[a]-v)/CELL)), parts = Math.max(2,require('os').cpus().length), t0 = Date.now(), D = Int8Array.from(got.D).buffer, bare = objs.filter(o => !o.pts.length).length;
+  // only=palm,vine works those kinds out again and keeps the rest of the file as it is
+  const file = path.join(__dirname,'../../assets',(caves ? 'caves' : 'cave')+'-lite-see.dat'), only = process.argv.find(a => a.startsWith('only='))?.slice(5).split(','); let old = null;
+  if (only) { const f = zlib.gunzipSync(fs.readFileSync(file)), b = f.buffer.slice(f.byteOffset,f.byteOffset+f.length), h = new Uint32Array(b,0,7); if (h[0] !== key) throw Error('the scenery has changed: run it for everything'); old = { rows: new Uint8Array(b,28,h[5]*h[6]), index: new Uint16Array(b.slice(28+h[5]*h[6])) }; for (const o of objs) o.keep = !only.includes(o.kind); }
+  const cells = (await Promise.all(Array.from({ length: parts },(_,part) => new Promise((ok,no) => new Worker(__filename,{ workerData: { D, n, min, C, objs, part, parts, old } }).on('message',m => typeof m === 'number' ? part || process.stderr.write(`${(m*100).toFixed(0)}% `) : ok(m)).on('error',no))))).flat();
+  // each different row once, and for every cell the number of its row
+  const S = Math.ceil(objs.length/8), rows = new Map(), index = new Uint16Array(C[0]*C[1]*C[2]).fill(65535), list = []; let seen = 0; for (const [o,row] of cells.sort((a,b) => a[0]-b[0])) { const id = Buffer.from(row).toString('latin1'); if (!rows.has(id)) { rows.set(id,list.length); list.push(Buffer.from(row)); } index[o] = rows.get(id); for (const v of row) for (let q = v; q; q &= q-1) seen++; }
+  if (list.length > 65000) throw Error('too many rows'); const top = new Uint32Array([key,...C,CELL,S,list.length]), z = zlib.gzipSync(Buffer.concat([Buffer.from(top.buffer),...list,Buffer.from(index.buffer)]),{ level: 9 }); fs.writeFileSync(file,z);
+  console.log(path.basename(file),`${objs.length} things (${bare} without points), ${cells.length} cells, ${list.length} rows, on average ${(seen/cells.length).toFixed(0)} things seen, ${z.length/1024|0} KB, ${((Date.now()-t0)/1000).toFixed(0)} s`);
+})().catch(e => { console.log('FAIL',e.message); process.exit(1); });

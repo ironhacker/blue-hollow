@@ -54,6 +54,6 @@ export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, ma
       vec3 H = normalize(V+uSunDir); gl_FragColor = vec4(finish(applyWater(alb*L + uShine*pow(max(dot(N,H),0.),24.)*(S+v.rgb) + v.rgb*.25*pow(1.-abs(dot(N,V)),4.) + lamp,vW)),1.); }` }));
   m.rotation.order = 'YXZ'; m.frustumCulled = false; m.userData.model = name; const id = name+(lite ? '-lite' : '');
   cache[id] ??= Promise.all([modelGeo(id), modelMap(lite && mapLite ? id : name, true), lite ? null : modelMap(name+'-n'), lite && FAR.includes(name) ? farShapes(id).catch(e => console.warn(e)) : null]).then(([g,a,b,f]) => [g,a,b,f && simpler(g,f[0])]);
-  m.userData.ready = cache[id].then(([g, a, b, f]) => { m.geometry = g; if (f) m.userData.lod = [g,f]; u.uMap.value = a; u.uNor.value = b; return true; }).catch(e => { console.warn(e); return false; });
+  m.userData.ready = cache[id].then(([g, a, b, f]) => { m.geometry = g; if (f) { m.userData.lod = [g,f]; m.userData.farAt = Math.max(16,Math.min(36,unit*12)); } u.uMap.value = a; u.uNor.value = b; return true; }).catch(e => { console.warn(e); return false; });
   return m;
 }

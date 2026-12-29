@@ -164,15 +164,15 @@ const coralMaterial = (kind, map, nor) => material({ ...(kind === 'fan' && LACE)
 // Quest 2 draws each coral in one shape at every distance (reef-*-one.dat), so none changes as you swim past.
 function sculptReef(meshes, lite) {
   for (const kind in REEF) { const n = 'reef-'+kind;
-    const one = lite && kind !== 'fan';
-    Promise.all([modelGeo(one ? n+'-one' : n), one ? null : modelGeo(n+'-far'), modelMap(n, true), lite || kind === 'fan' ? null : modelMap(n+'-n')]).then(([near, far, map, nor]) => { const mat = coralMaterial(kind, map, nor);
+    Promise.all([modelGeo(!lite ? n : n+(kind === 'fan' ? '-far' : '-one')), lite ? null : modelGeo(n+'-far'), modelMap(n, true), lite || kind === 'fan' ? null : modelMap(n+'-n')]).then(([near, far, map, nor]) => { const mat = coralMaterial(kind, map, nor);
       for (const g of [near, far]) g?.setAttribute('aTag', new THREE.BufferAttribute(new Float32Array(g.attributes.position.count), 1));
-      if (one) { for (const m of meshes[kind] ?? []) { m.geometry = wear(m.geometry, near); m.material = mat; } return; }
-      for (const m of meshes[kind] ?? []) { const old = m.geometry; m.geometry = wear(old, near); m.userData.lod = [m.geometry, wear(old, far)]; m.userData.nearTo = lite ? 3 : 2; m.userData.closer = kind === 'plate' ? 0 : 1; /* full detail only within about 4 m of the block */ m.material = mat; } }).catch(e => console.warn(e)); }
+      if (lite) { for (const m of meshes[kind] ?? []) { m.geometry = wear(m.geometry, near); m.material = mat; } return; }
+      for (const m of meshes[kind] ?? []) { const old = m.geometry; m.geometry = wear(old, near); m.userData.lod = [m.geometry, wear(old, far)]; m.userData.nearTo = 2; m.userData.closer = kind === 'plate' ? 0 : 1; /* full detail only within about 4 m of the block */ m.material = mat; } }).catch(e => console.warn(e)); }
 }
 
 // Corals with many triangles go in smaller blocks, so fewer hidden ones are drawn. Much smaller than this costs more in separate draws than it saves.
 const TIGHT = { coral: 12, plate: 12, brain: 12, tubes: 12 };
+const WIDE = { fan: 36, grass: 27 };      // Quest 2: these have few triangles each, so larger blocks save more in separate draws than they cost
 // Quest 2: between the Sunwell and Ocean's Edge the reef was the densest in the game. Only the larger corals stay there: they stand out from afar, so nothing more seems to appear on the way in.
 const QUIET = { at: V(14,-26,42), r: 19, least: { coral: .95, tubes: .9, plate: 1.05, brain: .85, fan: .95 } };
 function quieter(kind, d) {
@@ -197,7 +197,7 @@ export function buildScenery({ head, view }, lite = false) {
   const group = new THREE.Group(), geo = {}, far = {}, mat = {}, crabs = [], reef = {};
   const firstCrabs = new Set(), pick = (a, odd) => { const o = []; for (let i = odd; i*14 < a.length; i += 2) o.push(...a.subarray(i*14,i*14+14)); return new Float32Array(o); };
   const halves = data => { const a = pick(data,0), b = pick(data,1); firstCrabs.add(b); return b.length ? [a,b] : [a]; };        // every other crab is the first design, so each pool has both
-  for (const [key, { n: count, at }] of Object.entries(head.inst)) { const every = lite ? quieter(key.split(':')[0],view(Float32Array, at, count*14)) : view(Float32Array, at, count*14); for (const data of blocks(every, every.length/14, TIGHT[key.split(':')[0]] ?? (/^anem:[56]/.test(key) ? 12 : 18)).flatMap(d => key.startsWith('crab') && CRABS === 'mixed' ? halves(d) : [d])) {
+  for (const [key, { n: count, at }] of Object.entries(head.inst)) { const every = lite ? quieter(key.split(':')[0],view(Float32Array, at, count*14)) : view(Float32Array, at, count*14); for (const data of blocks(every, every.length/14, TIGHT[key.split(':')[0]] ?? (/^anem:[56]/.test(key) ? 12 : lite && WIDE[key.split(':')[0]] || 18)).flatMap(d => key.startsWith('crab') && CRABS === 'mixed' ? halves(d) : [d])) {
     const kind = key.split(':')[0], n = data.length/14, goes = HEIGHT[kind] && bySize(data,REACH*HEIGHT[kind]), first = kind === 'crab' && firstCrabs.has(data), box = new THREE.Box3(); for (let i = 0; i < n; i++) box.expandByPoint(V(data[i*14],data[i*14+1],data[i*14+2]));
     const ball = box.getBoundingSphere(new THREE.Sphere()); ball.radius += kind === 'palm' ? 7 : TIGHT[kind] ? 2 : 5; let m;
     if (kind === 'star') m = stars(data, n);

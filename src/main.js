@@ -46,11 +46,11 @@ async function main() {
   let lobby = null; const cave = loadCave(p => { $('bar').style.transform = `scaleX(${p})`; lobby?.progress(p*.7); }, (CAVES ? 'caves' : 'cave') + (older ? '-lite.dat' : '.dat')); cave.catch(() => {});     // on its way before anything else; a failure is reported where it is awaited
   if (APP) lobby = await openApp(renderer);      // the Quest store app is in VR from the first moment, and loads there
   U.uCaust.value = causticTexture(); U.uDetail.value = detailTexture();
-  const data = await cave, { group, sdf } = buildCave(data, older); scene.add(group);
+  const data = await cave, { group, sdf } = buildCave(data); scene.add(group);
   const scenery = buildScenery(data, older), fish = buildFish(sdf, data, older), jellies = buildJellies(sdf), swim = buildSwimmers(sdf, older), shafts = buildShafts(sdf), dust = buildDust(), bubbles = buildBubbles(), pearls = buildPearls(data.head.pearls, sdf), beam = buildBeam(), vig = buildVignette();
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
   const lair = CAVES && buildHiddenCaves(sdf, older); if (lair) scene.add(lair);
-  const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); });  const look = makeVisibility(data,cullable);
+  const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); });  const look = makeVisibility(data,cullable,older && !CAVES && !params.has('coarse') && 'cave-lite-see.dat');
   const player = new Player(renderer, scene, camera, lair ? lair.userData.solid : sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
   const mermaid = buildMermaids(sdf, player.curve, () => audio.siren(ZONES[Math.max(0,zone)].chord), p => bubbles.emit(p,3,.12), older); scene.add(mermaid.mesh); mermaid.next();      // the first one comes along with the rest, before the dive
 
@@ -155,9 +155,10 @@ async function main() {
   // At the lightest level the smallest corals and grass are left out (the big ones and everything else stay, so nothing you know disappears), one by one rather than all at once.
   scene.traverse(o => { if (o.userData.school && (older || o.userData.school !== 'clown')) o.userData.fish = o.geometry.instanceCount; });
   const THIN = older ? ['grass'] : ['coral','tubes','grass']; let share = 1, far = 0, farAt = 0; const was = new THREE.Vector3();
-  function setLevel(n) {
-    level = n; const L = LEVELS[n]; U.uFine.value = L.fine; U.uLite.value = L.lite; renderer.xr.setFoveation(L.fov); dust.geometry.setDrawRange(0, L.dust);
+  let foveated; function setLevel(n) {
+    level = n; const L = LEVELS[n]; U.uFine.value = L.fine; U.uLite.value = L.lite; dust.geometry.setDrawRange(0, L.dust);
     for (const m of shafts.children) m.geometry.instanceCount = Math.max(3, Math.round(m.userData.full*L.rays));
+    if (foveated !== L.fov) renderer.xr.setFoveation(foveated = L.fov);      // only when it differs: asking again may make the headset redo its picture buffers
   }
   setLevel(level); const best0 = level;      // never finer than it started
 
@@ -238,7 +239,7 @@ async function main() {
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
   }
   vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',kit); dive(s); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) await s.updateTargetFrameRate(72).catch(() => {}); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };
-  window.__game = { step: frame, get prepared() { return !painting.length && !!prep && !prep.length; }, signs, lobby, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, menu, showMenu, rest, meet, showBook, friend, ride, trail, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
+  window.__game = { step: frame, cullable, get prepared() { return !painting.length && !!prep && !prep.length; }, signs, lobby, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, menu, showMenu, rest, meet, showBook, friend, ride, trail, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
   if (lobby) { jotDown('cave built'); while (painting.length) { paintSign(painting.shift()); await new Promise(r => setTimeout(r,40)); } await lobby.fill(scene,loads); jotDown('ready to begin'); const s = await lobby.ready(); if (s) { player.adopt(); dive(s); } draw(renderer,frame); }
 }
 main().catch(e => { console.error(e); $('error').textContent = e.message; document.body.classList.add('failed'); });
