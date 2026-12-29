@@ -56,7 +56,9 @@ const VERT = (extra, unit = 1) => INSTANCE + /* glsl */`
     vN = normalize(qrot(iQuat, normal/iScl) + 1e-5); vec3 w = qrot(iQuat, p); ${extra}
     vW = w + iPos; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`;
 // small things shrink away in the far haze, so they never need drawing beyond it
-const SMALL = ['anem','tubes','grass','starfish','coral','vine','crab'], FADE = 'w *= 1.-smoothstep(uFar*.45, uFar*.55, distance(iPos,cameraPosition)); ';
+const SMALL = ['anem','tubes','grass','starfish','coral','vine','crab'], fade = (k = 1) => `(1.-smoothstep(uFar*mix(.45,${(.45*k).toFixed(3)},uLite), uFar*mix(.55,${(.55*k).toFixed(3)},uLite), distance(iPos,cameraPosition)))`, FADE = `w *= ${fade()}; `;
+// How far small things are drawn on the lighter detail levels, as a share of the usual. They shrink away (fade) before they are left out (cull).
+const NEARBY = { crab: .5, starfish: .5, anem: .7 }, FADES = Object.fromEntries(Object.entries(NEARBY).map(([k,v]) => [k,`w *= ${fade(v)}; `]));
 const PUSH = reach => `
     vec3 ha = w + iPos - uHandA.xyz, hb = w + iPos - uHandB.xyz; w += ${reach.toFixed(1)}*(normalize(ha+.001)*exp(-dot(ha,ha)*3.)*.3 + normalize(hb+.001)*exp(-dot(hb,hb)*3.)*.3);`;
 const SWAY = (a, reach = 1) => `float sw = ${a.toFixed(3)}*length(w)*length(w); w.xz += sw*swell(iPos, iSeed*.6);` + PUSH(reach);
@@ -89,7 +91,7 @@ const MAT = {
     c += vC*sunLight(vW,v.a,.5)*(.35 + .4*milk); vec3 t = torch(vW,N); c += t*vC*(.6 + .8*milk) + t*9.*pow(max(dot(N, normalize(V + normalize(uTorchPos.xyz - vW))),0.), 70.);
     float ea = abs(fract(ang/1.0472)-.5)*2.; c *= 1. + .35*smoothstep(.86,1.,ea);
     c += mirror*pow(max(reflect(-V,N).y,0.),16.)*1.2; gl_FragColor = vec4(finish(applyWater(c, vW)), 1.); }` }),
-  anem: () => material({ vertex: VERT(ANEMONE + FADE), fragment: lit(/* glsl */`
+  anem: () => material({ vertex: VERT(ANEMONE + FADES.anem), fragment: lit(/* glsl */`
       float near = exp(-.6*dot(vW-uHandA.xyz,vW-uHandA.xyz)) + exp(-.6*dot(vW-uHandB.xyz,vW-uHandB.xyz)), tip = smoothstep(1.05,1.4,vT), rim = pow(1.-abs(dot(N,V)),1.5), deep = smoothstep(-38.,-46.,vW.y);
       float pulse = .65 + .35*sin(uTime*.8 + vS*6.28 + vW.x*.4); vec3 body = mix(vC*.75, vC*vec3(.95,1.,1.) + .15, smoothstep(.4,1.2,vT)); alb = mix(body*body, vC*.12, deep);
       emi = mix(alb*v.rgb*.8*(1.+rim), vC*(.05 + .22*smoothstep(.35,1.2,vT) + .45*rim*smoothstep(.3,1.,vT) + .95*tip)*pulse*(1.+2.5*near)*uGlow, deep);`, '.5') }),
@@ -99,12 +101,12 @@ const MAT = {
   plate: () => material({ ...two, vertex: VERT(''), fragment: lit(`vec4 g = texture2D(uDetail, vP.xz*1.7); alb = mix(vC*vC*.75, vC*vC, vT)*(.55+.7*g.b) + .30*smoothstep(.86,1.,vT)*vC; emi = alb*v.rgb*.9;`, '.45') }),
   brain: () => material({ vertex: VERT(''), fragment: lit(`vec2 q = vP.xz*(1.7+.5*vP.y); vec2 w = texture2D(uDetail,q*.22+vS).rg*1.6; float m = sin((q.x+w.x*2.)*9.+sin((q.y+w.y)*7.)*2.2)*.5+.5; alb = mix(vC*vC*.42, vC*vC*1.05+.04, smoothstep(.25,.7,m)); emi = alb*v.rgb*.9;`, '.4') }),
   tubes: () => material({ ...two, vertex: VERT(FADE), fragment: lit(`float g = texture2D(uDetail, vec2(atan(vP.x,vP.z)*.6, vP.y*.8)).b; alb = vC*vC*(.35+.55*vT)*(.7+.5*g) + .25*vC*smoothstep(.93,1.,vT); emi = alb*v.rgb*.9;`, '.45') }),
-  starfish: () => material({ vertex: VERT(FADE), fragment: lit(`float d = texture2D(uCaust, vP.xz*1.3+vS).r; alb = vC*vC*(.8+.3*vP.y*4.) + d*.35; emi = alb*v.rgb*.4;`, '.4') }),
+  starfish: () => material({ vertex: VERT(FADES.starfish), fragment: lit(`float d = texture2D(uCaust, vP.xz*1.3+vS).r; alb = vC*vC*(.8+.3*vP.y*4.) + d*.35; emi = alb*v.rgb*.4;`, '.4') }),
   crab: () => material({ vertex: VERT(FADE + `float cu = uTime*(.16+.10*iSeed) + iSeed*17., ck = floor(cu), cf = smoothstep(0.,.22,fract(cu)), go = step(fract(cu),.22);
       float x0 = fract(sin(ck*12.99+iSeed*78.)*4375.), x1 = fract(sin((ck+1.)*12.99+iSeed*78.)*4375.), tuck = clamp(exp(-3.*dot(iPos-uHandA.xyz,iPos-uHandA.xyz)) + exp(-3.*dot(iPos-uHandB.xyz,iPos-uHandB.xyz)),0.,1.);   // scuttle sideways, pause, wave
       if (aTag > .5 && aTag < 1.5) p.y += iScl.y*.09*go*max(0.,sin(uTime*24. + position.z*16. + sign(position.x)*1.6))*smoothstep(.3,.7,abs(position.x));
       if (aTag > 1.5 && aTag < 2.5) p.y += iScl.y*(.05 + (.12*max(0.,sin(uTime*2.2+iSeed*20.+step(0.,position.x)*1.6))*(1.-go) + .22*tuck))*smoothstep(.3,.6,position.z);
-      p.x += (mix(x0,x1,cf)-.5)*.42; p.y += go*iScl.y*.015*sin(uTime*48.); w = qrot(iQuat,p)*(1.-smoothstep(uFar*.45,uFar*.55,distance(iPos,cameraPosition)));`),
+      p.x += (mix(x0,x1,cf)-.5)*.42; p.y += go*iScl.y*.015*sin(uTime*48.); w = qrot(iQuat,p)*${fade(NEARBY.crab)};`),
     fragment: lit(`float g = texture2D(uCaust, vP.xz*1.4+vS).r; alb = vC*vC*(.85+.5*smoothstep(.2,.45,vP.y)) + .22*g*step(vT,.5); alb = mix(alb, vC*vC*1.2+vec3(.20,.12,.06), step(1.5,vT)*step(vT,2.5)*smoothstep(.62,.80,vP.z)); alb = mix(alb, vec3(1.,.86,.70)*.8, step(vT,.5)*smoothstep(.26,.18,vP.y));
       if (vT > 2.5) { alb = vec3(.012); emi = vec3(1.2)*smoothstep(.93,.97,dot(N,normalize(vec3(.25,.8,.35)+V*.7))); } else emi = alb*v.rgb*.4;`, '.45') }),
   fern: () => material({ ...two, vertex: VERT(SWAY(.012,.2)), fragment: lit(`alb *= .8; float vein = abs(fract(length(vP.xz)*9.)-.5); alb *= (.35+.9*vT)*(.8+.4*vein); emi = alb*sunLight(vW,v.a,.3)*.25*vec3(.9,1.1,.3);`, '.5') }),
@@ -124,7 +126,7 @@ const crabMaterial = (map, nor) => material({ uniforms: { uMap: { value: map }, 
       if (part == 1.) p.y += iScl.y*.11*go*k*max(0.,sin(uTime*24. + floor(position.z*3.+.5)*2.1 + side*1.6));
       if (part == 2.) { float wv = max(0.,sin(uTime*2.2+iSeed*20.+step(0.,position.x)*1.6))*(1.-go); p.y += iScl.y*k*(.13*wv + .20*tuck); p.x += iScl.x*side*k*.05*sin(uTime*4.4+iSeed*20.)*wv; }
       if (part == 3.) p.x += iScl.x*k*.035*sin(uTime*1.1+iSeed*31.);
-      p.x += (mix(x0,x1,cf)-.5)*.42; p.y += iScl.y*(go*.02*sin(uTime*48.) + .012*(1.-go)*sin(uTime*1.9+iSeed*9.)*step(.3,position.y)); w = qrot(iQuat,p)*(1.-smoothstep(uFar*.45,uFar*.55,distance(iPos,cameraPosition)));`),
+      p.x += (mix(x0,x1,cf)-.5)*.42; p.y += iScl.y*(go*.02*sin(uTime*48.) + .012*(1.-go)*sin(uTime*1.9+iSeed*9.)*step(.3,position.y)); w = qrot(iQuat,p)*${fade(NEARBY.crab)};`),
   fragment: 'uniform sampler2D uMap,uNor; varying vec2 vUv;' + BUMP + lit(`
       #ifdef BUMPY
       N = bump(uNor,N,vW,vUv,1.);
@@ -139,7 +141,7 @@ async function sculptCrabs(meshes, lite) {
 }
 
 // Sculpted corals. The first, simpler ones stand in while these load, and stay with ?coral=classic.
-const CORAL = new URLSearchParams(location.search).get('coral') ?? 'sculpted', REEF = { coral: FADE, plate: '', brain: '', tubes: FADE, fan: SWAY(.03), anem: ANEMONE + FADE };
+const CORAL = new URLSearchParams(location.search).get('coral') ?? 'sculpted', REEF = { coral: FADE, plate: '', brain: '', tubes: FADE, fan: SWAY(.03), anem: ANEMONE + FADES.anem };
 // Lace edges: hand partial cover to the headset's own edge smoothing. The blend settings only keep the picture itself opaque.
 const LACE = { side: THREE.DoubleSide, alphaToCoverage: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor };
 const coralMaterial = (kind, map, nor) => material({ ...(kind === 'fan' && LACE), uniforms: { uMap: { value: map }, uNor: { value: nor } }, defines: { ...(nor && { BUMPY: 1 }), [kind.toUpperCase()]: 1, GLOW: '(dot(v.rgb,vec3(.33))*.5+.035)' },   // GLOW: living coral fluoresces, so warm colours survive in the deep
@@ -191,7 +193,7 @@ export function buildScenery({ head, view }, lite = false) {
     else { const ib = new THREE.InstancedInterleavedBuffer(data, 14, 1), make = src => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, src.attributes); g.instanceCount = n; [['iPos',3,0],['iQuat',4,3],['iScl',3,7],['iCol',3,10],['iSeed',1,13]].forEach(([a,s,o]) => g.setAttribute(a, new THREE.InterleavedBufferAttribute(ib, s, o))); g.boundingSphere = ball; return g; };
       const g = make(geo[kind] ??= GEO[kind](lite)); m = new THREE.Mesh(g, mat[kind] ??= MAT[kind]()); if (kind === 'strand') m.renderOrder = 20;
       if (!lite && GEO[kind].length) m.userData.lod = [g, make(far[kind] ??= GEO[kind](true))]; }   // simpler shapes in the distance
-    m.geometry.boundingSphere = ball; m.userData.kind = kind; m.userData.cull = { c: ball.center.clone(), r: ball.radius, reach: SMALL.includes(kind) ? .55 : 1 }; group.add(m); if (kind === 'crab') { m.userData.first = first; crabs.push(m); } if (kind in REEF && key !== 'anem:3') (reef[kind] ??= []).push(m);
+    m.geometry.boundingSphere = ball; m.userData.kind = kind; m.userData.cull = { c: ball.center.clone(), r: ball.radius, reach: SMALL.includes(kind) ? .55 : 1, lite: NEARBY[kind] ?? 1 }; group.add(m); if (kind === 'crab') { m.userData.first = first; crabs.push(m); } if (kind in REEF && key !== 'anem:3') (reef[kind] ??= []).push(m);
   }
   if (CORAL !== 'classic') sculptReef(reef, lite);
   if (CRABS !== 'classic') sculptCrabs(crabs, lite).catch(e => console.warn(e));

@@ -50,8 +50,7 @@ async function main() {
   const scenery = buildScenery(data, older), fish = buildFish(sdf, data, older), jellies = buildJellies(sdf), swim = buildSwimmers(sdf, older), shafts = buildShafts(sdf), dust = buildDust(), bubbles = buildBubbles(), pearls = buildPearls(data.head.pearls, sdf), beam = buildBeam(), vig = buildVignette();
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
   const lair = CAVES && buildHiddenCaves(sdf, older); if (lair) scene.add(lair);
-  const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); }); const NEARBY = { crab: .5, starfish: .5, anem: .7 }; if (older) for (const o of cullable) { const k = NEARBY[o.userData.kind]; if (k) o.userData.cull = { ...o.userData.cull, reach: k*(o.userData.cull.reach ?? 1) }; }      // Quest 2: things too small to make out far away are drawn only nearby
-  const look = makeVisibility(data,cullable);
+  const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); });  const look = makeVisibility(data,cullable);
   const player = new Player(renderer, scene, camera, lair ? lair.userData.solid : sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
   const mermaid = buildMermaids(sdf, player.curve, () => audio.siren(ZONES[Math.max(0,zone)].chord), p => bubbles.emit(p,3,.12), older); scene.add(mermaid.mesh);
 
@@ -157,7 +156,7 @@ async function main() {
   // Shows what is near enough to see at detail level n, and says how far that is. The reef looks out to sea, so it sees further, except at the lightest level.
   function cullTo(n, reef) {
     const L = LEVELS[n], range = L.far*(1+(L.thin ? 0 : reef*.27))*(player.head.y > 0 ? 1.3 : 1); U.uFar.value = range; look(player.head);
-    for (const o of cullable) { const { seen, cull, lod } = o.userData, gap = cull.c.distanceTo(player.head)-cull.r, turn = gap+(o.userData.closer ?? 0); o.userData.gap = gap; o.visible = seen && gap < range*(cull.reach ?? 1); const fish = o.userData.fish;
+    for (const o of cullable) { const { seen, cull, lod } = o.userData, gap = cull.c.distanceTo(player.head)-cull.r, turn = gap+(o.userData.closer ?? 0); o.userData.gap = gap; o.visible = seen && gap < range*(cull.reach ?? 1)*(L.lite ? cull.lite ?? 1 : 1); const fish = o.userData.fish;
       if (fish && o.visible) o.geometry.instanceCount = Math.max(1,Math.ceil(fish*(L.thin ?? 1)*(older ? 1-.7*Math.min(1,Math.max(0,(gap-2)/14)) : 1)));      // Quest 2: a school shows fewer fish the further off it is
        if (lod && o.visible) { const near = o.geometry === lod[0]; if (near ? turn > 2 || n >= (o.userData.nearTo ?? 1) : turn < 0 && n < (o.userData.nearTo ?? 1)) o.geometry = lod[near ? 1 : 0]; } }
     return range;

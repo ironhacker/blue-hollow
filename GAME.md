@@ -213,6 +213,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | A late frame while swimming: which rock each thing stands near is worked out once, not at every few metres; crabs, starfish and anemones shrink away before they are left out |
 | Dec 28, 2026 | The notes say whether the headset allows bare hands, and when it hands over to them |
 | Dec 28, 2026 | From a Quest 2 test: pointing at the menu no longer repaints it, the wrist display repaints only while in view, detail comes back when the headset keeps pace, crabs, starfish and anemones are drawn only nearby on Quest 2; the notes say how the menu was opened, the slowest game work and how many panels were repainted |
 | Dec 28, 2026 | Jitter close to animals: movement keeps true time when frames are late (it ran slow and uneven before); the frame rate on the wrist display is the real one (it could show 72 at 60); detail steps down at half as many missed frames; on Quest 2 a school shows fewer fish the further off it is; the wrist display repaints only when something on it changes |

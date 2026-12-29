@@ -14,9 +14,11 @@ export async function loadCave(onProgress, file = 'cave.dat') {
 // Baked visibility: skips rock (and the scenery on it) hidden behind other rock.
 export function makeVisibility({ head, view }, objects) {
   const { n, c, s, at } = head.pvs, bits = view(Uint8Array, at, n[0]*n[1]*n[2]*s), chunks = objects.filter(o => o.userData.cull.chunk !== undefined); let last = -1;
+  // which pieces of rock each thing stands near never changes, so work it out once: redone at every step into a new cell, it made that frame late on Quest 2
+  const loose = objects.filter(o => o.userData.cull.chunk === undefined).map(m => { const u = m.userData.cull; return { m, u, by: chunks.filter(q => q.userData.cull.c.distanceTo(u.c) < u.r + 16) }; });
   return p => { const i = [p.x,p.y,p.z].map((v,k) => Math.max(0,Math.min(n[k]-1,(v-GRID.min[k])/c|0))), o = i[0]+i[1]*n[0]+i[2]*n[0]*n[1]; if (o === last) return; last = o; const row = bits.subarray(o*s,o*s+s), all = !row.some(b => b);
     for (const m of chunks) { const k = m.userData.cull.chunk; m.userData.seen = all || !!(row[k>>3] & 1<<(k&7)); }
-    for (const m of objects) if (m.userData.cull.chunk === undefined) { const u = m.userData.cull; m.userData.seen = all || u.c.distanceTo(p) < u.r || chunks.some(q => q.userData.seen && q.userData.cull.c.distanceTo(u.c) < u.r + 16); } };
+    for (const { m, u, by } of loose) m.userData.seen = all || u.c.distanceTo(p) < u.r || by.some(q => q.userData.seen); };
 }
 export function buildCave({ head, view }) {
   const group = new THREE.Group(), { n, h, at } = head.vol;
