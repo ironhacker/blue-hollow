@@ -62,7 +62,7 @@ async function main() {
   const lamp = new THREE.Group(), cyl = (r0,r1,h,z,m) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(r0,r1,h,20).rotateX(Math.PI/2),m); c.position.z = z; lamp.add(c); }; cyl(.018,.018,.13,.03,metal); cyl(.02,.02,.012,-.03,trim); cyl(.032,.02,.05,-.06,metal); cyl(.028,.028,.004,-.087,lens);
   const wrist = panel(.13,.085,520); wrist.m.position.set(0,.045,.05); wrist.m.rotation.x = -1.0; const title = panel(2.4,.75,1200); title.m.material.depthTest = false; title.m.visible = false;
   const joints = [0,1].map(() => { const m = new THREE.InstancedMesh(new THREE.SphereGeometry(1,8,6), new THREE.MeshBasicMaterial({ color: 0x2b6470 }), 25); m.frustumCulled = false; m.visible = false; player.rig.add(m); return m; });
-  player.on.connected = h => { if (h.src.handedness === 'left') h.grip.add(wrist.m); else h.ray.add(lamp); lamp.visible = !player.hands.some(q => q.src?.hand); };
+  player.on.connected = h => { jotDown(`${h.src.handedness} ${h.src.hand ? 'bare hand' : 'controller'} seen`); if (h.src.handedness === 'left') h.grip.add(wrist.m); else h.ray.add(lamp); lamp.visible = !player.hands.some(q => q.src?.hand); };
 
   let zone = -1, found = 0, started = false, finale = 0, titleT = -1, glow = 1, wristT = 0, breathT = 0, birdT = 2, wasAir = false, adapted = false, breathIn = false, whaleT = 40, t = +(params.get('t') || 0);
   function say(big, small) {
@@ -213,7 +213,7 @@ async function main() {
   if (ok) { vr.disabled = false; vr.textContent = 'Enter VR'; } else { vr.hidden = true; $('novr').hidden = false; }
   const kit = { optionalFeatures: ['local-floor','hand-tracking'] };
   function dive(s) {                                  // begin at the Sunwell, in a VR session
-    jotDown(`began in the ${lobby ? 'app' : 'browser'}, ${older ? 'Quest 2 or Pro' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}`); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; player.place = true; begin();
+    jotDown(`began in the ${lobby ? 'app' : 'browser'}, ${older ? 'Quest 2 or Pro' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; player.place = true; begin();
     s.addEventListener('visibilitychange',() => pause(s.visibilityState !== 'visible')); s.addEventListener('end',() => { pause(false); document.body.classList.remove('playing'); showBook(false); showMenu(false); tally(); jotDown('left VR'); keepLog(); });
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
   }

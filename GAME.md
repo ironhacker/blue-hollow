@@ -152,7 +152,7 @@ The store app is this same website in a wrapper made by Meta's tool, so a releas
 - To see it without the app: open the test site with `?app` in the headset's browser and press "Preview the app".
 - Meta asks for at least 60 frames a second. Detail steps down through five levels when frames are missed, comes back after 20 smooth seconds (`detail` tests it), and less is shown behind the Meta menu (`rest` in `src/main.js`). The lightest level draws about 40% fewer triangles than the one before.
 - Painting a canvas panel (menu, book, wrist display) can cost the headset a frame, so repaint one only when its words change and it can be seen. The outline round a menu row is a shape of its own for that reason.
-- **Reading the notes:** in VR, a line starting `[Blue Hollow]` goes to the browser console every five seconds: frames a second, slowest frame, gaps, share of uneven frames, place, nearest large animal, position, direction, detail level, triangles, and what the diver was doing. The last two visits are in `localStorage` as `log` and `log-before`. Nothing is sent anywhere; the privacy page says so, so keep it that way.
+- **Reading the notes:** in VR, a line starting `[Blue Hollow]` goes to the browser console every five seconds: frames a second, slowest frame, gaps, share of uneven frames, place, nearest large animal, position, direction, detail level, triangles, and what the diver was doing. The last two visits are in `localStorage` as `log` and `log-before`. Event lines say whether the headset allows bare hands and when a hand or controller is seen: with neither, check hand tracking in the headset's settings and the site's permission in its browser. Nothing is sent anywhere; the privacy page says so, so keep it that way.
 - The game holds still, goes quiet and puts the hands away while the Meta menu is open or the headset is off (`away` and `pause` in `src/main.js`). This applies in the browser too.
 - Recentring the headset keeps the diver where they are (`watchRecentre` in `src/player.js`).
 - Mermaids stay out of the icons and all store text.
@@ -213,6 +213,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | The notes say whether the headset allows bare hands, and when it hands over to them |
 | Dec 28, 2026 | From a Quest 2 test: pointing at the menu no longer repaints it, the wrist display repaints only while in view, detail comes back when the headset keeps pace, crabs, starfish and anemones are drawn only nearby on Quest 2; the notes say how the menu was opened, the slowest game work and how many panels were repainted |
 | Dec 28, 2026 | Jitter close to animals: movement keeps true time when frames are late (it ran slow and uneven before); the frame rate on the wrist display is the real one (it could show 72 at 60); detail steps down at half as many missed frames; on Quest 2 a school shows fewer fish the further off it is; the wrist display repaints only when something on it changes |
 | Dec 28, 2026 | For the Quest store: a redesigned begin menu; a menu inside the game; smoother on Quest 2 (everything prepared before the dive, nearest things drawn first, a fifth and lighter detail level, less shown behind the Meta menu); running notes on speed and place, kept on the headset |
