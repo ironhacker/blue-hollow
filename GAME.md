@@ -168,6 +168,7 @@ Add these to the web address.
 | `?lite` | The Quest 2 version |
 | `?app` | Acts as the Quest store app, for testing. In a headset's browser, press "Preview the app" first, because VR there needs a press |
 | `?caves` | The hidden caves, unfinished: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
+| `?caves=pool` | The same, but VR begins beside the pool that leads down to them |
 | `?q=0` to `?q=4` | Fixed starting detail, finest to lightest |
 
 ## 7. Next
@@ -213,6 +214,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 28, 2026 | From a full lap on Quest 2: plants no longer grow up as you approach (each is drawn as far as its size can be seen, `REACH` in `src/scenery.js`); a third, simpler coral shape from about 8 m (`reef-*-low.dat`, made by `coral-far.mjs`) and smaller coral blocks, about a fifth fewer triangles at the heaviest place; a change of detail moves the edge of sight slowly; `tools/dev/load-lite.cjs` counts triangles |
 | Dec 28, 2026 | A four-character version, printed by `npm run stamp`, shows on the start screen, on the Controls page of the menu inside the game and in the notes |
 | Dec 28, 2026 | The first mermaid is loaded before the dive and each later one is handed to the headset while nobody is about, so she no longer arrives with a hitch; detail recovers a little sooner |
 | Dec 28, 2026 | The sound keeps a tenth of a second in hand, against crackling when the headset is busy, as when recording video |

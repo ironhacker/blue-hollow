@@ -31,7 +31,7 @@ addEventListener('resize', () => { if (renderer.xr.isPresenting) return; camera.
 const LEVELS = [
   { fine: 1, lite: 0, far: 74, rays: 1, dust: 1500, fov: .7 }, { fine: 0, lite: 0, far: 64, rays: .7, dust: 900, fov: 1 },
   { fine: 0, lite: 1, far: 54, rays: .5, dust: 500, fov: 1 }, { fine: 0, lite: 1, far: 42, rays: .3, dust: 250, fov: 1 },
-  { fine: 0, lite: 1, far: 36, rays: .15, dust: 120, fov: 1, thin: .55 },       // thin: the share of corals, small plants and fish that is drawn
+  { fine: 0, lite: 1, far: 36, rays: .15, dust: 120, fov: 1, thin: .55 },       // thin: the share of small corals, grass and fish that is drawn
 ];
 const older = /Quest( 2| Pro)?[;)]/.test(navigator.userAgent) || params.has('lite');   // Quest, Quest 2, Quest Pro
 const floor = older ? 2 : 0; let level = Math.min(LEVELS.length-1, Math.max(floor, +(params.get('q') ?? floor) || 0));
@@ -142,7 +142,7 @@ async function main() {
   // The Meta menu, or taking the headset off: everything holds still and goes quiet, and the hands are put away, until you are back.
   const pause = on => { jotDown(on ? 'paused: Meta menu open or headset off' : 'back in the game'); if (on) keepLog(); player.hands.forEach(h => { h.select = h.squeeze = h.pressed = h.reading = false; h.fresh = true; }); };
   let resting = false; const rest = on => {              // behind the Meta menu the headset is drawing two things at once, so show less
-    resting = on; shafts.visible = dust.visible = trail.mesh.visible = !on; bubbles.mesh.visible = !on; cullTo(on ? LEVELS.length-1 : level,0); };
+    resting = on; farAt = -9; shafts.visible = dust.visible = trail.mesh.visible = !on; bubbles.mesh.visible = !on; cullTo(on ? LEVELS.length-1 : level,0); };
   function away(session) { sound();                  // asked every frame too, in case the headset doesn't announce a change
     if (session.visibilityState === 'visible') { if (resting) rest(false); return false; } if (!resting) rest(true);
     player.hands.forEach(h => { h.ray.visible = h.grip.visible = h.select = h.squeeze = false; h.fresh = true; }); joints.forEach(m => { m.visible = false; }); beam.visible = false; return true;
@@ -152,20 +152,24 @@ async function main() {
   document.addEventListener('visibilitychange',sound); addEventListener('pageshow',sound); addEventListener('pagehide',() => audio.hold(true));
   function begin() { started = true; player.active = true; document.body.classList.add('playing'); sound(); audio.startAudio(s => jotDown(`sound ${s}`)); zone = -1; hud(); }
 
-  const THIN = ['coral','plate','brain','tubes','fan','grass','fern','root'], thinned = []; scene.traverse(o => { const g = o.geometry; if (o.userData.school && o.userData.school !== 'clown') o.userData.fish = g.instanceCount; else if (g?.isInstancedBufferGeometry && Number.isFinite(g.instanceCount) && THIN.includes(o.userData.kind)) thinned.push([o,g.instanceCount]); });
-  function thin(share) { for (const [o,full] of thinned) for (const g of o.userData.lod ?? [o.geometry]) g.instanceCount = Math.max(1,Math.ceil(full*share)); }
+  // At the lightest level the smallest corals and grass are left out (the big ones and everything else stay, so nothing you know disappears), one by one rather than all at once.
+  scene.traverse(o => { if (o.userData.school && o.userData.school !== 'clown') o.userData.fish = o.geometry.instanceCount; });
+  const THIN = ['coral','tubes','grass']; let share = 1, far = 0, farAt = 0; const was = new THREE.Vector3();
   function setLevel(n) {
-    level = n; const L = LEVELS[n]; U.uFine.value = L.fine; U.uLite.value = L.lite; renderer.xr.setFoveation(L.fov); dust.geometry.setDrawRange(0, L.dust); thin(L.thin ?? 1);
+    level = n; const L = LEVELS[n]; U.uFine.value = L.fine; U.uLite.value = L.lite; renderer.xr.setFoveation(L.fov); dust.geometry.setDrawRange(0, L.dust);
     for (const m of shafts.children) m.geometry.instanceCount = Math.max(3, Math.round(m.userData.full*L.rays));
   }
   setLevel(level); const best0 = level;      // never finer than it started
 
   // Shows what is near enough to see at detail level n, and says how far that is. The reef looks out to sea, so it sees further, except at the lightest level.
   function cullTo(n, reef) {
-    const L = LEVELS[n], range = L.far*(1+(L.thin ? 0 : reef*.27))*(player.head.y > 0 ? 1.3 : 1); U.uFar.value = range; look(player.head);
-    for (const o of cullable) { const { seen, cull, lod } = o.userData, gap = cull.c.distanceTo(player.head)-cull.r, turn = gap+(o.userData.closer ?? 0); o.userData.gap = gap; o.visible = seen && gap < range*(cull.reach ?? 1)*(L.lite ? cull.lite ?? 1 : 1); const fish = o.userData.fish;
+    const L = LEVELS[n], goal = L.far*(1+(L.thin ? 0 : reef*.27))*(player.head.y > 0 ? 1.3 : 1); look(player.head);
+    // a change of detail moves the edge of sight slowly, so plants don't all shrink or shoot up at once
+    const s = t-farAt, jump = resting || !started || s > 1 || s < 0 || was.distanceTo(player.head) > 3, step = (to, from, by) => jump ? to : from+Math.max(-by*s,Math.min(by*s,to-from)); far = step(goal,far,player.head.y > 0 ? 40 : 3); share = step(L.thin ?? 1,share,.15); farAt = t; was.copy(player.head); const range = U.uFar.value = far;
+    for (const o of cullable) { const { seen, cull, lod } = o.userData, gap = cull.c.distanceTo(player.head)-cull.r, turn = gap+(o.userData.closer ?? 0); o.userData.gap = gap; const goes = cull.goes; o.visible = seen && gap < (goes ? Math.min(range*.95,goes[0]) : range);
+      if (goes && o.visible) { let n = THIN.includes(o.userData.kind) ? Math.ceil(goes.length*share) : goes.length; while (n > 1 && goes[n-1] < gap) n--; for (const g of lod ?? [o.geometry]) g.instanceCount = n; } const fish = o.userData.fish;
       if (fish && o.visible) o.geometry.instanceCount = Math.max(1,Math.ceil(fish*(L.thin ?? 1)*(older ? 1-.7*Math.min(1,Math.max(0,(gap-2)/14)) : 1)));      // Quest 2: a school shows fewer fish the further off it is
-       if (lod && o.visible) { const near = o.geometry === lod[0]; if (near ? turn > 2 || n >= (o.userData.nearTo ?? 1) : turn < 0 && n < (o.userData.nearTo ?? 1)) o.geometry = lod[near ? 1 : 0]; } }
+       if (lod && o.visible) { const k = lod.indexOf(o.geometry), full = n < (o.userData.nearTo ?? 1); let to = turn < (k ? 0 : 2) && full ? 0 : 1; if (to && lod[2] && turn > (k === 2 ? 7 : 8)) to = 2; if (to !== k) o.geometry = lod[to]; } }
     return range;
   }
   // ---------- frame ----------
@@ -179,7 +183,7 @@ async function main() {
   // On the start screen, everything in the game is drawn once, a few pieces a frame, under the picture you see (the app's lobby does the same): the headset then has it all before the dive.
   let prep = null; const painting = ZONES.slice();
   function prepare() {
-    if (painting.length) { paintSign(painting.shift()); return; } if (!prep) { if (loads.done < loads.asked) return; prep = []; for (const k of [0,1]) scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) { const g = (o.userData.lod ?? [o.geometry])[k]; if (g && Object.keys(g.attributes).length) prep.push([o,g]); } }); }
+    if (painting.length) { paintSign(painting.shift()); return; } if (!prep) { if (loads.done < loads.asked) return; prep = []; for (const k of [0,1,2]) scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) { const g = (o.userData.lod ?? [o.geometry])[k]; if (g && Object.keys(g.attributes).length) prep.push([o,g]); } }); }
     if (!prep.length) return; const now = new Map(prep.splice(0,4)), was = []; scene.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine)) { if (!o.visible) { was.push([o,false,o.frustumCulled,null]); o.visible = true; } return; } was.push([o,o.visible,o.frustumCulled,o.geometry]); o.visible = now.has(o); if (o.visible) { o.geometry = now.get(o); o.frustumCulled = false; } });
     renderer.render(scene,camera); for (const [o,v,f,g] of was) { o.visible = v; o.frustumCulled = f; if (g) o.geometry = g; }
   }
@@ -226,7 +230,8 @@ async function main() {
   if (ok) { vr.disabled = false; vr.textContent = 'Enter VR'; } else { vr.hidden = true; $('novr').hidden = false; }
   const kit = { optionalFeatures: ['local-floor','hand-tracking'] };
   function dive(s) {                                  // begin at the Sunwell, in a VR session
-    jotDown(`version ${window.gameVersion}, began in the ${lobby ? 'app' : 'browser'}, ${older ? 'Quest 2 or Pro' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); player.head.set(0,-7,11); player.vel.set(0,0,0); player.yaw = 0; player.place = true; vrNow = s; begin();
+    jotDown(`version ${window.gameVersion}, began in the ${lobby ? 'app' : 'browser'}, ${older ? 'Quest 2 or Pro' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); const pool = params.get('caves') === 'pool'; player.head.set(...(pool ? [18,1.2,93] : [0,-7,11])); player.vel.set(0,0,0); player.yaw = pool ? .79 : 0;      // ?caves=pool: straight to the hidden caves' way in
+    player.place = true; vrNow = s; begin();
     s.addEventListener('visibilitychange',() => { pause(s.visibilityState !== 'visible'); sound(); }); s.addEventListener('end',() => { vrNow = null; pause(false); document.body.classList.remove('playing'); sound(); showBook(false); showMenu(false); tally(); jotDown('left VR'); keepLog(); });
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
   }
