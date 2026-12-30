@@ -236,7 +236,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
-| Dec 30, 2026 | A phone goes back to the touch view after paying, not into VR, and no longer offers Enter VR: Android says yes to VR on any phone |
+| Dec 30, 2026 | Released as version jjd4: a phone goes back to the touch view after paying, not into VR, and no longer offers Enter VR: Android says yes to VR on any phone |
 | Dec 30, 2026 | Released to foxhollow.games as version f7s8: the free preview and real payments start there |
 | Dec 30, 2026 | The sign keeps clear margins with the wider letters of the headset: a line too wide for it is drawn smaller |
 | Dec 30, 2026 | A paid game with a free preview, on foxhollow.games and on the test site, and worded that way. The sign is quieter after "Not now" |
