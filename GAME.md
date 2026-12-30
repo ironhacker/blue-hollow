@@ -149,7 +149,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 
 The store app is this same website in a wrapper made by Meta's tool, so a release on foxhollow.games updates it too. Free, with no ads or purchases. Packaging, signing and the site verification file are done from the owner's laptop, not here.
 
-- When `window.getDigitalGoodsService` exists, `src/app.js` goes straight into VR and shows the lobby: the title, the controls, 14 pearls that light up as it loads, and a press to begin. `index.html` asks for VR before anything else loads. If VR can't start, or is left, the normal start screen appears with a working Enter VR.
+- The game counts as the app when `window.getDigitalGoodsService` exists and the page was opened by the app (`document.referrer`) or is not in an ordinary browser tab (`display-mode`), decided once in `index.html` as `window.packaged`. The function alone is not enough: Quest Browser 158 has it in every tab. Measured on a Quest 2: the app gives `android-app://games.foxhollow.bluehollow/` and `standalone`, a tab gives nothing and `browser`. Then `src/app.js` goes straight into VR and shows the lobby: the title, the controls, 14 pearls that light up as it loads, and a press to begin. `index.html` asks for VR before anything else loads. If VR can't start, or is left, the normal start screen appears with a working Enter VR.
 - Before the press to begin, the lobby draws every part of the game once, unseen (`warm` in `src/lobby.js`), so nothing has to be prepared in the middle of a swim.
 - To see it without the app: open the test site with `?app` in the headset's browser and press "Preview the app".
 - Meta asks for at least 60 frames a second. Detail steps down through five levels when frames are missed, comes back after 20 smooth seconds (`detail` tests it), and less is shown behind the Meta menu (`rest` in `src/main.js`). The lightest level draws about 40% fewer triangles than the one before.
@@ -181,14 +181,14 @@ Decided Dec 29, 2026, being built, not released: The Sunwell is free, and $2.99 
 
 - The Sunwell has two ways out, to the Cathedral and to Ocean's Edge. Each slows you to a stop where you can see what lies beyond, marked by a wreath of light. The drift circles inside The Sunwell until the caves are open.
 - No nagging: the sign shows only at a way out and while you face it. "Not now", or turning back, puts it away.
-- **Website** (`src/shop.js`): the start screen has an Unlock button, and in VR the sign sends you to a phone or computer, or out of VR to the same panel. Buying gives a ten-digit code; family codes have six. A small service on foxhollow.games checks them, so no code may ever be written here. A right code brings back a pass, which that device keeps (`preview-open`) in place of the code.
-- Coming back from the payment page brings the code after `#code=` in the address; it is taken out at once.
+- **Website** (`src/shop.js`): one press on the sign leaves VR and opens Stripe's page, in the same tab. Afterwards the game opens unlocked, shows the code for the buyer's other devices, and one press returns to the same way out, in VR. Changing your mind brings you back there too, and the sign keeps quiet. "Use my phone" is the other way. The start screen has an Unlock button. Buying gives a ten-digit code; family codes have six. A small service on foxhollow.games checks them, so no code may ever be written here. A right code brings back a pass, which that device keeps (`preview-open`) in place of the code.
+- Coming back from the payment page brings the code after `#code=` in the address, or `#back` if nothing was paid; it is taken out at once.
 - The pass is shown to the service once per visit, in the background. Only a clear "blocked" ends the unlock, and never during a dive. If the service or the internet is down, an open game stays open, and a new code gets "try again later". The service allows only a few tries, so tests use a stand-in.
-- Whoever played before anything was for sale keeps the whole game, with a thank-you: their pearls or creature book are already on the device the first time the sign's code runs (`preview-met` marks that time).
-- The payment page is `BUY` in `src/shop.js`, kept by the service. Stripe's test card is 4242 4242 4242 4242. Whether money is real is decided there, not in the game.
+- Whoever played before anything was for sale keeps the whole game, with a thank-you: their pearls or creature book are already on the device the first time the sign's code runs (`preview-met` marks that time). The Meta app sets the mark too, so playing its free part doesn't open the website.
+- The game posts to the service's `/pay` (`toStripe` in `src/shop.js`), which opens Stripe's page. Stripe's test card is 4242 4242 4242 4242. Whether money is real is decided there, not in the game.
 - **Meta app** (`src/meta.js`, seen with `?app&preview`): Meta's own purchase, with no word of codes or the website, as its rules ask. What it remembers (`preview-open-meta`) is separate, because the app and the website may share saved data. To switch it on: `META.on`, once the add-on exists with the ID in `META.sku` and the package has Meta's billing.
 - The caves themselves are public files, so this is a convenience, not a lock.
-- Once open, "Test: close the caves again" appears on the start screen.
+- For testing: the start screen says which version it is, a page left open loads a newer version when you come back to it, and "Test: close the caves again" appears once open.
 - Check it with `tools/dev/preview.cjs`, which also makes sure there is no other way out.
 
 ## 7. Next
@@ -234,6 +234,8 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 29, 2026 | The Quest browser no longer counts as the Meta app, so the website's sign and Enter VR show there |
+| Dec 29, 2026 | The preview: one press on the sign to Stripe's page, and one press back into VR at the same spot |
 | Dec 29, 2026 | Phones and tablets: a thumb pad to swim, drag to look, buttons, a way back to the start page, and the lighter version (`?full` for the other) |
 | Dec 29, 2026 | The preview's Unlock button leads to the payment page, in test mode; people who played before keep the whole game |
 | Dec 29, 2026 | The preview has two signs: the website's, with a panel to buy or enter a code on any device, and the Meta app's. Payments are pretend ones |

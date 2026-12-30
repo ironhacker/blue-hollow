@@ -59,10 +59,12 @@ details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;
 <div id="book" hidden></div>
 <script>
 // The installed app opens straight into VR: ask at once, before anything else loads (src/app.js takes it from here).
-if ((window.getDigitalGoodsService !== undefined || /[?&]app\b/.test(location.search)) && navigator.xr) window.vrAsked = navigator.xr.isSessionSupported('immersive-vr').then(ok => ok ? navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }) : null).then(s => { s?.addEventListener('end', () => { s.over = true; }); return s; }).catch(() => null);
+// The Quest browser has Meta's getDigitalGoodsService in ordinary tabs too, so where the page runs decides: the app opens it from its own address, and outside a browser tab, also after a reload. ?app is for testing.
+window.packaged = new URLSearchParams(location.search).has('app') || (window.getDigitalGoodsService !== undefined && (document.referrer.startsWith('android-app://games.foxhollow.bluehollow') || !matchMedia('(display-mode: browser)').matches));
+if (window.packaged && navigator.xr) window.vrAsked = navigator.xr.isSessionSupported('immersive-vr').then(ok => ok ? navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }) : null).then(s => { s?.addEventListener('end', () => { s.over = true; }); return s; }).catch(() => null);
 // Browsers may keep files for ten minutes. version.json is always fetched fresh and holds a hash of every file, so an update shows at once and unchanged files are not downloaded again.
 fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).catch(() => ({ files: {} })).then(v => {
-  window.fileURL = f => f + (v.files[f] ? '?v=' + v.files[f] : '');
+  window.gameFiles = v.files; window.fileURL = f => f + (v.files[f] ? '?v=' + v.files[f] : '');
   const imports = { three: './vendor/three.module.js' }; for (const f in v.files) if (f.startsWith('src/')) imports['./' + f] = './' + fileURL(f);
   const map = document.createElement('script'); map.type = 'importmap'; map.textContent = JSON.stringify({ imports }); document.head.append(map);
   for (const u of ['./vendor/three.module.js', './vendor/three.core.js', ...Object.values(imports).slice(1)]) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = u; document.head.append(l); }   // all at once, not one after another

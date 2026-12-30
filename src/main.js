@@ -35,7 +35,10 @@ const LEVELS = [
   { fine: 0, lite: 1, far: 36, rays: .15, dust: 120, fov: 1, thin: .55 },       // thin: the share of small corals, grass and fish that is drawn
 ];
 const PREVIEW = params.has('preview') && location.hostname !== 'foxhollow.games';      // a try-out for the test site only: see src/preview.js
-const handed = PREVIEW && location.hash.match(/^#code=([\d\s-]{6,20})$/)?.[1]; if (handed) history.replaceState(null,'',location.pathname+location.search);      // a code brought back from the payment page leaves the address at once
+const handed = PREVIEW && location.hash.match(/^#code=([\d\s-]{6,20})$/)?.[1]; 
+const back = !!handed || (PREVIEW && location.hash === '#back'); if (back) { history.replaceState(null,'',location.pathname+location.search); if (handed) $('saved').textContent = 'Opening your caves\u2026'; }
+if (PREVIEW) { const p = document.createElement('p'); p.id = 'which'; p.textContent = `Test: ${APP ? 'Meta app' : 'website'} version`; p.style.cssText = 'align-self:start;margin:0 0 14px;padding:6px 16px;border-radius:999px;font-weight:600;'+(APP ? 'background:#7d5cff;color:#fff' : 'background:#ffd48a;color:#2a1a00'); document.querySelector('h1').after(p); }      // two links that look alike
+      // back from the payment page; the code leaves the address at once
 const PHONE = !/Quest|OculusBrowser/.test(navigator.userAgent) && (/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && !params.has('full');      // an iPad calls itself a Mac
 const older = /Quest( 2| Pro)?[;)]/.test(navigator.userAgent) || params.has('lite') || PHONE;   // Quest, Quest 2, Quest Pro, and phones
 const floor = older ? 2 : 0; let level = Math.min(LEVELS.length-1, Math.max(floor, +(params.get('q') ?? floor) || 0));
@@ -130,7 +133,7 @@ async function main() {
     if (noteT <= 0 && notes.length && titleT < 0) { const s = notes.shift(); noteT = 3.8; const { x, c, t: tex } = slip; x.clearRect(0,0,c.width,c.height); x.fillStyle = 'rgba(3,32,45,.88)'; x.beginPath(); x.roundRect(4,30,c.width-8,c.height-60,60); x.fill(); x.strokeStyle = '#ffd48a'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#f2fbff'; x.textAlign = 'center'; x.font = '500 40px system-ui, sans-serif'; x.fillText(s,c.width/2,c.height/2+14); tex.needsUpdate = true; if (xr) rigPlace(slip.m,1.5,.42); $('toast').textContent = s; }
     if (noteT > 0) noteT -= dt; const a = Math.max(0,Math.min(1,noteT*2,(3.8-noteT)*3)); slip.m.material.opacity = a; slip.m.visible = xr && a > 0; if (slip.m.visible) keepFacing(slip.m,1.5,.42,dt); $('toast').classList.toggle('show',noteT > .4 && !xr);
   }
-  const gate = PREVIEW ? (await import('./preview.js')).buildPreview({ scene, camera, renderer, player, note: jotDown, cheer() { audio.sparkle(); buzz(.5); }, diving: () => started, handed, tell }) : null;
+  const gate = PREVIEW ? (await import('./preview.js')).buildPreview({ scene, camera, renderer, player, note: jotDown, cheer() { audio.sparkle(); buzz(.5); }, diving: () => started, handed, back, tell }) : null;
   const LIGHT = new THREE.Color(), WHITE = new THREE.Color(1,1,1);
   function treasures(dt, xr) {
     const rgb = life.best >= TREASURES[0].pearls ? TORCHES[life.torch] : TORCHES[0]; if (rgb) LIGHT.setRGB(...rgb); else LIGHT.setHSL(t*.06%1,.85,.72); U.uTorchCol.value.set(LIGHT.r,LIGHT.g,LIGHT.b);
@@ -238,7 +241,7 @@ async function main() {
   if (params.has('pos')) { player.drift = false; player.head.set(...params.get('pos').split(',').map(Number)); [player.yaw,player.pitch] = (params.get('look') || '0,0').split(',').map(Number); if (params.has('dark')) player.torch = false; begin(); }
   if (!lobby) draw(renderer,frame); document.body.classList.add('ready');
 
-  $('swim').onclick = () => { begin(); player.setDrift(false); }; $('tour').onclick = () => { if (hidden()) player.on.recentre(); begin(); player.setDrift(true); hud(); };
+  $('swim').onclick = () => { begin(); player.setDrift(false); const spot = gate?.place(); if (spot) { player.head.copy(spot.head); player.vel.set(0,0,0); player.yaw = spot.yaw; player.pitch = 0; } }; $('tour').onclick = () => { if (hidden()) player.on.recentre(); begin(); player.setDrift(true); hud(); };
   const touch = buildTouch({ player, canvas: renderer.domElement, state: () => ({ drift: player.drift, torch: player.torch }), hello: () => tell('Push the round pad to swim. Drag to look'), act(what) { if (what === 'start') { touch.letGo(); showBook(false); document.body.classList.remove('playing'); sound(); tally(); } else player.on[what](); } });
   for (const id of ['swim','tour']) $(id).addEventListener('click',() => touch.greet());
   const vr = $('vr'), ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
@@ -246,7 +249,7 @@ async function main() {
   else { vr.hidden = true; $('novr').hidden = false; }
   const kit = { optionalFeatures: ['local-floor','hand-tracking'] };
   function dive(s) {                                  // begin at the Sunwell, in a VR session
-    jotDown(`version ${window.gameVersion}, ${window.__game?.prepared || lobby ? 'all' : 'not all'} prepared, began in the ${lobby ? 'app' : 'browser'}, ${older ? 'lighter' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); const pool = params.get('caves') === 'pool'; player.head.set(...(pool ? [18,1.2,93] : [0,-7,11])); player.vel.set(0,0,0); player.yaw = pool ? .79 : 0;      // ?caves=pool: straight to the hidden caves' way in
+    jotDown(`version ${window.gameVersion}, ${window.__game?.prepared || lobby ? 'all' : 'not all'} prepared, began in the ${lobby ? 'app' : 'browser'}, ${older ? 'lighter' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); const pool = params.get('caves') === 'pool'; player.head.set(...(pool ? [18,1.2,93] : [0,-7,11])); player.vel.set(0,0,0); player.yaw = pool ? .79 : 0; const spot = gate?.place(); if (spot) { player.head.copy(spot.head); player.yaw = spot.yaw; }      // ?caves=pool: straight to the hidden caves' way in
     player.place = true; vrNow = s; begin();
     s.addEventListener('visibilitychange',() => { pause(s.visibilityState !== 'visible'); sound(); }); s.addEventListener('end',() => { vrNow = null; pause(false); document.body.classList.remove('playing'); sound(); showBook(false); showMenu(false); tally(); jotDown('left VR'); keepLog(); });
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press

@@ -4,7 +4,7 @@ const TEST = location.hostname === 'localhost' && new URLSearchParams(location.s
 export const META = { on: false || TEST, sku: 'whole-hollow' };      // sku: the add-on's ID in the dashboard
 const BILLING = 'https://quest.meta.com/billing';
 
-let desk; const service = () => desk ??= Promise.resolve(window.getDigitalGoodsService?.(BILLING)).catch(() => null);
+let desk; const service = () => desk ??= Promise.resolve(window.PaymentRequest && window.getDigitalGoodsService?.(BILLING)).catch(() => null);
 const soon = (p, or) => Promise.race([p.catch(() => or),new Promise(r => setTimeout(() => r(or),10000))]);
 
 // Has this person bought it, here or on another headset? true, or false for "no" and "can't tell" alike

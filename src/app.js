@@ -1,7 +1,7 @@
 // The Quest store app. It opens straight into VR and shows this lobby while the cave loads: the controls, a progress bar, and a press to begin.
-// Meta's sign of a packaged app is getDigitalGoodsService; ?app is for testing. Should a browser tab ever show that sign too, VR is refused there without a press and the start screen appears as usual.
+// index.html decides whether this is the app: getDigitalGoodsService is there and the page is not in an ordinary browser tab, or ?app for testing.
 import { buildLobby } from './lobby.js';
-export const APP = window.getDigitalGoodsService !== undefined || new URLSearchParams(location.search).has('app');
+export const APP = !!window.packaged;
 
 const TEST = new URLSearchParams(location.search).has('app'), KIT = { optionalFeatures: ['local-floor','hand-tracking'] };
 
