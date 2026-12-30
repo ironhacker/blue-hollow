@@ -30,22 +30,15 @@ if WHO=='tide':      # wrapped ivory silk rising to one shoulder, a turquoise sa
     B0=B; B=bvh(['top']); ln=line
     def around(a,z_,lift):
         zq=min(z_,ln(a)-.006); dv=np.array([math.sin(a),-math.cos(a),0]); q=B.ray_cast(Vector(np.array([0,-.02,zq])+dv*.6),Vector(-dv)); r=np.linalg.norm(np.array(q[0])-[0,-.02,zq]) if q[0] else .12; return np.array([0,-.02,z_])+dv*(r+lift)
+    TB=bvh(['top','body_nomask'])
     for i in range(12): a_=2*math.pi*i/12; petal(f'pb{i}',a_,.34,ln(a_)-.012-.010*math.cos(2*a_),.070,.010,.16,(P0,P1),.007)
-    for off,r in((.004,.0046),(-.010,.0028)): balls(f'trim{off}',[around(a,ln(a)+off,.0125) for a in np.linspace(-math.pi,math.pi,170 if off>0 else 220,endpoint=False) if math.sin(a)<.80],r,gold)
+    for off,r in((.004,.0046),(-.010,.0028)): balls(f'trim{off}',[q for q in [around(a,ln(a)+off,.0125) for a in np.linspace(-math.pi,math.pi,170 if off>0 else 220,endpoint=False)] if TB.find_nearest(Vector(q))[3]<.0165],r,gold)
     bp=get(O['body_nomask'].data.vertices); cx=[]
     for xa in(.165,.215): w_=np.abs(bp[:,0]+xa)<.012; cx.append(bp[w_].mean(0))      # a gold bangle high on the bare arm
     for g in(-1,1):
         m_=np.array([g*-1,1,1]); c0=cx[0]*m_; d_=(cx[1]-cx[0])*m_; d_/=np.linalg.norm(d_); e1=np.cross(d_,[0,1,0]); e1/=np.linalg.norm(e1); e2=np.cross(d_,e1)
         def ring(a,s_,lift): dv=e1*math.cos(a)+e2*math.sin(a); c=c0+d_*s_; q=B0.ray_cast(Vector(c),Vector(dv)); return c+dv*((min(q[3],.062) if q[0] else .045)+lift)
         for k_ in range(3 if g<0 else 0): balls(f'cufftrim{g}{k_}',[ring(a,.030+.009*k_,.003) for a in np.linspace(0,2*math.pi,44,endpoint=False)],.0036 if k_!=1 else .0048,gold)
-        if g>0:
-            for tier in(0,1):
-                for i in range(9):
-                    a0=2*math.pi*(i+.5*tier)/9; L_=(.075,.050)[tier]; cs_=((P0,P1),(P2,P3))[tier]
-                    def fn(u,w,a0=a0): k_=(2*u-1)*math.sin(math.pi*min(1,.30+.70*w))**.75 if w<1 else 0; return ring(a0+k_*.44,L_*w,.005+.004*tier+(.014+.004*tier)*w**1.6)
-                    def cf(u,w): r_=.5+.5*math.cos((2*u-1)*math.pi*7); return (*np.clip(mixc(cs_[0],cs_[1],w**1.2)*(.74+.30*r_)+abs(2*u-1)**6*.16,0,1),1-.22*w)
-                    sheet(f'cuff{g}{tier}{i}',fn,13,12,cf)
-            balls('cufftrim9',[ring(a,-.002,.010) for a in np.linspace(0,2*math.pi,44,endpoint=False)],.0038,gold)
     B=B0
     for k_,(z_,dp,r) in enumerate(((1.300,.028,.0040),(1.288,.046,.0032))): nk=[onto((.058+.009*k_)*math.sin(a),z_-dp*math.cos(a)) for a in np.linspace(-1.4,1.4,33+8*k_)]; balls(f'neck{k_}',[q for q in nk if q is not None],r,gold if k_ else pearl)
 if WHO=='sun':       # wrapped silk rising to one shoulder, gold beads, a shell at the shoulder

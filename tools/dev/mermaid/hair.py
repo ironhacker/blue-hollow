@@ -67,6 +67,30 @@ if c_['style']=='flow':      # one smooth mane, swept off her face from a side p
             if s>0: A0=[skull([px+.02,-.52+.1*k_,.86],.010),skull([.62,-.66+.1*k_,.62],.022),skull([.90,-.36+.1*k_,.34],.026)]
             else: A0=[skull([px,-.52+.06*k_,.88],.014),skull([.04-.03*k_,-.86+.10*k_,.80+.12*k_],.026-.004*k_),skull([-.42-.03*k_,-.82+.12*k_,.60+.12*k_],.027-.004*k_),skull([-.80,-.50+.16*k_,.40],.026-.004*k_)]
             A0+=[[s*(.134-.004*k_),-.020+.03*k_,1.475],[s*(.138-.006*k_),.004+.03*k_,1.425],[s*(.136-.008*k_),.070+.03*k_,1.392+.01*k_],[s*(.132-.01*k_),.17+.03*k_,1.395+.02*k_],[s*(.145-.01*k_),.29+.05*k_,1.42+.02*k_]]; lock(A0,w,.010,1.+k_,n=70,wave=.006,turns=1.4)
+if c_['style']=='sleek':      # the same mane, long and straight from a middle parting
+    cap(41); px=.02
+    def edge(b): bk_=.5+.5*math.sin(math.radians(b-90)); return 90-(41+73*float(sm(.05,.62,np.array(bk_))))      # the hairline, b degrees round from the front
+    def path(s,f,lift,L):      # f: 0 at the front of the parting, 1 below the ear
+        b=2+118*f; r0=sph(-90+s*b,min(86,edge(b)+2)); ex=sph(90-s*(8+72*f),52-70*f); P=[skull(r0,.003)]+[skull(slerp(r0,ex,q),lift+.030*math.sin(math.pi*min(1,.16+q*.8))) for q in(.18,.45,.75,1)]; a=P[-1]; x_=ex[0]
+        return P+[a+[x_*.060,L*.24,.004-.040*f],a+[x_*.15+.005,L*.60,-.020-.055*f],a+[x_*.19+.015,L,-.035-.035*f+.012*math.cos(f*7)]]
+    def mane(lift,L,nb,nt,tuft,f1,sd):
+        global cnt
+        t=np.linspace(0,1,nt); q=[]; uv=[]; tt=[]
+        for j in range(nb):
+            g=-1+2*j/(nb-1); f=abs(g)*f1; s=1 if g>=0 else -1; tu=.5+.5*math.cos(2*math.pi*(j/(tuft))+sd); c=bez(path(s,f,lift,L*(.70+.30*tu)*(1-.10*f)*(.90+.16*math.sin(round((j/tuft*2*math.pi+sd)/(2*math.pi))*2.4+sd))),t)
+            o=c-(C+[0,.03,0]); o[:,1]*=.25; o/=np.linalg.norm(o,axis=1)[:,None]; am=sm(.45,1,t); c=c+o*(am*.007*np.sin(t*7+f*2.2*s+sd))[:,None]+np.array([1.,0,0])*(am*.006*np.sin(t*6+1.2+g*1.5+sd))[:,None]+o*((.0035+.010*am)*(tu-.5)*sm(.0,.25,t))[:,None]
+            q.append(c); tri=abs((j/tuft*1.0)%2-1); uv.append(np.stack([np.full(nt,.06+.88*tri),.02+.96*(1-t)],1)); tt.append(t)
+        q=np.array(q)      # tufts draw together toward their tips
+        k=np.arange(nb); mid=(np.round((k/tuft*2*math.pi+sd)/(2*math.pi))*2*math.pi-sd)/(2*math.pi)*tuft; mid=np.clip(mid,0,nb-1); i0=np.floor(mid).astype(int); i1=np.minimum(i0+1,nb-1); w_=(mid-i0)[:,None,None]; cen=q[i0]*(1-w_)+q[i1]*w_; pull=(.96*sm(.70,1.,t)**1.6)[None,:,None]; q=q*(1-pull)+cen*pull
+        V.append(q.reshape(-1,3)); UV.extend(map(tuple,np.array(uv).reshape(-1,2))); LK.append(np.array(tt).ravel()); tf=np.round((k/tuft*2*math.pi+sd)/(2*math.pi)); F.extend([tuple(cnt+i for i in g) for g in grid(nb,nt,False) if not(tf[g[0]//nt]!=tf[g[2]//nt] and t[max(i%nt for i in g)]>.60+.10*math.sin(g[0]//nt*1.7))]); cnt+=nb*nt
+    mane(.010,.56,65,22,8,1.,0.); mane(.002,.62,41,16,6,.96,2.)
+    for i in(0,1,5,6):      # a few loose locks, so the outline is not one solid shape
+        g=-1+2*(i+.5)/7; P=path(1 if g>0 else -1,abs(g)*.95,.018,.56*U(.9,1.1)); P=[p_+np.array([0,0,U(-.01,.02)]) if k_>5 else p_ for k_,p_ in enumerate(P)]; lock(P[3:],.020,.008,1.+g*1.5,n=60,wave=.003,turns=1.5,start=.2)
+    for s in(1,-1):      # hair that frames her cheeks, then slips back behind her
+        for k_,w in((0,.032),(1,.026)):
+            if s>0: A0=[skull([px+.02,-.52+.1*k_,.86],.010),skull([.58,-.66+.1*k_,.62],.022),skull([.90,-.36+.1*k_,.34],.026)]
+            else: A0=[skull([px-.02,-.52+.1*k_,.86],.010),skull([-.58,-.66+.1*k_,.62],.022),skull([-.90,-.36+.1*k_,.34],.026)]
+            A0+=[[s*(.134-.004*k_),-.020+.03*k_,1.475],[s*(.138-.006*k_),.004+.03*k_,1.425],[s*(.136-.008*k_),.070+.03*k_,1.392+.01*k_],[s*(.132-.01*k_),.17+.03*k_,1.395+.02*k_],[s*(.145-.01*k_),.29+.05*k_,1.42+.02*k_]]; lock(A0,w,.010,1.+k_,n=70,wave=.002,turns=1.0)
 if c_['style']=='straight':      # long and sleek from a middle parting, to her waist
     cap(34)
     for s in(1,-1):

@@ -5,8 +5,8 @@ WHO=sys.argv[1]; RES=int(sys.argv[2]); WHAT=sys.argv[3].split(',')
 CH=dict(
  coral=dict(jaw=.075,chin=-.001,chinw=-.10,long=-.002,nose=.48,tip=.006,lips=.50,mouth=.22,eye=.24,tilt=.04,round=.0,skin=(1.42,1.15,1.07),lip=(.03,.38,.29),blush=.95,freck=.20,hue=.38,esat=.85,eval=.95,iris=1.40,browh=.46,
    hair=((.075,.016,.006),(.40,.095,.022),(.86,.36,.10)),brow=(.27,.095,.04),style='flow'),
- tide=dict(jaw=.05,chin=.004,long=.006,nose=.26,tip=.004,lips=.27,mouth=.02,eye=.19,tilt=.10,round=-.01,skin=(.84,.565,.415),lip=(.03,.42,.34),blush=.75,freck=.0,hue=.53,esat=.92,eval=1.2,
-   hair=((.004,.004,.006),(.022,.017,.020),(.13,.10,.115)),brow=(.018,.011,.009),style='straight'),
+ tide=dict(jaw=.09,chin=.001,chinw=-.06,long=.002,nose=.44,tip=.005,lips=.42,mouth=.18,eye=.23,tilt=.07,round=.0,skin=(1.08,.735,.555),lip=(.02,.36,.27),blush=.70,freck=.0,hue=.53,esat=.95,eval=1.12,iris=1.36,browh=.52,browup=.005,
+   hair=((.004,.004,.006),(.022,.017,.020),(.13,.10,.115)),brow=(.040,.022,.016),style='sleek'),
  sun=dict(jaw=-.02,chin=-.003,long=-.012,nose=.16,tip=.004,lips=.10,mouth=.02,eye=.22,tilt=.0,round=.05,skin=(.62,.365,.255),lip=(.02,.38,.30),blush=.7,freck=.0,hue=.035,esat=.95,eval=.92,
    hair=((.007,.004,.004),(.038,.019,.014),(.22,.105,.060)),brow=(.012,.008,.008),style='curls'),
  moon=dict(jaw=.15,chin=.005,long=.010,nose=.42,tip=.003,lips=.46,mouth=.02,eye=.17,tilt=.16,round=-.03,skin=(1.02,.80,.66),lip=(.05,.45,.28),blush=.8,freck=.0,hue=.70,esat=.8,
@@ -44,7 +44,7 @@ for n in FACE:
         p=p.copy()
         if n=='eyebrows':   # a finer brow that tapers at both ends and arches
             for s in(1,-1):
-                i=base[:,0]*s>0; ax=np.abs(base[i,0]); c=np.polyfit(ax,base[i,2],2); r=(ax-.0245)/(ax.max()-.0245); r=np.clip(r,0,1); pr=c_.get('browh',.80)*np.clip(r/.22,0.05,1)**.6*np.clip((1-r)/.75,.03,1)**.7; off=base[i,2]-np.polyval(c,ax); q=p[i]; q[:,1]-=.0012; q[:,2]+=-off*(1-pr)+.004*np.sin(math.pi*np.clip(r*.85,0,1))+(.006 if WHO=='coral' else .002); p[i]=q
+                i=base[:,0]*s>0; ax=np.abs(base[i,0]); c=np.polyfit(ax,base[i,2],2); r=(ax-.0245)/(ax.max()-.0245); r=np.clip(r,0,1); pr=c_.get('browh',.80)*np.clip(r/.22,0.05,1)**.6*np.clip((1-r)/.75,.03,1)**.7; off=base[i,2]-np.polyval(c,ax); q=p[i]; q[:,1]-=.0012; q[:,2]+=-off*(1-pr)+.004*np.sin(math.pi*np.clip(r*.85,0,1))+(.006 if WHO=='coral' else c_.get('browup',.002)); p[i]=q
         if n=='eyelashes' and name=='blink':
             for s in(1,-1):
                 i=base[:,0]*s>0; q=p[i]; ax=np.abs(q[:,0]); c=np.polyfit(ax,q[:,2],3); m=np.polyval(c,ax); q[:,2]=m+(q[:,2]-m)*.4-.002; q[:,1]-=.005; p[i]=q

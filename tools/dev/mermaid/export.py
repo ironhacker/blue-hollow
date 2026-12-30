@@ -1,5 +1,5 @@
 # One light mesh for the game: her pieces thinned, one picture for all colours, expressions as small offsets.
-import gzip,time; from PIL import Image; T0_=time.time(); OUT='/tmp/mw/game/'; import os; os.makedirs(OUT,exist_ok=True)
+import gzip,time; from PIL import Image; T0_=time.time(); NAME={'coral':'copper'}.get(WHO,WHO); OUT='/tmp/mw/game/'; import os; os.makedirs(OUT,exist_ok=True)
 lum=lambda n:[k for k in n]
 # ---- full-detail pieces: resting on the calm face the owner chose
 def parts(o):
@@ -85,10 +85,12 @@ keep_=lambda c:c.y<-.095
 piece('eyes',620,'eyes',rest=re,morph=[LX,LY,np.tile([0,.0075,0],(len(re),1))],eye=1,gloss=1)
 piece('body_nomask',2700,'skin'); 
 def topuv(v): return np.stack([np.abs(np.arctan2(v[:,0],-v[:,1]))/math.pi,np.clip((v[:,2]-.98)/.27,0,1)],1)
-piece('top',420,'silk',uvf=topuv); piece('cap',420,'cap'); piece('locks',9e9,'hair'); PIECES[-1]['t']=np.concatenate(LK); piece('tail',9e9,'tail')
+piece('top',420 if WHO=='coral' else 700,'silk',uvf=topuv)
+if WHO!='coral': _p=PIECES[-1]; _r=_p['v']*[1,1,0]-[0,-.02,0]; _p['v']=_p['v']+_r/np.maximum(np.linalg.norm(_r,axis=1),1e-6)[:,None]*.0055; _p['n']=.8*_r/np.maximum(np.linalg.norm(_r,axis=1),1e-6)[:,None]+.2*_p['n']; _p['n']/=np.linalg.norm(_p['n'],axis=1)[:,None]      # clear of the thinned body beneath
+piece('cap',420,'cap'); piece('locks',9e9,'hair'); PIECES[-1]['t']=np.concatenate(LK); piece('tail',9e9,'tail')
 for n_,o in O.items():
     if o.get('tile'): piece(n_,9e9,o['tile'])
-    elif n_.startswith(('trim','belt','cufftrim','neck','flowerpearl')): piece(n_,9e9,'pearl',gloss=.5)
+    elif n_.startswith(('trim','belt','cufftrim','neck','flowerpearl')): piece(n_,9e9,'gold' if WHO=='tide' and n_!='neck0' else 'pearl',gloss=.5)
     elif n_=='pendant': piece(n_,9e9,'gold',gloss=.5)
     elif n_.startswith('flower'): piece(n_,9e9,n_)
 # ---- the picture
@@ -106,12 +108,13 @@ W_=1024; A_=np.zeros((W_,W_,3)); BOX={}
 def fit(a,w,h): a=np.clip(srgb(np.clip(a,0,1)),0,1); return np.asarray(Image.fromarray((a*255).astype('uint8')).resize((w,h),Image.LANCZOS))/255.
 def putt(name,a,x,y,w,h,pad=3): A_[y:y+h,x:x+w]=fit(np.pad(a,((0,0),(0,0),(0,0))),w,h); BOX[name]=(x+pad,y+pad,w-2*pad,h-2*pad)
 putt('head',hd_,0,0,640,640,0); lin=ht[::-1] if 0 else ht; putt('hair',lin,640,0,128,640); putt('tail',tex,768,0,256,640); putt('eyes',ey_,0,640,384,384,0)
+TILE.setdefault('petal1',TILE['petal0'])
 for i,k in enumerate(('petal0','petal1','fin')): putt(k,TILE[k],384+128*i,640,128,128)
 aa,zz_=np.meshgrid(np.linspace(0,math.pi,64),np.linspace(1.25,.98,64)); fo=np.sin(zz_*95+aa*7+.6*np.sin(aa*3))*.5+.5; tn=sm(1.05,1.25,zz_)[...,None]; putt('silk',(C0*(1-tn)+C1*tn)*(.72+.38*fo[...,None]),768,640,128,128)
 hv=PIECES[0]; nk_=hv['uv'].reshape(-1,2)[(hv['v'][hv['f'].ravel()][:,2]<1.36)]; px=((nk_-[hs_,0])*1024).astype(int).clip(0,1023); sk_=hd_[1023-px[:,1],px[:,0]]; sk_=sk_[sk_.sum(1)>.2]; skin=np.median(sk_,0); print('skin',skin,'spread',hd_[1023-px[:,1],px[:,0]].std(0))
 SW=dict(skin=skin,mouth=(.10,.018,.02),brow=c_['brow'],lash=(.014,.008,.009),cap=np.array(c_['hair'][0])*.5+np.array(c_['hair'][1])*.5,teeth=(.93,.90,.85),gum=(.62,.22,.20),tongue=(.55,.16,.15),pearl=(.88,.84,.78),gold=(.90,.58,.22),flower0=(.93,.70,.50),flower1=(.98,.90,.78))
 for i,(k,c) in enumerate(SW.items()): putt(k,np.ones((4,4,3))*np.array(c),384+48*(i%6),800+48*(i//6),48,48,20)
-Image.fromarray((A_*255+.5).astype('uint8')).save(OUT+'atlas.png'); Image.fromarray((A_*255+.5).astype('uint8')).save(OUT+'mermaid-copper.webp',quality=88,method=5)
+Image.fromarray((A_*255+.5).astype('uint8')).save(OUT+'atlas.png'); Image.fromarray((A_*255+.5).astype('uint8')).save(OUT+f'mermaid-{NAME}.webp',quality=88,method=5)
 # ---- join, shade the hollows, bend into her swimming pose
 V_=[];N_=[];U_=[];M_=[[],[],[],[]];RNG=[];TG=[];EX=[];I_=[]; base=0
 for p in PIECES:
@@ -158,10 +161,10 @@ for nm_,a_,b_ in RNG:
 if not os.environ.get('STAND'):
     V_,(N_,*M_)=bend(V_,[N_]+M_,62,wn,np.array([0,.0,1.335])); V_,(N_,*M_)=bend(V_,[N_]+M_,20,wt_,np.array([0,-.01,1.10]))
 for nm_,a_,b_ in RNG:
-    if nm_=='locks' and c_['style']!='flow': s_=sm(.30,1,PIECES[[p['name'] for p in PIECES].index('locks')]['t'][LV]); q=V_[a_:b_]; q[:,2]-=.17*s_; q[:,1]-=(q[:,1]-.13)*.45*s_*(q[:,1]>.13); q[:,0]*=1-.12*s_      # in the water her hair streams back along her
+    if nm_=='locks' and c_['style']not in('flow','sleek'): s_=sm(.30,1,PIECES[[p['name'] for p in PIECES].index('locks')]['t'][LV]); q=V_[a_:b_]; q[:,2]-=.17*s_; q[:,1]-=(q[:,1]-.13)*.45*s_*(q[:,1]>.13); q[:,0]*=1-.12*s_      # in the water her hair streams back along her
 V_=V_-np.array([0,0,.95]); print('EYES',V_[np.array([len(PIECES)]) if 0 else np.where(EX[:,1]>0)[0]].mean(0).round(3)); LIM=1.0; print('box',V_.min(0).round(3),V_.max(0).round(3),'offsets',[float(np.abs(m).max().round(4)) for m in M_])
 # order for the headset's vertex cache is left to the order of the pieces
 i8=lambda a:np.round(np.clip(a,-1,1)*127).astype('i1').tobytes(); MS=.06; n_=len(V_); assert n_<65536
 b=np.array([n_,len(I_)],'<u4').tobytes()+np.round(np.clip(np.c_[V_,np.zeros(n_)]/LIM,-1,1)*32767).astype('<i2').tobytes()+np.round(np.clip(U_,0,1)*65535).astype('<u2').tobytes()+i8(np.c_[N_,np.zeros(n_)])+i8(TG)
 for k in range(4): b+=i8(np.c_[M_[k]/MS,EX[:,k]])
-b+=I_.astype('<u2').tobytes(); g=gzip.compress(b,9,mtime=0); open(OUT+'mermaid-copper.dat','wb').write(g); print('GAME corners',n_,'triangles',len(I_)//3,'KB',len(g)//1024,os.path.getsize(OUT+'mermaid-copper.webp')//1024)
+b+=I_.astype('<u2').tobytes(); g=gzip.compress(b,9,mtime=0); open(OUT+f'mermaid-{NAME}.dat','wb').write(g); print('GAME corners',n_,'triangles',len(I_)//3,'KB',len(g)//1024,os.path.getsize(OUT+f'mermaid-{NAME}.webp')//1024)
