@@ -84,6 +84,8 @@ The trail and dolphin can be switched off in the book. Everything is saved on th
 
 Mermaid rules: no scales on the upper body, cloth tops, and a fish-like swim.
 
+Her face and neck (`src/faces.js`, a trial, not yet seen in a headset): she turns her head to the diver, her eyes follow and sometimes wander, she blinks, raises her brows when she first notices you, smiles when close and moves her mouth as she sings. No bones and no new models: the neck bends by code, and the face is a flat portrait of the same model (`assets/mermaid-*-face.webp`, painted by `tools/dev/models/face-pictures.cjs`) that is bent to make each expression. After changing a mermaid's model, repaint her portrait and measure its eyes, brows and mouth again for `FACES`.
+
 ## 4. Scenery
 
 | What | Made how | State |
@@ -118,7 +120,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/main.js` | Start-up, detail levels, game loop |
 | `src/player.js` | Swimming, turning, hands |
 | `src/scenery.js` | Plants, coral, crabs, crystals, temple |
-| `src/fauna.js`, `src/models.js`, `src/mermaids.js` | Animals, how models are loaded and moved, mermaids |
+| `src/fauna.js`, `src/models.js`, `src/mermaids.js`, `src/faces.js` | Animals, how models are loaded and moved, mermaids and their faces |
 | `src/shaders.js`, `src/effects.js`, `src/textures.js` | Water, light, surface, dust, patterns |
 | `src/book.js` | Creature book: the page, the animals, what counts as a meeting |
 | `src/friends.js` | Treasures you can see: trail, dolphin friend, manta ride |
@@ -236,6 +238,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 30, 2026 | Trial on a branch: mermaids turn their heads, look at you, blink, smile and sing |
 | Dec 30, 2026 | Released as version jjd4: a phone goes back to the touch view after paying, not into VR, and no longer offers Enter VR: Android says yes to VR on any phone |
 | Dec 30, 2026 | Released to foxhollow.games as version f7s8: the free preview and real payments start there |
 | Dec 30, 2026 | The sign keeps clear margins with the wider letters of the headset: a line too wide for it is drawn smaller |
