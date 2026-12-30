@@ -34,10 +34,11 @@ const LEVELS = [
   { fine: 0, lite: 1, far: 54, rays: .5, dust: 500, fov: 1 }, { fine: 0, lite: 1, far: 42, rays: .3, dust: 250, fov: 1 },
   { fine: 0, lite: 1, far: 36, rays: .15, dust: 120, fov: 1, thin: .55 },       // thin: the share of small corals, grass and fish that is drawn
 ];
-const PREVIEW = params.has('preview') && location.hostname !== 'foxhollow.games';      // a try-out for the test site only: see src/preview.js
+if (LIVE) for (const k of ['pos','look','dark','caves']) params.delete(k);      // no starting beyond the gate
+const PREVIEW = !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || params.has('preview');      // a paid game with a free preview, everywhere but on a local copy, which is open unless ?preview asks for the gate: see src/preview.js
 const handed = PREVIEW && location.hash.match(/^#code=([\d\s-]{6,20})$/)?.[1]; 
 const back = !!handed || (PREVIEW && location.hash === '#back'); if (back) { history.replaceState(null,'',location.pathname+location.search); if (handed) $('saved').textContent = 'Opening your caves\u2026'; }
-if (PREVIEW) { const p = document.createElement('p'); p.id = 'which'; p.textContent = `Test: ${APP ? 'Meta app' : 'website'} version`; p.style.cssText = 'align-self:start;margin:0 0 14px;padding:6px 16px;border-radius:999px;font-weight:600;'+(APP ? 'background:#7d5cff;color:#fff' : 'background:#ffd48a;color:#2a1a00'); document.querySelector('h1').after(p); }      // two links that look alike
+if (PREVIEW && !LIVE) { const p = document.createElement('p'); p.id = 'which'; p.textContent = `Test: ${APP ? 'Meta app' : 'website'} version`; p.style.cssText = 'align-self:start;margin:0 0 14px;padding:6px 16px;border-radius:999px;font-weight:600;'+(APP ? 'background:#7d5cff;color:#fff' : 'background:#ffd48a;color:#2a1a00'); document.querySelector('h1').after(p); }      // two links that look alike
       // back from the payment page; the code leaves the address at once
 const PHONE = !/Quest|OculusBrowser/.test(navigator.userAgent) && (/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && !params.has('full');      // an iPad calls itself a Mac
 const older = /Quest( 2| Pro)?[;)]/.test(navigator.userAgent) || params.has('lite') || PHONE;   // Quest, Quest 2, Quest Pro, and phones

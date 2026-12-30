@@ -24,7 +24,7 @@ export const COVE = { x: 33, z: 90, pools: [[17,84,1.9],[21,79,1.6],[26,76.5,2.1
 
 // The hidden caves, kept out of the normal game until they are finished: ?caves in the web address, or CAVES=1 for the baker.
 // Everything about them is in this block; the rest of the world is the same with or without it.
-export const CAVES = globalThis.location ? new URLSearchParams(location.search).has('caves') : !!globalThis.process?.env.CAVES;
+export const CAVES = globalThis.location ? !globalThis.LIVE && new URLSearchParams(location.search).has('caves') : !!globalThis.process?.env.CAVES;
 export const SECRET = {
   squeeze: [[14.5,.6,89.5,1.6],[14,-2.5,89.2,1.75],[11.2,-5.2,87,1.8],[6.5,-6.4,83.5,1.75],[1,-6.4,79.5,1.75],[-3.5,-5,75.5,1.9],[-7,-3.4,72,2.2]],
   grotto: { c: [-9,0,70], r: [9.5,6.4,9.5], floor: -5.4 },

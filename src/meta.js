@@ -1,8 +1,8 @@
-// Meta's own purchase, for the Quest store app: https://developers.meta.com/vr/documentation/web/ps-iap/ . Loaded only with ?preview.
-// On only in the packaged app on the test site, where a Meta test user pays with no real money. Everywhere else the sign's payment is a pretend one and Meta is never asked.
+// Meta's own purchase, for the Quest store app: https://developers.meta.com/vr/documentation/web/ps-iap/ .
+// On in the packaged app, on the real site and on the test site (there for a Meta test user). With ?app in an ordinary tab the sign's payment is a pretend one and Meta is never asked.
 import { note } from './log.js';
 const Q = new URLSearchParams(location.search), TEST = location.hostname === 'localhost' && Q.has('billing');      // for tools/dev/preview.cjs, with a stand-in for Meta
-export const META = { on: TEST || (location.hostname === 'ironhacker.github.io' && !!window.packaged && !Q.has('app')), sku: 'whole-hollow' };      // sku: the add-on's ID in the dashboard
+export const META = { on: TEST || (!!window.packaged && (window.LIVE || (location.hostname === 'ironhacker.github.io' && !Q.has('app')))), sku: 'whole-hollow' };      // sku: the add-on's ID in the dashboard
 const BILLING = 'https://quest.meta.com/billing', OPENS = TEST ? 1500 : 8000;
 
 const why = e => `${e?.name ?? 'Error'}: ${e?.message ?? e}`, log = s => note(`meta: ${s}`), wait = ms => new Promise(r => setTimeout(r,ms));
@@ -34,8 +34,8 @@ export async function purchase(session) {
 
 // The same on the page, for when Meta's payment page can't open over VR, or VR ended on the way. buy() runs a purchase and gives its outcome
 export function buildDesk({ css, buy }) {
-  const FACES = { offer: ['One more press','Meta\u2019s payment page opens here, outside VR. Then you go right back.','Unlock'], busy: ['One moment','Opening Meta\u2019s payment page.'], cancelled: ['No problem','Nothing was paid. The Sunwell is always free, for as long as you like.','Try again'],
-    missing: ['Not for sale just yet','Nothing was paid. Please try again another day.'], failed: ['Please try again later','The payment page could not finish. If you did pay, the caves open at your next visit.','Try again'], done: ['The caves are open','Swim on whenever you like. This headset will remember.'] };
+  const FACES = { offer: ['One more press','Meta\u2019s payment page opens here, outside VR. Then you go right back.','Buy the full game'], busy: ['One moment','Opening Meta\u2019s payment page.'], cancelled: ['No problem','Nothing was paid. Enjoy the Sunwell for as long as you like.','Try again'],
+    missing: ['Not for sale just yet','Nothing was paid. Please try again another day.'], failed: ['Please try again later','The payment page could not finish. If you did pay, the caves open at your next visit.','Try again'], done: ['The full game is yours','Swim on whenever you like. This headset will remember.'] };
   const style = document.createElement('style'); style.textContent = css.replaceAll('#shop','#desk'); document.head.append(style); const box = document.createElement('dialog'); box.id = 'desk'; box.innerHTML = '<h2></h2><p></p><button class="pay" type="button"></button><button class="on" type="button" style="width:100%;margin-top:12px"></button>'; document.body.append(box);
   const [h, p, pay, on] = box.children, vr = document.getElementById('vr'); let face = '';
   box.addEventListener('cancel',e => { if (face === 'busy') e.preventDefault(); }); pay.onclick = async () => { show('busy'); const now = await buy(); show(FACES[now] ? now : 'failed'); }; on.onclick = () => { box.close(); vr.click(); };

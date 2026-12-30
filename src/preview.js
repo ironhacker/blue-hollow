@@ -1,6 +1,6 @@
-// A try-out of selling the game, only with ?preview in the web address and never on foxhollow.games: The Sunwell is free, and its two ways out stop at a sign.
+// A paid game with a free preview, on foxhollow.games and on the test site (on a local copy only with ?preview): The Sunwell is free, and its two ways out stop at a sign.
 // There are two signs. The website's leads to a payment page and takes a code (src/shop.js); the Meta app's uses Meta's own purchase and says nothing of codes or the website (src/meta.js).
-// No real money moves for now: the website's payment page is in test mode, and the app's payment is a pretend one, except in the packaged app on the test site, which asks Meta (a Meta test user pays nothing). Loaded only when asked for, so the normal game knows nothing of it.
+// Off foxhollow.games no real money moves, and the sign and the start screen say so. An open local copy loads none of this.
 import * as THREE from 'three';
 import { keepLog } from './log.js';
 import { material } from './shaders.js';
@@ -17,16 +17,17 @@ const SAVE = APP ? 'preview-open-meta' : 'preview-open', MET = 'preview-met', LO
 const cell = (id, c, r, more = {}) => ({ id, x: 129+c*190, y: 292+r*132, w: 172, h: 116, label: id, font: 54, ...more });
 const KEYS = [...'123456789'].map((d,i) => cell(d,i%3,i/3|0)).concat(cell('back',0,3,{ label: 'Back', font: 38 }),cell('0',1,3),cell('rub',2,3,{ label: '\u232b' }),cell('enter',3,2,{ h: 248, label: 'Open', font: 44, gold: true }));
 const pad = (title, hint = 'Six digits, or ten if you bought it') => ({ title, lines: [], hint, keys: KEYS });
-const OFFER = { title: 'The caves go on', lines: ['Six more places lie beyond the Sunwell.','Stay here as long as you like. It is always free.'], tag: true }, buy = cost => ({ id: 'buy', x: 150, y: 390, w: 700, h: 150, label: `Unlock for ${cost}`, font: 50, gold: true, small: 'Pay once. No ads, nothing more to buy.' });
+const OFFER = { title: 'The end of the free preview', lines: ['Six more places to explore in the full game.','Stay in the Sunwell for as long as you like.'], tag: true }, buy = cost => ({ id: 'buy', x: 150, y: 390, w: 700, h: 150, label: `Buy for ${cost}`, font: 50, gold: true, small: 'Pay once and it\u2019s yours. Nothing more to buy.' });
 const two = (y, a, b) => [{ x: 150, y, w: 335, h: 96, font: 36, ...a },{ x: 515, y, w: 335, h: 96, font: 36, ...b }], one = (y, a) => [{ x: 332, y, w: 335, h: 96, font: 36, ...a }];
-const DONE = { title: 'The caves are open', lines: ['Swim on whenever you like.','This headset will remember.'], keys: [] };
-const BROWSER = 'Pay once, for the browser. The Meta app is separate.';
+const DONE = { title: 'The full game is yours', lines: ['Swim on whenever you like.','This headset will remember.'], keys: [] };
+const SITE = window.LIVE ? 'live' : 'web';      // the service keeps test codes and passes out of the real game
+const BROWSER = 'Paid once, for the browser. The Meta app is separate.';
 const UP = { y: 330, h: 136 }, HAVE = { id: 'code', x: 150, y: 556, w: 700, h: 96, label: 'Already bought? Enter your code', font: 36 };      // also how a family code gets in
 const WEB = {
   offer: { ...OFFER, keys: [{ ...buy(PRICE), ...UP, small: BROWSER },HAVE,...two(672,{ id: 'phone', label: 'Use my phone' },{ id: 'close', label: 'Not now' })] },
   screen: { ...OFFER, keys: [{ ...buy(PRICE), ...UP, small: BROWSER },HAVE,...one(672,{ id: 'close', label: 'Not now' })] },      // the same on a phone or computer
   leaving: { title: 'Opening the payment page', lines: ['You will come back to this very spot.'], keys: [] },
-  phone: { title: 'Pay on your phone', lines: ['Or on a computer. Go to','','Then enter the code you get, here.'], address: 'foxhollow.games/buy', tag: true, keys: [
+  phone: { title: 'Pay on your phone', lines: ['Or on a computer. Go to','','Then enter the code you get, here.'], address: window.LIVE ? 'foxhollow.games/buy' : 'foxhollow.games/unlock/buy?from=test', tag: true, keys: [
     { id: 'code', x: 150, y: 420, w: 700, h: 130, label: 'Enter my code', font: 46, gold: true }, ...one(640,{ id: 'back', label: 'Back' })] },
   code: pad('Enter your code','Shown when you paid. Lost it? support@foxhollow.games'), wrong: pad('Not that one. Try again'), short: pad('Not quite complete'), busy: { title: 'One moment', lines: ['Checking your code.'], keys: [] },
   later: { title: 'Please try again later', lines: ['We can\u2019t check codes just now.','Nothing is wrong with yours.'], keys: two(450,{ id: 'code', label: 'Try again' },{ id: 'back', label: 'Back' }) },
@@ -45,9 +46,9 @@ if (META.on) { STORE.offer.tag = 'Test: only with a Meta test user'; STORE.missi
 function paint({ title, lines, keys, tag, hint, address }) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), text = (s, X, Y, font, fill) => { x.font = font; x.fillStyle = fill; x.textAlign = 'center'; x.fillText(s,X,Y); }, box = (X, Y, w, h, r, fill, line, lw) => { x.beginPath(); x.roundRect(X,Y,w,h,r); x.fillStyle = fill; x.fill(); if (line) { x.strokeStyle = line; x.lineWidth = lw; x.stroke(); } };
   const top = keys.length ? 124 : 350; box(4,4,W-8,H-8,44,'rgba(3,26,37,.93)','#e8a33d',5); text(title,W/2,top,'400 72px Georgia, serif',INK); lines.forEach((s,i) => text(s,W/2,top+88+i*56,'400 38px system-ui, sans-serif',SOFT));
-  if (hint) text(hint,W/2,184,'400 34px system-ui, sans-serif',SOFT); if (address) text(address,W/2,top+150,'600 52px system-ui, sans-serif',PEARL);
+  if (hint) text(hint,W/2,184,'400 34px system-ui, sans-serif',SOFT); if (address) text(address,W/2,top+150,address.length > 30 ? '600 42px system-ui, sans-serif' : '600 52px system-ui, sans-serif',PEARL);
   for (const k of keys) { box(k.x,k.y,k.w,k.h,44,k.gold ? PEARL : '#0c4256',k.gold ? null : SOFT,2); text(k.label,k.x+k.w/2,k.y+k.h/2+k.font*.35,`600 ${k.font}px system-ui, sans-serif`,k.gold ? '#2a1a00' : INK); if (k.small) text(k.small,W/2,k.y+k.h+54,'400 34px system-ui, sans-serif',SOFT); }
-  if (tag) text(tag === true ? `Test of the ${APP ? 'Meta app' : 'website'}: no real payment` : tag,W/2,H-46,'600 30px system-ui, sans-serif',PEARL);
+  if (tag && !window.LIVE) text(tag === true ? `Test of the ${APP ? 'Meta app' : 'website'}: no real payment` : tag,W/2,H-46,'600 30px system-ui, sans-serif',PEARL);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -86,7 +87,7 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   const rims = new Map(); for (const { keys } of Object.values(PAGES)) for (const { w, h } of keys) { if (rims.has(w+'x'+h)) continue; const r = 44, s = round(new THREE.Shape(),(w+14)*K,(h+14)*K,(r+7)*K); s.holes.push(round(new THREE.Path(),w*K,h*K,r*K)); rims.set(w+'x'+h,add(new THREE.ShapeGeometry(s,8),lit,59,.002)); }
   const beads = Array.from({ length: LONG },(_,i) => { const m = add(new THREE.CircleGeometry(.017,24),hollow,59,.002); put(m,W/2+(i-(LONG-1)/2)*60,238); return m; });
 
-  let page = 'offer', hover = null, typed = '', at = null, alpha = 0, sent = false, left = 0, gliding = false, hung = false, spin = 0; const run = V(), goal = V(); const inks = [sheet.material,dot.material,lit,full,hollow];
+  let page = 'offer', hover = null, typed = '', at = null, alpha = 0, sent = false, calm = false, left = 0, gliding = false, hung = false, spin = 0; const run = V(), goal = V(); const inks = [sheet.material,dot.material,lit,full,hollow];
   const ready = () => alpha > .5 && page !== 'done';
   const rim = () => { for (const m of rims.values()) m.visible = false; const k = PAGES[page].keys.find(k => k.id === hover); if (k) { const m = rims.get(k.w+'x'+k.h); put(m,k.x+k.w/2,k.y+k.h/2); m.visible = true; } };
   const count = () => beads.forEach((m,i) => { m.visible = PAGES[page].keys === KEYS; m.material = i < typed.length ? full : hollow; });
@@ -97,7 +98,7 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   function set(now) { open = now; Object.assign(player,now ? whole : short); if (player.drift) player.setDrift(true,player.ride); again.hidden = !now; if (shop) { shop.button.hidden = shop.bought.hidden = now; shop.mine.hidden = !now || !kept?.code; shop.terms.hidden = now; } }
   function unlock(how, what) { keep(what); set(true); left = 3.5; turnTo('done'); cheer(); note(`preview: opened with ${how}`); }
   // Asks about a code; the answer is 'done', 'wrong', 'devices', 'many' or 'later'. The sign and the page's own panel both use it.
-  async function redeem(code) { const a = await ask('code',{ code, where: 'web' }); if (open) return 'done'; if (a.open === true && a.pass) { unlock('a code',{ pass: a.pass, ...(code.length === LONG && { code }) }); return 'done'; } const now = a.open === false && !a.why ? 'wrong' : a.open === false && a.why === 'devices' ? 'devices' : a.many ? 'many' : 'later'; note(`preview: code not accepted (${now})`); return now; }
+  async function redeem(code) { const a = await ask('code',{ code, where: SITE }); if (open) return 'done'; if (a.open === true && a.pass) { unlock('a code',{ pass: a.pass, ...(code.length === LONG && { code }) }); return 'done'; } const now = a.open === false && !a.why ? 'wrong' : a.open === false && a.why === 'devices' ? 'devices' : a.many ? 'many' : 'later'; note(`preview: code not accepted (${now})`); return now; }
   async function tryCode(code) { turnTo('busy'); const now = await redeem(code); if (page === 'busy' && now !== 'done') turnTo(now); }
   // Meta's payment page is asked for over VR first. If it doesn't open there, or VR ended on the way, the page behind takes over (desk) and the next dive begins at the same way out.
   let paying = false; const desk = APP && META.on ? buildDesk({ css: CSS, buy: () => pay(null) }) : null, bought = () => { if (!open) unlock('Meta\u2019s purchase',{ meta: true }); };
@@ -113,21 +114,21 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   const mine = JSON.stringify(window.gameFiles); document.addEventListener('visibilitychange',async () => { const idle = () => !document.hidden && !document.body.classList.contains('playing') && !renderer.xr.isPresenting && !paying && !document.querySelector('dialog[open]'); if (!idle()) return;
     const v = await fetch('version.json?'+Date.now(),{ cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null); if (v?.files && JSON.stringify(v.files) !== mine && idle()) location.reload(); });
   let resume = null; try { const i = sessionStorage.getItem(HERE); if (back && i !== null) resume = gates[+i] ?? null; sessionStorage.removeItem(HERE); } catch { /* the usual start */ }
-  const place = () => { if (!resume) return null; const g = resume; resume = null; if (!open) sent = true; return { head: player.sdf.push(g.c.clone().addScaledVector(g.n,-2.4),.8), yaw: Math.atan2(-g.n.x,-g.n.z) }; };
+  const place = () => { if (!resume) return null; const g = resume; resume = null; if (!open) sent = calm = true; return { head: player.sdf.push(g.c.clone().addScaledVector(g.n,-2.4),.8), yaw: Math.atan2(-g.n.x,-g.n.z) }; };
   // Shows the pass once per visit, while everything loads, and waits for nothing. Only a clear "blocked" ends it, and never during a dive: then it counts from the next visit.
-  if (!APP && kept?.pass) ask('pass',{ pass: kept.pass }).then(a => { if (a.pass !== 'blocked') return; note('preview: this pass was blocked'); keep(null); if (!diving()) set(false); });
+  if (!APP && kept?.pass) ask('pass',{ pass: kept.pass, where: SITE }).then(a => { if (a.pass !== 'blocked') return; note('preview: this pass was blocked'); keep(null); if (!diving()) set(false); });
   // In the app: whoever already bought it, on this headset or another, finds the caves open. A "no" is never used to close them, because it also comes when Meta can't be reached.
   if (APP && META.on) { note('meta: real purchases are on'); if (!open) owned().then(yes => { if (yes && !open) { keep({ meta: true }); set(true); note('meta: bought earlier, all open'); } });
-    price().then(cost => { if (!cost || cost === PRICE || diving()) return; STORE.offer.keys[0].label = `Unlock for ${cost}`; const t = paint(STORE.offer); renderer.initTexture(t); maps.offer = t; if (page === 'offer') sheet.material.map = t; }); }
+    price().then(cost => { if (!cost || cost === PRICE || diving()) return; STORE.offer.keys[0].label = `Buy for ${cost}`; const t = paint(STORE.offer); renderer.initTexture(t); maps.offer = t; if (page === 'offer') sheet.material.map = t; }); }
   function point(px, py) { const h = px === null || !ready() ? null : PAGES[page].keys.find(k => px >= k.x && px <= k.x+k.w && py >= k.y && py <= k.y+k.h)?.id ?? null; if (h !== hover) { hover = h; rim(); } return h; }
   function press(what) {                             // as in the menu: returns 'close' when the sign should be put away
     if (!what || !ready()) return null; if (what === 'close') return what;
     if (shop && !renderer.xr.isPresenting && what === 'code') shop.open(what);      // on a screen, a proper panel with a box to type in
     else if (what === 'buy' && APP) META.on ? buyFromMeta() : turnTo('pretend'); else if (what === 'buy') leave(); else if (what === 'phone' || what === 'code') turnTo(what); else if (what === 'back') turnTo('offer'); else if (what === 'paid') unlock('the pretend payment',{ paid: true });
     else if (what === 'rub') { typed = typed.slice(0,-1); count(); } else if (what === 'enter') typed.length === SIX ? tryCode(typed) : turnTo('short',typed); else if (typed.length < LONG) { typed += what; count(); if (typed.length === LONG) tryCode(typed); } return what; }
-  const dismiss = () => { sent = true; hover = null; rim(); note('preview: not now'); };
+  const dismiss = () => { sent = calm = true; hover = null; rim(); note('preview: not now'); };
 
-  // The sign shows only near a way out, while you face it. "Not now" keeps it away until you have swum well clear and come back.
+  // The sign shows only near a way out, while you face it. "Not now" keeps it away until you have swum well clear, and for the rest of the visit it then comes only if you swim right up to where you are stopped, to say why.
   const hide = () => { alpha = 0; at = null; hover = null; mesh.visible = false; };
   function update(dt, busy) {
     if (!document.body.classList.contains('playing')) { if (mesh.visible || at) hide(); return; }      // behind the start page there is no sign
@@ -136,7 +137,7 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
     measure(player.head); const near = gates.reduce((a,b) => a.r < WIDE && (b.r >= WIDE || Math.abs(a.s) < Math.abs(b.s)) ? a : b), here = near.r < WIDE, facing = player.fwd.dot(near.flat);
     for (const g of gates) { const want = open ? 0 : 1; g.k.value += Math.max(-dt*.4,Math.min(dt*.4,want-g.k.value)); g.mesh.visible = g.k.value > 0 && g.c.distanceTo(player.head) < 45; }
     if (!here || near.s < -11) sent = false; if (left > 0) left -= dt;
-    const show = !busy && here && (open ? left > 0 : !sent && near.s > (at ? -6.5 : -5) && near.s < 2 && facing > (at ? -.35 : .2));
+    const show = !busy && here && (open ? left > 0 : !sent && near.s > (at ? -6.5 : calm ? STOP-.5 : -5) && near.s < 2 && facing > (at ? -.35 : .2));
     if (show && !at) { if (page !== 'done') turnTo('offer'); at = near; gliding = true; hung = false; note(`preview: sign shown on the way to ${near.to}`); }
     alpha = Math.max(0,Math.min(1,alpha+(show ? dt : -dt)*1.5)); if (!show && alpha === 0 && at) { at = null; turnTo('offer'); }
     mesh.scale.setScalar(renderer.xr.isPresenting ? 1 : Math.min(1,2*1.3*Math.tan(camera.fov/2*Math.PI/180)*camera.aspect*.94/SIZE[0]));      // on a phone held upright, narrow enough to see whole
@@ -152,7 +153,7 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   // ---------- without a headset: the mouse, and the start screen ----------
   const el = renderer.domElement, ray = new THREE.Raycaster(); let down = null; const spot = e => { if (renderer.xr.isPresenting || !ready()) return null; ray.setFromCamera(new THREE.Vector2(e.clientX/innerWidth*2-1,1-e.clientY/innerHeight*2),camera); const hit = ray.intersectObject(sheet,false)[0]; return hit ? point(hit.uv.x*W,(1-hit.uv.y)*H) : point(null); };
   el.addEventListener('pointerdown',e => { down = [e.clientX,e.clientY]; }); el.addEventListener('pointermove',e => { el.style.cursor = spot(e) ? 'pointer' : ''; }); el.addEventListener('click',e => { if (down && Math.hypot(e.clientX-down[0],e.clientY-down[1]) < 6 && press(spot(e)) === 'close') dismiss(); });
-  const again = document.createElement('button'); again.id = 'relock'; again.textContent = 'Test: close the caves again'; again.onclick = () => { keep(null); thanks.hidden = true; set(false); turnTo('offer'); }; document.querySelector('.go').append(again);
+  const again = document.createElement('button'); again.id = 'relock'; again.textContent = 'Test: close the caves again'; again.onclick = () => { keep(null); thanks.hidden = true; set(false); turnTo('offer'); }; if (!window.LIVE) document.querySelector('.go').append(again);
   if (shop && back && !handed) shop.back();
   const thanks = document.createElement('p'); thanks.id = 'early'; thanks.textContent = 'Thank you for playing early. The whole Hollow is yours, free.'; thanks.style.cssText = 'margin:14px 0 0;color:var(--pearl)'; thanks.hidden = !kept?.early; document.querySelector('.go').after(thanks);
   let greet = !!kept?.thanks;                           // said once in the water too, on the first dive

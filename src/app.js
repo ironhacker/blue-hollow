@@ -3,7 +3,7 @@
 import { buildLobby } from './lobby.js';
 export const APP = !!window.packaged;
 
-const TEST = new URLSearchParams(location.search).has('app'), KIT = { optionalFeatures: ['local-floor','hand-tracking'] };
+const TEST = !window.LIVE && new URLSearchParams(location.search).has('app'), KIT = { optionalFeatures: ['local-floor','hand-tracking'] };
 
 // ?app in an ordinary headset browser: VR needs a press there, so ask for one, then carry on exactly as the installed app does
 function preview() {

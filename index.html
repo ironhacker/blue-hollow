@@ -61,7 +61,9 @@ details{margin-top:20px;color:var(--soft);max-width:46em}summary{cursor:pointer;
 <script>
 // The installed app opens straight into VR: ask at once, before anything else loads (src/app.js takes it from here).
 // The Quest browser has Meta's getDigitalGoodsService in ordinary tabs too, so where the page runs decides: the app opens it from its own address, and outside a browser tab, also after a reload. ?app is for testing.
-window.packaged = new URLSearchParams(location.search).has('app') || (window.getDigitalGoodsService !== undefined && (document.referrer.startsWith('android-app://games.foxhollow.bluehollow') || !matchMedia('(display-mode: browser)').matches));
+// LIVE: the real site, where the game is sold and nothing in the address changes what is open. The test site has the same gate, with test payments and test wording.
+window.LIVE = /(^|\.)foxhollow\.games$/.test(location.hostname);
+window.packaged = (!LIVE && new URLSearchParams(location.search).has('app')) || (window.getDigitalGoodsService !== undefined && (document.referrer.startsWith('android-app://games.foxhollow.bluehollow') || !matchMedia('(display-mode: browser)').matches));
 if (window.packaged && navigator.xr) window.vrAsked = navigator.xr.isSessionSupported('immersive-vr').then(ok => ok ? navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }) : null).then(s => { s?.addEventListener('end', () => { s.over = true; }); return s; }).catch(() => null);
 // Browsers may keep files for ten minutes. version.json is always fetched fresh and holds a hash of every file, so an update shows at once and unchanged files are not downloaded again.
 fetch('version.json?' + Date.now(), { cache: 'no-store' }).then(r => r.json()).catch(() => ({ files: {} })).then(v => {

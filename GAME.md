@@ -126,7 +126,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/app.js`, `assets/manifest.json` | The Quest store app: opening straight into VR, its name and icons |
 | `src/lobby.js` | The begin menu shown in the app while the game loads. Its title letters (Cormorant Garamond, Open Font License) are inside the file |
 | `src/menu.js` | The menu inside the game, for VR |
-| `src/preview.js`, `src/shop.js`, `src/meta.js` | Selling the game (`?preview`), loaded only then: the ways out of The Sunwell and the sign; the website's panel and codes; Meta's purchase |
+| `src/preview.js`, `src/shop.js`, `src/meta.js` | Selling the game: the ways out of The Sunwell and the sign; the website's panel and codes; Meta's purchase |
 | `src/touch.js` | Swimming on a phone: the thumb pad and buttons |
 | `src/clock.js` | Counts screen refreshes per frame, so the world moves evenly when frames are late |
 | `src/log.js` | Running notes on speed and place, kept on the headset |
@@ -136,7 +136,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind. After every bake, also run `tools/dev/models/far-shapes.mjs`: it lightens the rock in the two Quest 2 cave files. Then `tools/dev/see-lite.cjs` (about eight minutes): it works out what can be seen from every 4 m of water, so Quest 2 skips what the rock hides (the caves version still uses the coarser table from the bake). Run it after any change to where scenery, fish or rock is, or how it is split into blocks; until then the game warns in the console and uses the coarser table from the bake. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `seen` (the book adds only what was in view), `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `detail` (detail drops and comes back), `preview` (selling the game), `touch` (phones). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `seen` (the book adds only what was in view), `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `detail` (detail drops and comes back), `preview` and `live-site` (selling the game), `touch` (phones). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -147,7 +147,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 
 **The Quest store app**
 
-The store app is this same website in a wrapper made by Meta's tool, so a release on foxhollow.games updates it too. Free, with no ads or purchases. Packaging, signing and the site verification file are done from the owner's laptop, not here.
+The store app is this same website in a wrapper made by Meta's tool, so a release on foxhollow.games updates it too. Free to download, with The Sunwell as the preview; the full game is bought through Meta. Packaging, signing and the site verification file are done from the owner's laptop, not here.
 
 - The game counts as the app when `window.getDigitalGoodsService` exists and the page was opened by the app (`document.referrer`) or is not in an ordinary browser tab (`display-mode`), decided once in `index.html` as `window.packaged`. The function alone is not enough: Quest Browser 158 has it in every tab. Measured on a Quest 2: the app gives `android-app://games.foxhollow.bluehollow/` and `standalone`, a tab gives nothing and `browser`. Then `src/app.js` goes straight into VR and shows the lobby: the title, the controls, 14 pearls that light up as it loads, and a press to begin. `index.html` asks for VR before anything else loads. If VR can't start, or is left, the normal start screen appears with a working Enter VR.
 - Before the press to begin, the lobby draws every part of the game once, unseen (`warm` in `src/lobby.js`), so nothing has to be prepared in the middle of a swim.
@@ -170,28 +170,28 @@ Add these to the web address.
 | `?lite` | The Quest 2 version, which phones also get |
 | `?full` | The full version on a phone |
 | `?app` | Acts as the Quest store app, for testing. In a headset's browser, press "Preview the app" first, because VR there needs a press |
-| `?preview` | A try-out of a free preview, on the test site only (it does nothing on foxhollow.games). See below |
+| `?preview` | On a local copy: the free preview's gate and signs. The two sites always have them. See below |
 | `?caves` | The hidden caves, unfinished: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
 | `?caves=pool` | The same, but VR begins beside the pool that leads down to them |
 | `?q=0` to `?q=4` | Fixed starting detail, finest to lightest |
 
-**Selling the game: the try-out (`?preview`)**
+**Selling the game: a paid game with a free preview**
 
-Decided Dec 29, 2026, being built, not released: The Sunwell is free, and $2.99 once opens the rest, the same on the website and in the Meta app. For now only `?preview` on the test site shows it, and no real money moves: the website's payment page is in test mode, and the app's payment is a pretend one.
+Decided Dec 29 and 30, 2026, ready on `main`, not released: The Sunwell is the free preview, and the full game is $2.99, paid once, the same on the website and in the Meta app. Word it that way, never as a purchase inside a game: no nagging is the point. foxhollow.games always has the gate and real payments. The test site has the same gate, with test payments, a label and test buttons. A local copy is open unless `?preview` asks for the gate. `window.LIVE` in `index.html` tells the real site apart; there `?app`, `?caves`, `?pos`, `?look` and `?dark` do nothing. Family and friends get free codes for foxhollow.games.
 
 - The Sunwell has two ways out, to the Cathedral and to Ocean's Edge. Each slows you to a stop where you can see what lies beyond, marked by a wreath of light. The drift circles inside The Sunwell until the caves are open.
-- No nagging: the sign shows only at a way out and while you face it. "Not now", or turning back, puts it away.
-- **Website** (`src/shop.js`): one press on the sign leaves VR and opens Stripe's page, in the same tab. Afterwards the game opens unlocked, shows the code for the buyer's other devices (on the page, then once in VR), and one press returns to the same way out, in VR. Changing your mind brings you back there too, and the sign keeps quiet. "Use my phone" is the other way. The start screen has an Unlock button. Buying gives a ten-digit code; family codes have six. A small service on foxhollow.games checks them, so no code may ever be written here. A right code brings back a pass, which that device keeps (`preview-open`) in place of the code. A bought code is kept beside it, so the buyer finds it under "My code" in the VR menu and on the start screen; a family code is not.
-- The sign, the start page and the Unlock panel all say, before paying, that this is for playing in the browser and the Meta app is separate. The Meta app's version says nothing of it.
+- No nagging: the sign shows only at a way out and while you face it. "Not now", or turning back, puts it away; for the rest of the visit it then comes only when you swim right up to where you are stopped.
+- **Website** (`src/shop.js`): one press on the sign leaves VR and opens Stripe's page, in the same tab. Afterwards the game opens unlocked, shows the code for the buyer's other devices (on the page, then once in VR), and one press returns to the same way out, in VR. Changing your mind brings you back there too, and the sign keeps quiet. "Use my phone" is the other way. The start screen has a Buy button. Buying gives a ten-digit code; family codes have six. A small service on foxhollow.games checks them, so no code may ever be written here. A right code brings back a pass, which that device keeps (`preview-open`) in place of the code. A bought code is kept beside it, so the buyer finds it under "My code" in the VR menu and on the start screen; a family code is not.
+- The sign, the start page and the Buy panel all say, before paying, that this is for playing in the browser and the Meta app is separate. The Meta app's version says nothing of it.
 - Coming back from the payment page brings the code after `#code=` in the address, or `#back` if nothing was paid; it is taken out at once.
 - A buyer whose browser was cleared uses "Already bought? Enter your code", on the sign and the start screen. The game also asks the browser to keep its saved data (`navigator.storage.persist`), which helps when space runs low, not when someone clears it.
 - The pass is shown to the service once per visit, in the background. Only a clear "blocked" ends the unlock, and never during a dive. If the service or the internet is down, an open game stays open, and a new code gets "try again later". The service allows only a few tries, so tests use a stand-in.
 - Whoever played before anything was for sale keeps the whole game, with a thank-you: their pearls or creature book are already on the device the first time the sign's code runs (`preview-met` marks that time). The Meta app sets the mark too, so playing its free part doesn't open the website.
-- The game posts to the service's `/pay` (`toStripe` in `src/shop.js`), which opens Stripe's page. Stripe's test card is 4242 4242 4242 4242. Whether money is real is decided there, not in the game.
-- **Meta app** (`src/meta.js`, seen with `?app&preview`): Meta's own purchase, with no word of codes or the website, as its rules ask. What it remembers (`preview-open-meta`) is separate, because the app and the website may share saved data. Meta is asked for real only in the packaged app on the test site (`META.on`), for a Meta test user: the add-on is `whole-hollow`, and the package needs Meta's billing. `?app` in a tab keeps the pretend payment. The payment page is asked for over VR; if it doesn't open, the game leaves VR and offers it on the page, then goes back to the same spot. Each step is in the log as `meta:`. An add-on already owned opens the caves at the start.
+- The game posts to the service's `/pay` (`toStripe` in `src/shop.js`), which opens Stripe's page. The real site posts `from=live`, the test site `from=game`; the service keeps the second in Stripe's test mode (test card 4242 4242 4242 4242) and sends each buyer back to the right site. With `/code` and `/pass` the game says `where: live` or `web`, so test codes don't open the real game. **The service must know `from=live` and take live payments before this is released.**
+- **Meta app** (`src/meta.js`, seen with `?app&preview`): Meta's own purchase, with no word of codes or the website, as its rules ask. What it remembers (`preview-open-meta`) is separate, because the app and the website may share saved data. Meta is asked for real only in the packaged app (`META.on`), on both sites; on the test site only for a Meta test user. The add-on is `whole-hollow`, and the package needs Meta's billing. `?app` in a tab keeps the pretend payment. The payment page is asked for over VR; if it doesn't open, the game leaves VR and offers it on the page, then goes back to the same spot. Each step is in the log as `meta:`. An add-on already owned opens the caves at the start.
 - The caves themselves are public files, so this is a convenience, not a lock.
 - For testing: the start screen says which version it is, a page left open loads a newer version when you come back to it, and "Test: close the caves again" appears once open.
-- Check it with `tools/dev/preview.cjs`, which also makes sure there is no other way out.
+- Check it with `tools/dev/preview.cjs`, which also makes sure there is no other way out, and `tools/dev/live-site.cjs`, which loads it as foxhollow.games and the test site do, with nothing leaving the computer.
 
 ## 7. Next
 
@@ -236,6 +236,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 30, 2026 | A paid game with a free preview, on foxhollow.games from the next release and on the test site now, and worded that way. The sign is quieter after "Not now" |
 | Dec 30, 2026 | The start page: no sign left behind it after VR, the turtle as the browser's icon, and the same words as the sign, including that the Meta app is separate |
 | Dec 30, 2026 | The creature book adds only what you have really seen: silver fish no longer count as the silver mermaid, and schools count by their fish. The preview's sign follows you on a soft spring, without jolts |
 | Dec 29, 2026 | The packaged app on the test site asks Meta for the real purchase, to be tried with a Meta test user |
