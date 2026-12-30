@@ -18,21 +18,8 @@ if WHO=='coral':
     n1,n2=13,13
     for i in range(n1): petal(f'pb{i}',2*math.pi*(i+.5)/n1,.30,1.216,.125,.018,.06,(P0,P1))
     for i in range(n2): petal(f'pt{i}',2*math.pi*i/n2,.29,1.240,.085,.022,.06,(P2,P3),.011)
-    balls('trim',[around(a,ln(a)+.009,.0165) for a in np.linspace(-math.pi,math.pi,170,endpoint=False)],.0042,pearl)
+    TB=bvh(['top','body_nomask']); tp_=[around(a,ln(a)+.004,.011) for a in np.linspace(-math.pi,math.pi,170,endpoint=False)]; balls('trim',[q for q in tp_ if TB.find_nearest(Vector(q))[3]<.019],.0042,pearl)
     bp=get(O['body_nomask'].data.vertices)
-    for g in(1,-1):          # a cuff of petals on each upper arm
-        cx=[]
-        for xa in(.165,.215): w_=np.abs(bp[:,0]*g-xa)<.012; cx.append(bp[w_].mean(0))
-        c0=cx[0]; d_=cx[1]-cx[0]; d_/=np.linalg.norm(d_); e1=np.cross(d_,[0,1,0]); e1/=np.linalg.norm(e1); e2=np.cross(d_,e1)
-        def ring(a,s_,lift,c0=c0,d_=d_,e1=e1,e2=e2):
-            dv=e1*math.cos(a)+e2*math.sin(a); c=c0+d_*s_; q=B0.ray_cast(Vector(c),Vector(dv)); r=min(q[3],.062) if q[0] else .045; return c+dv*(r+lift)
-        for tier,(m_,L_,fl,cs_) in enumerate(((9,.080,.016,(P0,P1)),(9,.055,.020,(P2,P3)))):
-            for i in range(m_):
-                a0=2*math.pi*(i+.5*tier)/m_
-                def fn(u,w,a0=a0): k_=(2*u-1)*math.sin(math.pi*min(1,.30+.70*w))**.75 if w<1 else 0; return ring(a0+k_*.44,L_*w,.005+.004*tier+fl*w**1.6)
-                def cf(u,w): r_=.5+.5*math.cos((2*u-1)*math.pi*7); return (*np.clip(mixc(cs_[0],cs_[1],w**1.2)*(.74+.30*r_)+abs(2*u-1)**6*.16,0,1),1-.22*w)
-                sheet(f'cuff{g}{tier}{i}',fn,13,12,cf)
-        balls(f'cufftrim{g}',[ring(a,-.002,.010) for a in np.linspace(0,2*math.pi,44,endpoint=False)],.0040,pearl)
     B=B0
     nk=[onto(.060*math.sin(a),1.292-.034*math.cos(a)) for a in np.linspace(-1.4,1.4,29)]; nk=[q for q in nk if q is not None]; balls('neck',nk,[.0044+.0016*math.cos(a) for a in np.linspace(-1.4,1.4,len(nk))],pearl)
     star(onto(0,1.256,.013)+[0,-.004,-.012],(0,-1,.15),.014,gold,'pendant')

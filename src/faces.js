@@ -1,5 +1,5 @@
 // The new mermaid: a face that really moves. Made in Blender from the Rain character (c) Blender Foundation, studio.blender.org, CC BY; see tools/dev/mermaid/.
-// One mesh and one picture. Expressions are small offsets stored with each corner: mA blink, mB smile, mC sing, mD surprise; on the eyeballs mA looks left, mB looks up and mC draws back under the closing lid.
+// One mesh and one picture. Expressions are small offsets stored with each corner: mA blink, mB smile, mC is spare on her face (her mouth never opens), mD surprise; on the eyeballs mA looks left, mB looks up and mC draws back under the closing lid.
 // Their fourth numbers: how open a corner is to the light, whether it is an eye, fin, gloss. aTag: arm, loose hair, tail, share in the turning of her head.
 import * as THREE from 'three';
 import { material } from './shaders.js';
@@ -7,7 +7,7 @@ import { track, fileGeo } from './models.js';
 
 const V3 = () => new THREE.Vector3();
 export const faceGeo = name => track(fileGeo(name, ['mA','mB','mC','mD']));
-export const faceUniforms = () => ({ uTurn: { value: V3() }, uTrail: { value: V3() }, uGaze: { value: new THREE.Vector2() }, uMood: { value: new THREE.Vector4() } });      // mood: eyelids down, smile, mouth open, brows up
+export const faceUniforms = () => ({ uTurn: { value: V3() }, uTrail: { value: V3() }, uGaze: { value: new THREE.Vector2() }, uMood: { value: new THREE.Vector4() } });      // mood: eyelids down, smile, spare, brows up
 export const faceMaterial = u => material({ side: THREE.DoubleSide, uniforms: u,
   vertex: /* glsl */`attribute vec4 aTag,mA,mB,mC,mD; uniform float uBeat; uniform vec3 uTurn,uTrail; uniform vec2 uGaze; uniform vec4 uMood; varying vec3 vW,vN; varying vec2 vUv; varying vec4 vT; varying float vA;
     void main() { vec3 p = position, n = normal; vUv = uv; vA = mA.w; vT = vec4(aTag.z,mB.w,mC.w,mD.w);
@@ -17,24 +17,24 @@ export const faceMaterial = u => material({ side: THREE.DoubleSide, uniforms: u,
       p *= 1.5; float k = smoothstep(.50,-1.25,p.z), A = .30*k*k + .010, ph = uBeat + p.z*2.9;            // one wave runs down her body into the fin
       float arm = abs(aTag.x)*1.1, h = aTag.y*.55;
       p.y += arm*arm*.055*sin(uBeat*.5 + sign(aTag.x)*.5); p.x += aTag.x*arm*.045*sin(uBeat*.5 + 1.2);
-      p.y += h*(.055*sin(uTime*1.7 + p.z*7. + p.x*9.) + .05); p.x += h*.05*sin(uTime*1.3 + p.z*6. + p.y*8.);
+      p.y += h*(.055*sin(uTime*1.7 + p.z*7. + p.x*5.) + .02); p.x += h*.05*sin(uTime*1.3 + p.z*6. + p.y*8.);
       p.y += A*sin(ph) + .16*abs(p.x)*smoothstep(-.98,-1.2,p.z)*sin(ph - 1.2 - abs(p.x)*3.); n.z -= A*2.9*cos(ph)*n.y;
       vN = mat3(modelMatrix)*n; vec4 w = modelMatrix*vec4(p,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
   fragment: /* glsl */`uniform sampler2D uMap; uniform float uShow; varying vec3 vW,vN; varying vec2 vUv; varying vec4 vT; varying float vA;
     void main() { if (fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715)))) > uShow) discard;
       vec3 N = normalize(vN), V = normalize(cameraPosition-vW); if (dot(N,V) < 0.) N = normalize(N - 2.*dot(N,V)*V);
-      vec4 v = vol(vW); v.rgb = mix(v.rgb, vec3(dot(v.rgb,vec3(.3,.5,.2))), .68)*vec3(1.40,1.19,1.10); vec3 alb = texture2D(uMap,vUv).rgb; alb = mix(alb,alb*alb,.15)*.80; float ao = .48+.52*vA, f = pow(1.-abs(dot(N,V)),3.), dim = 1.-smoothstep(.02,.30,dot(v.rgb,vec3(.33))), tail = vT.x;
+      vec4 v = vol(vW); v.rgb = mix(v.rgb, vec3(dot(v.rgb,vec3(.3,.5,.2))), .74)*vec3(1.58,1.18,1.15); vec3 alb = texture2D(uMap,vUv).rgb; alb = mix(alb,alb*alb,.10)*1.08; float ao = .60+.40*vA, f = pow(1.-abs(dot(N,V)),3.), dim = 1.-smoothstep(.02,.30,dot(v.rgb,vec3(.33))), tail = vT.x;
       vec3 emi = alb*(.02 + (.05 + .30*f)*tail*uGlow*(1.+4.*dim));                               // her tail glimmers where it is dark
-      vec3 L = (v.rgb*(.95+.45*N.y) + vec3(.06,.085,.10)*(1.+2.6*dim))*ao + sunLight(vW,v.a,.05+.5*max(dot(N,uSunDir),0.))*mix(ao,1.,.5) + torch(vW,N)*.7 + (v.rgb*.45 + vec3(.05,.045,.04))*max(dot(N,V),0.)*ao;      // a little light from your side, so her face is never lost
+      vec3 L = (v.rgb*(.95+.45*N.y) + vec3(.06,.085,.10)*(1.+2.6*dim)) + sunLight(vW,v.a,.05+.5*max(dot(N,uSunDir),0.)) + torch(vW,N)*.7 + (v.rgb*.85 + vec3(.085,.068,.056))*max(dot(N,V),0.); L *= vec3(pow(ao,.55),ao,pow(ao,1.1));      // a little light from your side, so her face is never lost
       vec3 H = normalize(V+uSunDir), S = (.05+.22*tail+.3*vT.w)*pow(max(dot(N,H),0.),28.)*(sunLight(vW,v.a,.6)*.5+v.rgb)*ao;
-      if (vT.y > .5) { vec3 r = normalize(cross(V,vec3(0.,1.,0.))), l = normalize(V - r*.30 + cross(r,V)*.34); S += smoothstep(.9900,.9945,dot(N,normalize(V+l)))*(v.rgb*1.6+.12); }      // a light in each eye, always towards you
+      if (vT.y > .5) { vec3 r = normalize(cross(V,vec3(0.,1.,0.))), l = normalize(V - r*.30 + cross(r,V)*.20); S += smoothstep(.9900,.9945,dot(N,normalize(V+l)))*(v.rgb*1.6+.12); }      // a light in each eye, always towards you
       gl_FragColor = vec4(finish(applyWater(alb*L + emi + S + v.rgb*.10*f*ao, vW)),1.); }` });
 
-// What she does with it. `sing` starts a phrase; `update` needs her mesh, the diver's eyes and how far along her swimming stroke she is.
+// What she does with it. `update` needs her mesh, the diver's eyes and how far along her swimming stroke she is.
 export function buildManner(u) {
   const q = new THREE.Quaternion(), d = V3(), turn = u.uTurn.value, trail = u.uTrail.value, gaze = u.uGaze.value, mood = u.uMood.value, C = THREE.MathUtils.clamp, vel = V3();
-  let t = 0, blink = 2, lid = 0, song = 0, away = 6, ax = 0, ay = 0, seen = false, brows = 0;
-  return { reset() { turn.set(0,0,0); trail.set(0,0,0); vel.set(0,0,0); gaze.set(0,0); mood.set(0,0,0,0); seen = false; song = 0; away = 5; }, sing() { song = 7; }, blink() { blink = 0; },
+  let t = 0, blink = 2, lid = 0, away = 6, ax = 0, ay = 0, seen = false, brows = 0;
+  return { reset() { turn.set(0,0,0); trail.set(0,0,0); vel.set(0,0,0); gaze.set(0,0); mood.set(0,0,0,0); seen = false; away = 5; }, blink() { blink = 0; },
     update(dt, mesh, head, beat) { t += dt; dt = Math.min(dt,.05);
       d.set(0,.31,.72).applyQuaternion(mesh.quaternion).add(mesh.position); const far = d.distanceTo(head); d.subVectors(head,d).normalize().applyQuaternion(q.copy(mesh.quaternion).invert());
       const yaw = Math.atan2(d.x,d.z), pitch = -Math.asin(C(d.y,-1,1)), cares = far < 14 && d.z > -.55;       // no looking over her own shoulder
@@ -44,7 +44,7 @@ export function buildManner(u) {
       const pull = (k, to) => { vel[k] += ((to-turn[k])*9-vel[k]*6)*dt; turn[k] += vel[k]*dt; }; pull('x',wx); pull('y',wy); pull('z',wz); trail.lerp(turn,1-Math.exp(-dt*2.2));
       const gx = glance ? ax : cares ? C((yaw-turn.y)*2.2,-1,1) : 0, gy = glance ? ay : cares ? C((pitch-turn.x)*2.2,-1,1) : 0, e = 1-Math.exp(-dt*22); gaze.x += (gx-gaze.x)*e; gaze.y += (gy-gaze.y)*e;
       if ((blink -= dt) < 0) { lid += dt; if (lid > .26) { lid = 0; blink = Math.random() < .18 ? .12 : 2+Math.random()*3.5; } } mood.x = lid ? (lid < .09 ? lid/.09 : lid < .13 ? 1 : Math.max(0,1-(lid-.13)/.13)) : 0;
-      const ease = (k, to, r) => { mood[k] += (to-mood[k])*(1-Math.exp(-dt*r)); }; brows = Math.max(0,brows-dt); song = Math.max(0,song-dt);
-      ease('y', cares && far < 9 && !song ? 1 : .1, 2.5); ease('w', brows > 0 ? .9 : song ? .3 : .06*Math.sin(t*.6)+.06, 7); ease('z', song > .5 ? .5+.32*Math.sin(t*2.3)+.18*Math.sin(t*5.1) : 0, 9);
+      const ease = (k, to, r) => { mood[k] += (to-mood[k])*(1-Math.exp(-dt*r)); }; brows = Math.max(0,brows-dt);
+      ease('y', cares && far < 9 ? 1 : .1, 1.4); ease('w', brows > 0 ? .6 : .06*Math.sin(t*.6)+.06, 7);
     } };
 }

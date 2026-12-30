@@ -60,7 +60,7 @@ async function main() {
   const lair = CAVES && buildHiddenCaves(sdf, older); if (lair) scene.add(lair);
   const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); });  const look = makeVisibility(data,cullable,older && !CAVES && !params.has('coarse') && 'cave-lite-see.dat');
   const player = new Player(renderer, scene, camera, lair ? lair.userData.solid : sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
-  const mermaid = buildMermaids(sdf, player.curve, () => audio.siren(ZONES[Math.max(0,zone)].chord), p => bubbles.emit(p,3,.12), older); scene.add(mermaid.mesh); mermaid.next();      // the first one comes along with the rest, before the dive
+  const mermaid = buildMermaids(sdf, player.curve, () => { if (!mermaid.trial) audio.siren(ZONES[Math.max(0,zone)].chord); }, p => bubbles.emit(p,3,.12), older); scene.add(mermaid.mesh); mermaid.next();      // the first one comes along with the rest, before the dive
 
   const trail = buildTrail(), friend = buildDolphinFriend(sdf, older), ride = buildRide(older), spotter = buildSpotter({ sdf, swim, fish, jellies, scenery, mermaid }); scene.add(trail.mesh, friend.group, ride.group);
 
@@ -129,6 +129,10 @@ async function main() {
     const R = player.source.right, d = R && wrist.m.parent ? R.world.distanceTo(wrist.m.getWorldPosition(hit)) : 9; near = d < .10 && !R.squeeze && R.speed < .8 ? near+dt : 0; if (near > .15 && !tapped) { tapped = true; reading() ? hide() : showMenu(true,'a wrist tap'); R.src?.gamepad?.hapticActuators?.[0]?.pulse?.(.4,60); } if (d > .17) tapped = false;
   }
   function tell(line) { notes.push(line); }
+  // Trial of the new mermaid: after each visit, a message with the frame rate while she was there and without her
+  const withHer = [], alone = [], mean = a => Math.round(a.reduce((s,v) => s+v,0)/a.length);
+  const Qm = new THREE.Quaternion();
+  function compare() { if (mermaid.mesh.visible) { withHer.push(fps); return; } if (withHer.length) { const s = `With her ${mean(withHer)} fps, lowest ${Math.min(...withHer)}${alone.length ? `. Without ${mean(alone)}` : ''}`; tell(s); jotDown(`new mermaid: ${s}, detail level ${level}`); withHer.length = alone.length = 0; } alone.push(fps); }
   function meet(id) { if (life.met.includes(id)) return; const c = CREATURES.find(k => k.id === id); life.met.push(id); jot(); audio.sparkle(); buzz(.3); tell(`${c.name} added to your book: ${life.met.length} of ${CREATURES.length}`); if (book.all()) setTimeout(() => say('Friend of the Hollow','You have met everyone. Open your book for the rainbow torch'),4500); if (reading()) book.draw(); }
   function showNotes(dt, xr) {                        // small slips, one at a time, below the middle of the view
     if (noteT <= 0 && notes.length && titleT < 0) { const s = notes.shift(); noteT = 3.8; const { x, c, t: tex } = slip; x.clearRect(0,0,c.width,c.height); x.fillStyle = 'rgba(3,32,45,.88)'; x.beginPath(); x.roundRect(4,30,c.width-8,c.height-60,60); x.fill(); x.strokeStyle = '#ffd48a'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#f2fbff'; x.textAlign = 'center'; x.font = '500 40px system-ui, sans-serif'; x.fillText(s,c.width/2,c.height/2+14); tex.needsUpdate = true; if (xr) rigPlace(slip.m,1.5,.42); $('toast').textContent = s; }
@@ -224,6 +228,7 @@ async function main() {
     glow += ((finale ? 2.1 : 1)*(player.torch ? .9 : 1.15)-glow)*Math.min(1,dt*.6); U.uGlow.value = glow; dust.userData.u.uBio.value = w[3]+w[2]*.25+finale*.6;
 
     const range = cullTo(level,w[5]); scenery.userData.touch(dt, started ? player.hands.map(h => h.world) : [], i => { player.hands[i].src?.gamepad?.hapticActuators?.[0]?.pulse?.(.25,60); meet('anem'); }); swim.update(t,player.head,range+10); if (started && (cave < .3 || mermaid.mesh.visible)) mermaid.update(dt,player.head,Vt.set(0,0,-1).applyQuaternion(player.quat));
+    if (mermaid.trial) { Vt.subVectors(mermaid.mesh.position,player.head); const d = Vt.length(); audio.mermaidMusic(started && mermaid.mesh.visible ? (1-THREE.MathUtils.smoothstep(d,5,26))*mermaid.face.uShow.value : 0, Vt.applyQuaternion(Qm.copy(player.quat).invert()).x/Math.max(d,.1), ZONES[Math.max(0,zone)].chord); }
     if (cave > 0) lair.userData.update(dt,player.head);
     if (started) { spotter.update(dt,player.head,player.fwd,life.met,meet,reading() || !!gate?.open); if (xr) readPages(dt); } showNotes(dt,xr); treasures(dt,xr); if (started) gate?.update(dt,reading());
     for (const p of pearls.items) { if (p.found) { const u = p.u.uK; if (u.value > 0) { u.value -= dt*.9; p.u.uC.value.lerp(player.head,dt*2.5); } else p.o.visible = false; continue; } p.pos.y = p.home.y+Math.sin(t*.8+p.i)*.12; p.u.uC.value.copy(p.pos); const d = p.pos.distanceTo(player.head); p.o.visible = d < 55; if (started && (d < 1.25 || player.hands.some(h => h.src && h.world.distanceTo(p.pos) < .4))) collect(p); }
@@ -233,7 +238,7 @@ async function main() {
     renderer.getDrawingBufferSize(rs); const eye = xr ? renderer.xr.getCamera().cameras[0] : null; POINT_SCALE.value = eye ? eye.viewport.w*.5*eye.projectionMatrix.elements[5] : rs.y*.5*camera.projectionMatrix.elements[5];
     // Judge two seconds at a time. More than 3% of refreshes missed twice running, or 10% once, and detail drops a level. One long stall counts as at most 3.
     // Twenty smooth seconds bring a level back; so-so ones in between neither count nor start it over. If that turns out too much, it drops again and waits twice as long before the next try. Pages held open don't count.
-    if (xr && started && !reading() && raw < .5 && (warm += raw) > 4) { seen++; missed += Math.min(3, beats-1); span += raw; real += elapsed; if (span > 2) { fps = Math.round(seen/real); const lost = missed/(seen+missed); seen = missed = span = real = 0; rough = lost > .03 ? rough+1 : 0; calm = lost <= .02 ? calm+1 : lost <= .04 ? calm : 0;
+    if (xr && started && !reading() && raw < .5 && (warm += raw) > 4) { seen++; missed += Math.min(3, beats-1); span += raw; real += elapsed; if (span > 2) { fps = Math.round(seen/real); if (mermaid.trial) compare(); const lost = missed/(seen+missed); seen = missed = span = real = 0; rough = lost > .03 ? rough+1 : 0; calm = lost <= .02 ? calm+1 : lost <= .04 ? calm : 0;
       if ((rough > 1 || lost > .1) && level < LEVELS.length-1) { if (t-raised < 60) need = Math.min(160,need*2); jotDown(`detail lowered to ${LEVELS.length-1-level}/${LEVELS.length}, ${Math.round(lost*100)}% missed: ${where()}`); setLevel(level+1); warm = 2.5; rough = calm = 0; }
       else if (calm >= need && level > best0) { setLevel(level-1); raised = t; calm = 0; warm = 2.5; jotDown(`detail raised to ${LEVELS.length-level}/${LEVELS.length}`); } } }
     if (!started && !lobby) prepare(); const guest = started && mermaid.unseen(); renderer.render(scene,camera); if (guest) mermaid.mesh.visible = false; if (started && xr) { hitch(elapsed,performance.now()-t0); tick(elapsed,performance.now()-t0,hz,() => { const n = doubled.n; doubled.n = 0; return `${doing()}, ${where()}, ${repaints()}${n ? `, ${n} page frames left out` : ''}`; }); }

@@ -15,8 +15,10 @@ def expr(n_,b0,K,ex,even,HP=None):
             h0,h1=[T0.ray_cast(Vector((q[0],-.4,q[2])),Vector((0,1,0)))[0] for q in(q0[i],p[i])]
             if h0 and h1: p[i,1]+=h1[1]-h0[1]
     return p
-CALM=dict(calm=1,browL=.30); STATES=[('blink',dict(CALM,blink=1.10),0),('smile',dict(happy=1),1),('sing',dict(sing=1.05),.8),('awe',dict(awe=.9),.7)]
+CALM=dict(calm=.58,browL=.22,blink=.07); STATES=[('blink',dict(CALM,blink=1.08),0),('smile',dict(calm=.66,happy=.32,browL=.2,blink=.05),.3),('still',CALM,0),('awe',dict(awe=.9),.7)]      # her mouth never opens; 'still' is a free slot
 hb0,hk=parts(O['head']); HP={'calm':expr('head',hb0,hk,CALM,0)}; HP.update({s:expr('head',hb0,hk,e,0) for s,e,_ in STATES})
+w_=sm(1.412,1.440,hb0[:,2])[:,None]; HP['awe']=HP['calm']+(HP['awe']-HP['calm'])*w_      # wide eyes and lifted brows only
+_z=HP['smile']; _c=np.exp(-((_z[:,0]-.024)/.012)**2-((_z[:,2]-1.392)/.012)**2)*sm(-.09,-.115,_z[:,1]); _z[:,2]+=.0016*_c      # one corner a touch higher
 e0,ek=parts(O['eyes']); r_=.5*(e0[e0[:,0]>0][:,0].max()-e0[e0[:,0]>0][:,0].min()); s_=np.where(e0[:,0]>0)[0]; fv=s_[np.argsort(e0[s_,1])[:20]]; mL=ek['lookL'][fv].mean(0)[0]/r_; mR=ek['lookR'][fv].mean(0)[0]/r_; mU=ek['lookU'][fv].mean(0)[2]/r_; mD=ek['lookD'][fv].mean(0)[2]/r_; print('gaze',mL,mR,mU,mD)
 G_=.42; LX=.5*(ek['lookL']/mL+ek['lookR']/mR)*G_; LY=.5*(ek['lookU']/mU+ek['lookD']/mD)*G_      # +1: about 25 degrees to her left (+x), or up
 # thin pieces: Blender collapses edges on the resting face, then every corner looks up its offsets on the full one
@@ -75,8 +77,8 @@ piece('head',3900,'head',weight=wt,rest=R0,morph=[HP[s]-R0 for s,_,_ in STATES])
 def moved(n_,target,tile,**k):
     b0,K=parts(O[n_])
     if n_=='tongue': b0=b0+[0,.010,-.006]; K={k:v+([0,.004,-.006] if k=='sing' else [0,0,0]) for k,v in K.items()}
-    r=expr(n_,b0,K,CALM,0); piece(n_,target,tile,rest=r,morph=[expr(n_,b0,K,e,ev,HP[s])-r for s,e,ev in STATES],**k)
-moved('eyebrows',190,'brow'); moved('eyelashes',230,'lash'); moved('gums_upper',420,'teeth')
+    r=expr(n_,b0,K,CALM,0); piece(n_,target,tile,rest=r,morph=[expr(n_,b0,K,e,ev,HP[s])-r+(np.array([0,-.0055,-.0012]) if n_=='eyelashes' and s=='blink' else 0) for s,e,ev in STATES],**k)
+moved('eyebrows',190,'brow'); moved('eyelashes',230,'lash')
 re=e0.copy()
 for s in(1,-1): i=e0[:,0]*s>0; kk,mm=('lookL',mL) if mL*s>0 else('lookR',mR); re[i]+=ek[kk][i]*abs(.034/mm)
 keep_=lambda c:c.y<-.095
@@ -118,7 +120,7 @@ for p in PIECES:
     tile=np.array([p['tile']]*len(f),object)
     if p['name']=='head':      # the inside of her mouth, closed at rest, is dark
         hv_=p['v']; TB_=BVHTree.FromPolygons([tuple(q) for q in hv_],[tuple(int(i) for i in q) for q in p['f']]); inn=np.zeros(len(hv_),bool)
-        for i in np.where((np.abs(hv_[:,0])<.045)&(np.abs(hv_[:,2]-1.392)<.024)&(hv_[:,1]<0))[0]: h_=TB_.ray_cast(Vector(hv_[i]+[0,-.0025,0]),Vector((0,-1,0)),.15); inn[i]=h_[0] is not None and hv_[i,1]>-.130
+        for i in np.where((np.abs(hv_[:,0])<.045)&(np.abs(hv_[:,2]-1.392)<.024)&(hv_[:,1]<0))[0]: h_=TB_.ray_cast(Vector(hv_[i]+[0,-.0025,0]),Vector((0,-1,0)),.15); inn[i]=False      # her mouth stays closed
         dark_=inn[p['f']].sum(1)>=2; tile=np.where(np.repeat(dark_,3),'mouth',tile); uv[np.repeat(dark_,3)]=.5; print('mouth triangles',dark_.sum(),'front y',hv_[np.abs(hv_[:,2]-1.392)<.01][:,1].min())
     if p['tile']=='teeth': tile=np.where(np.repeat(p['mi'],3)==0,'gum','teeth')
     if p['tile'] in SW: uv[:]=.5
@@ -151,10 +153,12 @@ for nm_,a_,b_ in RNG:
 def bend(p,vecs,ang,wgt,pv):
     a=-math.radians(ang)*wgt; c,s=np.cos(a),np.sin(a); rot=lambda q:np.stack([q[:,0],q[:,1]*c-q[:,2]*s,q[:,1]*s+q[:,2]*c],1); return rot(p-pv)+pv,[rot(q) for q in vecs]
 wn=sm(1.295,1.390,V_[:,2]-.55*V_[:,1]); wt_=sm(1.0,1.26,V_[:,2]); TG[:,3]=wn
+for nm_,a_,b_ in RNG:
+    if nm_=='locks': tl=PIECES[[p['name'] for p in PIECES].index('locks')]['t'][LV]; wn[a_:b_]=1; wt_[a_:b_]=1; TG[a_:b_,3]=1-.8*sm(.40,1,tl)
 if not os.environ.get('STAND'):
     V_,(N_,*M_)=bend(V_,[N_]+M_,62,wn,np.array([0,.0,1.335])); V_,(N_,*M_)=bend(V_,[N_]+M_,20,wt_,np.array([0,-.01,1.10]))
 for nm_,a_,b_ in RNG:
-    if nm_=='locks': s_=sm(.30,1,PIECES[[p['name'] for p in PIECES].index('locks')]['t'][LV]); q=V_[a_:b_]; q[:,2]-=.17*s_; q[:,1]-=(q[:,1]-.13)*.45*s_*(q[:,1]>.13); q[:,0]*=1-.12*s_      # in the water her hair streams back along her
+    if nm_=='locks' and c_['style']!='flow': s_=sm(.30,1,PIECES[[p['name'] for p in PIECES].index('locks')]['t'][LV]); q=V_[a_:b_]; q[:,2]-=.17*s_; q[:,1]-=(q[:,1]-.13)*.45*s_*(q[:,1]>.13); q[:,0]*=1-.12*s_      # in the water her hair streams back along her
 V_=V_-np.array([0,0,.95]); print('EYES',V_[np.array([len(PIECES)]) if 0 else np.where(EX[:,1]>0)[0]].mean(0).round(3)); LIM=1.0; print('box',V_.min(0).round(3),V_.max(0).round(3),'offsets',[float(np.abs(m).max().round(4)) for m in M_])
 # order for the headset's vertex cache is left to the order of the pieces
 i8=lambda a:np.round(np.clip(a,-1,1)*127).astype('i1').tobytes(); MS=.06; n_=len(V_); assert n_<65536

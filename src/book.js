@@ -1,5 +1,6 @@
 // The creature book: which animals have been met, and the treasures that pearls unlock.
 // The same picture hangs in the water in VR and lies on the page on a desktop.
+import { TRIAL } from './mermaids.js';
 import * as THREE from 'three';
 import { U } from './shaders.js';
 
@@ -22,7 +23,7 @@ export const CREATURES = [
   { id: 'jelly', name: 'Jellyfish', fact: 'It has no brain, no heart and no bones.', hint: 'Turn your torch off in the Living Dark', reach: 8 },
   { id: 'anem', name: 'Anemone', fact: 'It looks like a flower, but it is an animal.', hint: 'Reach out and touch one', reach: 2.6 },
   { id: 'koi', name: 'Koi mermaid', fact: 'Her tail carries the colours of a garden pond.', hint: 'Listen for singing, then look down', reach: 9 },
-  { id: 'red', name: 'Red mermaid', fact: 'Her hair is the first thing you see in the blue.', hint: 'Listen for singing, then look down', reach: 9 },
+  { id: 'red', name: 'Red mermaid', fact: 'Her hair is the first thing you see in the blue.', hint: TRIAL ? 'Listen for a siren song, then look down' : 'Listen for singing, then look down', reach: 9 },
   { id: 'silver', name: 'Silver mermaid', fact: 'She shines most where the water is darkest.', hint: 'Listen for singing, then look down', reach: 9 },
   { id: 'teal', name: 'Teal mermaid', fact: 'She matches the sea so well that she is easy to miss.', hint: 'Listen for singing, then look down', reach: 9 },
 ];

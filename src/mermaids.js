@@ -6,7 +6,9 @@ import { modelGeo, modelMap, BUMP } from './models.js';
 import { faceGeo, faceMaterial, faceUniforms, buildManner } from './faces.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const LOOKS = ['silver', 'teal', 'koi', 'red'], TRIAL = /[?&]newmermaid\b/.test(location.search), NEW = TRIAL ? { red: 'copper' } : {};      // the one whose face moves, only at an address with ?newmermaid for now: she comes at once and again and again
+const LOOKS = ['silver', 'teal', 'koi', 'red'];
+export const TRIAL = /[?&]newmermaid\b/.test(location.search) && /(^|\.)github\.io$|^localhost$/.test(location.hostname);
+const NEW = TRIAL ? { red: 'copper' } : {};      // the one whose face moves, only on the test site, at an address with ?newmermaid, for now: she comes at once and again and again
 export function buildMermaids(sdf, curve, onNear, bubble, lite) {
   // Her road: the swim route, dropped below the diver wherever there is room.
   const n = Math.round(curve.getLength()/4), P = []; for (let i = 0; i < n; i++) { const p = curve.getPointAt(i/n); p.y = Math.min(p.y,-1.8); const y0 = p.y; while (y0-p.y < 1.7) { p.y -= .1; if (sdf.at(p) < 1.15) { p.y += .1; break; } } P.push(p); }
@@ -44,7 +46,7 @@ export function buildMermaids(sdf, curve, onNear, bubble, lite) {
     const s0 = nearest(head); dir = Math.random() < .5 ? 1 : -1; if (fwd) { at(s0+12,a).sub(head).normalize(); at(s0-12,b).sub(head).normalize(); dir = a.dot(fwd) > b.dot(fwd) ? -1 : 1; } s = s0-dir*from; gone = 0; sang = false; roll = 0; rollAt = from-3+Math.random()*9; u.uShow.value = 0; fresh = false; manner.reset(); mesh.visible = true; }
   // A newly loaded one is drawn once, fully transparent, while nobody is about: the headset then has her before she appears. Says whether to hide her again afterwards.
   const unseen = () => { if (!fresh || mesh.visible) return false; fresh = false; u.uShow.value = 0; return mesh.visible = true; };
-  return { mesh, road, manner, face: u, start, load, next, unseen, LOOKS, get ready() { return ready; }, get travelled() { return gone; }, update(dt, head, fwd) {
+  return { mesh, road, manner, trial: TRIAL, face: u, start, load, next, unseen, LOOKS, get ready() { return ready; }, get travelled() { return gone; }, update(dt, head, fwd) {
     if (!mesh.visible) { if (ready < 0 && !busy && wait < 12) next(); if ((wait -= dt) < 0 && ready >= 0) start(head, 24, fwd); return; }
     at(s,a); const d = a.distanceTo(head), v = .75 + .75*THREE.MathUtils.smoothstep(d,5,18); s += dir*v*dt; gone += v*dt; u.uBeat.value += dt*(.9+v*1.1);      // unhurried: slower than a drifting diver when she is close
     at(s,a); at(s+dir*.9,b); at(s+dir*2.6,c); mesh.position.copy(a); const near = a.distanceTo(head); if (near < 2.2) { g.subVectors(a,head); if (g.lengthSq() < .01) g.set(0,-1,0); g.y -= .4; mesh.position.addScaledVector(g.normalize(), 2.2-near); sdf.push(mesh.position,.45); }   // in tight places she slips around you
@@ -52,7 +54,7 @@ export function buildMermaids(sdf, curve, onNear, bubble, lite) {
     if (gone > rollAt && roll < 6.2832) roll = Math.min(6.2832, roll+dt*1.15);                 // one lazy barrel roll as she passes
     mesh.rotation.set(-Math.asin(b.y), yaw, -turn*.8 + roll-Math.sin(roll)*.6);
     if ((trail -= dt) < 0) { trail = .35+Math.random()*.5; bubble?.(mesh.position); }
-    if (!sang && d < 22) { sang = true; onNear?.(); manner.sing(); }
+    if (!sang && d < 22) { sang = true; onNear?.(); }
     if (mesh.material === lively) manner.update(dt, mesh, head, u.uBeat.value);
     const leaving = gone > 70 || (gone > 34 && d > 30); u.uShow.value = Math.min(1, Math.max(0, u.uShow.value + (leaving ? -dt : dt)*.4)); if (leaving && u.uShow.value <= 0) { mesh.visible = false; ready = -1; wait = TRIAL ? 15 : 150+Math.random()*150;   // rare enough to be special
       }

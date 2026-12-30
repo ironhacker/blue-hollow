@@ -84,7 +84,7 @@ The trail and dolphin can be switched off in the book. Everything is saved on th
 
 Mermaid rules: no scales on the upper body, cloth tops, and a fish-like swim.
 
-**A mermaid with a moving face** (trial, not yet seen in a headset; only at an address ending in `?newmermaid`, where she comes at once and keeps coming back). The copper-haired one takes the red mermaid's place: she blinks, smiles, sings, raises her brows, and her eyes and head follow the diver. Her smile lifts the cheeks and lower lids, and her brows stay even: sloping brows looked worried. She is one mesh of 24,000 triangles on every device, against 9,000 for the others on Quest 2. Her face comes from Rain, (c) Blender Foundation, studio.blender.org, CC BY: this credit must be shown in the game before she swims for everyone. How she is made: `tools/dev/mermaid/README.md`.
+**A mermaid with a moving face** (trial, not yet seen in a headset; only on the test site, at an address ending in `?newmermaid`, where she comes at once and keeps coming back, and a message after each visit gives the frame rate with and without her). The copper-haired one takes the red mermaid's place: she blinks, smiles slightly, raises her brows, never opens her mouth, and her eyes and head follow the diver. Her smile lifts the cheeks and lower lids, and her brows stay even: sloping brows looked worried. She is one mesh of 24,000 triangles on every device, against 9,000 for the others on Quest 2. Her face comes from Rain, (c) Blender Foundation, studio.blender.org, CC BY: this credit must be shown in the game before she swims for everyone. How she is made: `tools/dev/mermaid/README.md`. Owner's notes: small closed smile, no fish-like mouth, light thin brows, clean warm skin, hair that streams back, bare arms rather than frilled sleeves. In the trial a soft harp (`mermaidMusic` in `audio.js`) replaces the voice-like `siren`: it swells as she nears, comes from her side and fades as she leaves; the book calls it a siren song.
 
 ## 4. Scenery
 
@@ -238,6 +238,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 30, 2026 | The trial mermaid reworked after the owner's notes: softer face, subtle closed smile, streaming hair, bare arms, harp music as she passes |
 | Dec 30, 2026 | Trial on a branch: a new copper-haired mermaid whose face really moves, made from Blender Studio's Rain. Replaces the earlier trial that bent painted faces |
 | Dec 30, 2026 | Released as version jjd4: a phone goes back to the touch view after paying, not into VR, and no longer offers Enter VR: Android says yes to VR on any phone |
 | Dec 30, 2026 | Released to foxhollow.games as version f7s8: the free preview and real payments start there |
