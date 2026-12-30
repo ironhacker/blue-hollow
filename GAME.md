@@ -182,6 +182,7 @@ Decided Dec 29, 2026, being built, not released: The Sunwell is free, and $2.99 
 - The Sunwell has two ways out, to the Cathedral and to Ocean's Edge. Each slows you to a stop where you can see what lies beyond, marked by a wreath of light. The drift circles inside The Sunwell until the caves are open.
 - No nagging: the sign shows only at a way out and while you face it. "Not now", or turning back, puts it away.
 - **Website** (`src/shop.js`): one press on the sign leaves VR and opens Stripe's page, in the same tab. Afterwards the game opens unlocked, shows the code for the buyer's other devices (on the page, then once in VR), and one press returns to the same way out, in VR. Changing your mind brings you back there too, and the sign keeps quiet. "Use my phone" is the other way. The start screen has an Unlock button. Buying gives a ten-digit code; family codes have six. A small service on foxhollow.games checks them, so no code may ever be written here. A right code brings back a pass, which that device keeps (`preview-open`) in place of the code. A bought code is kept beside it, so the buyer finds it under "My code" in the VR menu and on the start screen; a family code is not.
+- The sign, the start page and the Unlock panel all say, before paying, that this is for playing in the browser and the Meta app is separate. The Meta app's version says nothing of it.
 - Coming back from the payment page brings the code after `#code=` in the address, or `#back` if nothing was paid; it is taken out at once.
 - A buyer whose browser was cleared uses "Already bought? Enter your code", on the sign and the start screen. The game also asks the browser to keep its saved data (`navigator.storage.persist`), which helps when space runs low, not when someone clears it.
 - The pass is shown to the service once per visit, in the background. Only a clear "blocked" ends the unlock, and never during a dive. If the service or the internet is down, an open game stays open, and a new code gets "try again later". The service allows only a few tries, so tests use a stand-in.
@@ -235,6 +236,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 30, 2026 | The start page: no sign left behind it after VR, the turtle as the browser's icon, and the same words as the sign, including that the Meta app is separate |
 | Dec 30, 2026 | The creature book adds only what you have really seen: silver fish no longer count as the silver mermaid, and schools count by their fish. The preview's sign follows you on a soft spring, without jolts |
 | Dec 29, 2026 | The packaged app on the test site asks Meta for the real purchase, to be tried with a Meta test user |
 | Dec 29, 2026 | Buyers see their code in VR too, and find it later under "My code" in the menu and on the start screen |

@@ -20,10 +20,11 @@ const pad = (title, hint = 'Six digits, or ten if you bought it') => ({ title, l
 const OFFER = { title: 'The caves go on', lines: ['Six more places lie beyond the Sunwell.','Stay here as long as you like. It is always free.'], tag: true }, buy = cost => ({ id: 'buy', x: 150, y: 390, w: 700, h: 150, label: `Unlock for ${cost}`, font: 50, gold: true, small: 'Pay once. No ads, nothing more to buy.' });
 const two = (y, a, b) => [{ x: 150, y, w: 335, h: 96, font: 36, ...a },{ x: 515, y, w: 335, h: 96, font: 36, ...b }], one = (y, a) => [{ x: 332, y, w: 335, h: 96, font: 36, ...a }];
 const DONE = { title: 'The caves are open', lines: ['Swim on whenever you like.','This headset will remember.'], keys: [] };
+const BROWSER = 'Pay once, to play in the browser. The Meta app is separate.';
 const UP = { y: 330, h: 136 }, HAVE = { id: 'code', x: 150, y: 556, w: 700, h: 96, label: 'Already bought? Enter your code', font: 36 };      // also how a family code gets in
 const WEB = {
-  offer: { ...OFFER, keys: [{ ...buy(PRICE), ...UP, small: 'Pay once in this headset\u2019s browser, then come right back.' },HAVE,...two(672,{ id: 'phone', label: 'Use my phone' },{ id: 'close', label: 'Not now' })] },
-  screen: { ...OFFER, keys: [{ ...buy(PRICE), ...UP },HAVE,...one(672,{ id: 'close', label: 'Not now' })] },      // the same on a phone or computer
+  offer: { ...OFFER, keys: [{ ...buy(PRICE), ...UP, small: BROWSER },HAVE,...two(672,{ id: 'phone', label: 'Use my phone' },{ id: 'close', label: 'Not now' })] },
+  screen: { ...OFFER, keys: [{ ...buy(PRICE), ...UP, small: BROWSER },HAVE,...one(672,{ id: 'close', label: 'Not now' })] },      // the same on a phone or computer
   leaving: { title: 'Opening the payment page', lines: ['You will come back to this very spot.'], keys: [] },
   phone: { title: 'Pay on your phone', lines: ['Or on a computer. Go to','','Then enter the code you get, here.'], address: 'foxhollow.games/buy', tag: true, keys: [
     { id: 'code', x: 150, y: 420, w: 700, h: 130, label: 'Enter my code', font: 46, gold: true }, ...one(640,{ id: 'back', label: 'Back' })] },
@@ -93,7 +94,7 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   // Ask the browser not to clear the unlock when space runs low. It can still be cleared by hand; then the code opens it again.
   const hold = () => { navigator.storage?.persist?.().then(yes => note('preview: saved data '+(yes ? 'is kept' : 'may be cleared')),() => {}); };
   const keep = what => { kept = what; if (what) hold(); try { what ? localStorage.setItem(SAVE,JSON.stringify(what)) : localStorage.removeItem(SAVE); } catch { /* not remembered */ } };
-  function set(now) { open = now; Object.assign(player,now ? whole : short); if (player.drift) player.setDrift(true,player.ride); again.hidden = !now; if (shop) { shop.button.hidden = shop.bought.hidden = now; shop.mine.hidden = !now || !kept?.code; } }
+  function set(now) { open = now; Object.assign(player,now ? whole : short); if (player.drift) player.setDrift(true,player.ride); again.hidden = !now; if (shop) { shop.button.hidden = shop.bought.hidden = now; shop.mine.hidden = !now || !kept?.code; shop.terms.hidden = now; } }
   function unlock(how, what) { keep(what); set(true); left = 3.5; turnTo('done'); cheer(); note(`preview: opened with ${how}`); }
   // Asks about a code; the answer is 'done', 'wrong', 'devices', 'many' or 'later'. The sign and the page's own panel both use it.
   async function redeem(code) { const a = await ask('code',{ code, where: 'web' }); if (open) return 'done'; if (a.open === true && a.pass) { unlock('a code',{ pass: a.pass, ...(code.length === LONG && { code }) }); return 'done'; } const now = a.open === false && !a.why ? 'wrong' : a.open === false && a.why === 'devices' ? 'devices' : a.many ? 'many' : 'later'; note(`preview: code not accepted (${now})`); return now; }
@@ -127,7 +128,9 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   const dismiss = () => { sent = true; hover = null; rim(); note('preview: not now'); };
 
   // The sign shows only near a way out, while you face it. "Not now" keeps it away until you have swum well clear and come back.
+  const hide = () => { alpha = 0; at = null; hover = null; mesh.visible = false; };
   function update(dt, busy) {
+    if (!document.body.classList.contains('playing')) { if (mesh.visible || at) hide(); return; }      // behind the start page there is no sign
     if (greet) { greet = false; keep({ early: true }); tell('Thank you for playing early. It is all yours, free'); }
     if (fresh > 0 && renderer.xr.isPresenting && !player.place && !busy) { fresh -= dt; if (fresh <= 0 && kept?.code) { left = 0; showCode(); } }      // just bought: the code once more, in VR
     measure(player.head); const near = gates.reduce((a,b) => a.r < WIDE && (b.r >= WIDE || Math.abs(a.s) < Math.abs(b.s)) ? a : b), here = near.r < WIDE, facing = player.fwd.dot(near.flat);
@@ -156,5 +159,5 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   set(open); turnTo('offer'); if (open && navigator.userAgentData) hold();      // again at later visits, as browsers may say yes only to a familiar page; not in Firefox, which asks the person
   // Back from the payment page. An open device sends nothing, because every send counts as a new device, but still shows the code.
   let fresh = 0; if (shop && handed) { const c = handed.replace(/\D/g,''); if (open && !kept.code && c.length === LONG) { keep({ ...kept, code: c }); set(true); } if (open) { shop.show(c); fresh = 1.2; } else shop.arrive(c).then(yes => { if (yes) fresh = 1.2; }); }
-  return { place, shop, maps, mesh, dot, W, H, size: SIZE, point, press, dismiss, update, limit, gates, get open() { return ready(); }, get unlocked() { return open; }, get code() { return open && kept?.code; }, get page() { return page; }, get alpha() { return alpha; }, PAGES };
+  return { hide, place, shop, maps, mesh, dot, W, H, size: SIZE, point, press, dismiss, update, limit, gates, get open() { return ready(); }, get unlocked() { return open; }, get code() { return open && kept?.code; }, get page() { return page; }, get alpha() { return alpha; }, PAGES };
 }
