@@ -1,8 +1,8 @@
-// Keeps a copy of the game on the player's device, so it starts when the site is down or slow. TRIAL, see docs/OFFLINE.md.
+// Keeps a copy of the game on the player's device, so it starts when the site is down or slow. On the test site only for now, see docs/OFFLINE.md.
 // The site always comes first: a new version is used as soon as version.json arrives. Only when the site doesn't answer in time is the saved copy used.
 // A copy counts only once every file is in and matches the hashes in version.json, so old and new files never mix. To take it all away again, publish tools/dev/sw-off.js in place of this file.
 const HOME = new URL('./', self.location).href, STORE = 'blue-hollow-copy', WAIT = 3000, STATE = HOME + '__copy', SHELL = ['vendor/three.module.js', 'vendor/three.core.js'];
-const reply = (body, type) => new Response(body, { headers: { 'content-type': type, 'x-saved': '1' } }), key = (f, h) => `${HOME}${f}?v=${h}`, page = id => `${HOME}__page?${id}`, shell = (id, f) => `${HOME}__shell/${id}/${f}`;
+const reply = (body, type, saved = '1') => new Response(body, { headers: { 'content-type': type, 'x-saved': saved } }), key = (f, h) => `${HOME}${f}?v=${h}`, page = id => `${HOME}__page?${id}`, shell = (id, f) => `${HOME}__shell/${id}/${f}`;
 const state = async () => (await (await caches.open(STORE)).match(STATE))?.json() ?? null;      // { now, before }: the complete copy and the one it replaced
 const inTime = (p, ms) => Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error('too slow')), ms))]);
 const fresh = f => fetch(HOME + f, { cache: 'no-cache' }).then(r => { if (!r.ok) throw new Error(`${f}: HTTP ${r.status}`); return r; });
@@ -28,7 +28,7 @@ async function start(e) {
   try { const r = await inTime(fetch(e.request), WAIT); return r.status >= 500 ? copy() : r; } catch { return copy(); }
 }
 async function version(e) {
-  const s = await state(), copy = () => { pinned.add(e.clientId); return reply(JSON.stringify(s.now.version), 'application/json'); }; if (!s) return fetch(e.request);
+  const s = await state(), copy = () => { pinned.add(e.clientId); return reply(JSON.stringify(s.now.version), 'application/json', 'copy'); }; if (!s) return fetch(e.request);
   if (pinned.has(e.clientId) || Date.now() < avoid) return copy();
   try { const r = await inTime(fetch(e.request).then(async r => r.ok ? r.json() : Promise.reject(new Error(r.status))), WAIT); return reply(JSON.stringify(r), 'application/json'); } catch { return copy(); }
 }

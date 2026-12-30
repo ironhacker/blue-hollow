@@ -1,6 +1,8 @@
-# Playing when the site is down (trial, Dec 30, 2026)
+# Playing when the site is down (Dec 30, 2026)
 
-A trial on a branch, not on `main` and not released. `sw.js` keeps a copy of the game on the player's device. `tools/dev/offline.cjs` tests it in a desktop Chromium with a small server that goes down, crawls, updates and breaks off (about two minutes; `offline.cjs full` for the Quest 3 version).
+**Paused by the owner on Dec 30, 2026, to be looked at again later.** It is only on the branch `claude/project-thread-f059q4`: never published, neither on `main` nor on the test site. If it is picked up again, `index.html` keeps it off on foxhollow.games (`!LIVE`) until it has been tried in a headset.
+
+In the start page's note, don't use the word "test": `live-site.cjs 1` rightly fails on it, as it did here. `sw.js` keeps a copy of the game on the player's device. `tools/dev/offline.cjs` tests it in a desktop Chromium with a small server that goes down, crawls, updates and breaks off (about two minutes; `offline.cjs full` for the Quest 3 version).
 
 ## How it works
 
@@ -12,7 +14,7 @@ A trial on a branch, not on `main` and not released. `sw.js` keeps a copy of the
 
 ## Before it can go live
 
-1. `sw.js` is a new top-level file: the server's publish script must allow it (from the laptop), and so must the list in `tools/dev/live-site.cjs`, which fails on it until then.
+1. `sw.js` is a new top-level file: the server's publish script must allow it (from the laptop), and so must the list in `tools/dev/live-site.cjs` for the real site. Then take `!LIVE` out of `index.html`.
 2. `sw.js` must be sent with `cache-control: no-cache`, like the other files.
 3. A headset test: saving must not disturb the frame rate, and the packaged app must start with Wi-Fi off, and with the site down.
 

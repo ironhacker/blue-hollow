@@ -66,18 +66,18 @@ window.LIVE = /(^|\.)foxhollow\.games$/.test(location.hostname);
 window.packaged = (!LIVE && new URLSearchParams(location.search).has('app')) || (window.getDigitalGoodsService !== undefined && (document.referrer.startsWith('android-app://games.foxhollow.bluehollow') || !matchMedia('(display-mode: browser)').matches));
 if (window.packaged && navigator.xr) window.vrAsked = navigator.xr.isSessionSupported('immersive-vr').then(ok => ok ? navigator.xr.requestSession('immersive-vr', { optionalFeatures: ['local-floor', 'hand-tracking'] }) : null).then(s => { s?.addEventListener('end', () => { s.over = true; }); return s; }).catch(() => null);
 // Browsers may keep files for ten minutes. version.json is always fetched fresh and holds a hash of every file, so an update shows at once and unchanged files are not downloaded again.
-fetch('version.json?start=' + Date.now(), { cache: 'no-store' }).then(r => r.json()).catch(() => ({ files: {} })).then(v => {
+fetch('version.json?start=' + Date.now(), { cache: 'no-store' }).then(r => { window.fromCopy = r.headers.get('x-saved') === 'copy'; return r.json(); }).catch(() => ({ files: {} })).then(v => {
   window.gameFiles = v.files; window.fileURL = f => f + (v.files[f] ? '?v=' + v.files[f] : '');
   const imports = { three: './vendor/three.module.js' }; for (const f in v.files) if (f.startsWith('src/')) imports['./' + f] = './' + fileURL(f);
   const map = document.createElement('script'); map.type = 'importmap'; map.textContent = JSON.stringify({ imports }); document.head.append(map);
   for (const u of ['./vendor/three.module.js', './vendor/three.core.js', ...Object.values(imports).slice(1)]) { const l = document.createElement('link'); l.rel = 'modulepreload'; l.href = u; document.head.append(l); }   // all at once, not one after another
   let n = 7; for (const c of Object.values(v.files).join('')) n = (n*31+c.charCodeAt(0))%1679616; window.gameVersion = v.files['src/main.js'] ? n.toString(36).padStart(4,'0') : 'unknown';   // four characters that change with any file; tools/stamp.mjs prints the same
-  document.getElementById('news').textContent = [v.news, `Version ${gameVersion}`].filter(Boolean).join(' \u00b7 ');
+  document.getElementById('news').textContent = [v.news, `Version ${gameVersion}`, window.fromCopy && 'playing the copy saved on this device'].filter(Boolean).join(' \u00b7 ');
   const main = document.createElement('script'); main.type = 'module'; main.src = fileURL('src/main.js'); document.body.append(main);
 });
-// A copy of the game on this device, for when the site is down (sw.js). Saved once everything has loaded; the hidden caves and the other headset's cave are left out.
-if (navigator.serviceWorker) {
-  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'begin-again' && !window.__game && !sessionStorage.getItem('begun-again')) { sessionStorage.setItem('begun-again', 1); location.reload(); } if (e.data?.saved) { window.savedCopy = e.data.saved; console.info('copy on this device', JSON.stringify(e.data.saved)); } });
+// On the test site only, until it has been tried in a headset: a copy of the game on this device, for when the site is down (sw.js, docs/OFFLINE.md). Saved once everything has loaded; the hidden caves and the other headset's cave are left out.
+if (!LIVE && navigator.serviceWorker) {
+  navigator.serviceWorker.addEventListener('message', e => { if (e.data === 'begin-again' && !window.__game && !sessionStorage.getItem('begun-again')) { sessionStorage.setItem('begun-again', 1); location.reload(); } if (e.data?.saved) { window.savedCopy = e.data.saved; console.info('copy on this device', JSON.stringify(e.data.saved)); if (e.data.saved.id && !window.fromCopy) document.getElementById('news').append(' \u00b7 saved on this device'); } });
   navigator.serviceWorker.register('sw.js').then(() => navigator.serviceWorker.ready).then(r => { const wait = setInterval(() => { if (!window.__game) return; clearInterval(wait); sessionStorage.removeItem('begun-again'); const light = /Quest( 2| Pro)?[;)]/.test(navigator.userAgent) || new URLSearchParams(location.search).has('lite') || /Android|iPhone|iPad/.test(navigator.userAgent) && !/Quest/.test(navigator.userAgent); r.active?.postMessage({ save: true, skip: '^assets/(caves|icon-|manifest' + (light ? '|cave\\.dat' : '|cave-lite') + ')' }); }, 500); }).catch(e => console.warn('no copy on this device', e));
 }
 </script>
