@@ -245,7 +245,9 @@ async function main() {
   $('swim').onclick = () => { begin(); player.setDrift(false); const spot = gate?.place(); if (spot) { player.head.copy(spot.head); player.vel.set(0,0,0); player.yaw = spot.yaw; player.pitch = 0; } }; $('tour').onclick = () => { if (hidden()) player.on.recentre(); begin(); player.setDrift(true); hud(); };
   const touch = buildTouch({ player, canvas: renderer.domElement, state: () => ({ drift: player.drift, torch: player.torch }), hello: () => tell('Push the round pad to swim. Drag to look'), act(what) { if (what === 'start') { touch.letGo(); showBook(false); document.body.classList.remove('playing'); sound(); tally(); } else player.on[what](); } });
   for (const id of ['swim','tour']) $(id).addEventListener('click',() => touch.greet());
-  const vr = $('vr'), ok = await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
+  // Android's Chrome says yes to VR on any phone, meaning a cardboard holder: no way to swim there. So a phone plays by touch, unless the browser says that it is a headset.
+  const held = PHONE && /Android/.test(navigator.userAgent) && !await navigator.userAgentData?.getHighEntropyValues?.(['formFactors']).then(v => v.formFactors?.includes('XR'),() => false);
+  const vr = $('vr'), ok = !held && await navigator.xr?.isSessionSupported('immersive-vr').catch(() => false);
   if (ok) { const ask = performance.now(), wait = () => { if (window.__game.prepared || performance.now()-ask > 25000) { vr.disabled = false; vr.textContent = 'Enter VR'; } else setTimeout(wait,100); }; vr.textContent = 'Getting the caves ready\u2026'; setTimeout(wait,0); }      // entering sooner means pieces reach the headset during the dive, each with a hitch
   else { vr.hidden = true; $('novr').hidden = false; }
   const kit = { optionalFeatures: ['local-floor','hand-tracking'] };

@@ -168,7 +168,7 @@ Add these to the web address.
 | `?crabs=classic`, `?crabs=sculpted` | Only the original crabs, or only the new ones. Normally every pool has both. `CRABS` in `src/scenery.js` settles it for everyone |
 | `?coral=classic` | The earlier, simpler coral shapes, in the new gardens |
 | `?lite` | The Quest 2 version, which phones also get |
-| `?full` | The full version on a phone |
+| `?full` | The full version on a phone, with VR in a cardboard holder where the phone offers it |
 | `?app` | Acts as the Quest store app, for testing. In a headset's browser, press "Preview the app" first, because VR there needs a press |
 | `?preview` | On a local copy: the free preview's gate and signs. The two sites always have them. See below |
 | `?caves` | The hidden caves, unfinished: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
@@ -236,6 +236,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 30, 2026 | A phone goes back to the touch view after paying, not into VR, and no longer offers Enter VR: Android says yes to VR on any phone |
 | Dec 30, 2026 | Released to foxhollow.games as version f7s8: the free preview and real payments start there |
 | Dec 30, 2026 | The sign keeps clear margins with the wider letters of the headset: a line too wide for it is drawn smaller |
 | Dec 30, 2026 | A paid game with a free preview, on foxhollow.games and on the test site, and worded that way. The sign is quieter after "Not now" |

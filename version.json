@@ -1,5 +1,5 @@
 {
- "news": "Updated Dec 30: the Sunwell is a free preview of the full game",
+ "news": "Updated Dec 30: phones return to the touch view after paying",
  "files": {
   "src/app.js": "c84d4dcc99",
   "src/audio.js": "1a15dda6f6",
@@ -12,7 +12,7 @@
   "src/friends.js": "714695ad8d",
   "src/lobby.js": "13bd03b541",
   "src/log.js": "a3823ca6c6",
-  "src/main.js": "4a610fe5db",
+  "src/main.js": "a490afd48e",
   "src/menu.js": "5b0f7f5fd9",
   "src/mermaids.js": "3fd80fe62b",
   "src/meta.js": "402409d4a4",
