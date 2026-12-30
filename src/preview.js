@@ -20,7 +20,7 @@ const pad = (title, hint = 'Six digits, or ten if you bought it') => ({ title, l
 const OFFER = { title: 'The caves go on', lines: ['Six more places lie beyond the Sunwell.','Stay here as long as you like. It is always free.'], tag: true }, buy = cost => ({ id: 'buy', x: 150, y: 390, w: 700, h: 150, label: `Unlock for ${cost}`, font: 50, gold: true, small: 'Pay once. No ads, nothing more to buy.' });
 const two = (y, a, b) => [{ x: 150, y, w: 335, h: 96, font: 36, ...a },{ x: 515, y, w: 335, h: 96, font: 36, ...b }], one = (y, a) => [{ x: 332, y, w: 335, h: 96, font: 36, ...a }];
 const DONE = { title: 'The caves are open', lines: ['Swim on whenever you like.','This headset will remember.'], keys: [] };
-const BROWSER = 'Pay once, to play in the browser. The Meta app is separate.';
+const BROWSER = 'Pay once, for the browser. The Meta app is separate.';
 const UP = { y: 330, h: 136 }, HAVE = { id: 'code', x: 150, y: 556, w: 700, h: 96, label: 'Already bought? Enter your code', font: 36 };      // also how a family code gets in
 const WEB = {
   offer: { ...OFFER, keys: [{ ...buy(PRICE), ...UP, small: BROWSER },HAVE,...two(672,{ id: 'phone', label: 'Use my phone' },{ id: 'close', label: 'Not now' })] },
