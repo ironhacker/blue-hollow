@@ -25,7 +25,7 @@ export const CREATURES = [
   { id: 'koi', name: 'Koi mermaid', fact: 'Her tail carries the colours of a garden pond.', hint: 'Listen for singing, then look down', reach: 9 },
   { id: 'red', name: 'Red mermaid', fact: 'Her hair is the first thing you see in the blue.', hint: TRIAL ? 'Listen for a siren song, then look down' : 'Listen for singing, then look down', reach: 9 },
   { id: 'silver', name: 'Silver mermaid', fact: 'She shines most where the water is darkest.', hint: 'Listen for singing, then look down', reach: 9 },
-  { id: 'teal', name: 'Teal mermaid', fact: 'She matches the sea so well that she is easy to miss.', hint: 'Listen for singing, then look down', reach: 9 },
+  { id: 'teal', name: 'Teal mermaid', fact: 'She matches the sea so well that she is easy to miss.', hint: TRIAL ? 'Listen for a siren song, then look down' : 'Listen for singing, then look down', reach: 9 },
 ];
 export const TREASURES = [
   { id: 'torch', pearls: 3, name: 'Torch colours', line: 'Choose the colour of your light' },

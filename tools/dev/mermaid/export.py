@@ -15,10 +15,15 @@ def expr(n_,b0,K,ex,even,HP=None):
             h0,h1=[T0.ray_cast(Vector((q[0],-.4,q[2])),Vector((0,1,0)))[0] for q in(q0[i],p[i])]
             if h0 and h1: p[i,1]+=h1[1]-h0[1]
     return p
-CALM=dict(calm=.58,browL=.22,blink=.07); STATES=[('blink',dict(CALM,blink=1.08),0),('smile',dict(calm=.66,happy=.32,browL=.2,blink=.05),.3),('still',CALM,0),('awe',dict(awe=.9),.7)]      # her mouth never opens; 'still' is a free slot
+CALM=dict(calm=.58,browL=.22,blink=.07); SM=os.environ.get('SMILE','teeth'); SMILES=dict(small=dict(calm=.66,happy=.32,browL=.2,blink=.05),wide=dict(calm=.25,happy=.80,browL=.1),teeth=dict(calm=.10,happy=.25,joy=.75,browL=.1))
+BAND=(.040,.014,-.002,.004,.006); WIDE=dict(wide=.20,teeth=.14); FLAT=dict(wide=.0025,teeth=.002)
+STATES=[('blink',dict(CALM,blink=1.08),0),('smile',SMILES[SM],.5),('still',CALM,0),('awe',dict(awe=.9),.7)]      # her mouth never opens; 'still' is a free slot
 hb0,hk=parts(O['head']); HP={'calm':expr('head',hb0,hk,CALM,0)}; HP.update({s:expr('head',hb0,hk,e,0) for s,e,_ in STATES})
 w_=sm(1.412,1.440,hb0[:,2])[:,None]; HP['awe']=HP['calm']+(HP['awe']-HP['calm'])*w_      # wide eyes and lifted brows only
-_z=HP['smile']; _c=np.exp(-((_z[:,0]-.024)/.012)**2-((_z[:,2]-1.392)/.012)**2)*sm(-.09,-.115,_z[:,1]); _z[:,2]+=.0016*_c      # one corner a touch higher
+_z=HP['smile']; _l0=1.393-c_['long']*.68
+if SM!='small':      # wide rather than deep: the corners go out more than up
+    _m=np.exp(-(_z[:,0]/.062)**4-((_z[:,2]-_l0)/.026)**2)*sm(-.06,-.10,_z[:,1]); _ax=np.abs(_z[:,0]); _z[:,0]*=1+WIDE[SM]*_m; _z[:,2]-=(FLAT[SM]*_m*np.clip(_ax/.035,0,1.3)**2)
+_c=np.exp(-((_z[:,0]-.024)/.012)**2-((_z[:,2]-1.392)/.012)**2)*sm(-.09,-.115,_z[:,1]); _z[:,2]+=.0016*_c      # one corner a touch higher
 e0,ek=parts(O['eyes']); r_=.5*(e0[e0[:,0]>0][:,0].max()-e0[e0[:,0]>0][:,0].min()); s_=np.where(e0[:,0]>0)[0]; fv=s_[np.argsort(e0[s_,1])[:20]]; mL=ek['lookL'][fv].mean(0)[0]/r_; mR=ek['lookR'][fv].mean(0)[0]/r_; mU=ek['lookU'][fv].mean(0)[2]/r_; mD=ek['lookD'][fv].mean(0)[2]/r_; print('gaze',mL,mR,mU,mD)
 G_=.42; LX=.5*(ek['lookL']/mL+ek['lookR']/mR)*G_; LY=.5*(ek['lookU']/mU+ek['lookD']/mD)*G_      # +1: about 25 degrees to her left (+x), or up
 # thin pieces: Blender collapses edges on the resting face, then every corner looks up its offsets on the full one
@@ -79,6 +84,18 @@ def moved(n_,target,tile,**k):
     if n_=='tongue': b0=b0+[0,.010,-.006]; K={k:v+([0,.004,-.006] if k=='sing' else [0,0,0]) for k,v in K.items()}
     r=expr(n_,b0,K,CALM,0); piece(n_,target,tile,rest=r,morph=[expr(n_,b0,K,e,ev,HP[s])-r+(np.array([0,-.0055,-.0012]) if n_=='eyelashes' and s=='blink' else 0) for s,e,ev in STATES],**k)
 moved('eyebrows',190,'brow'); moved('eyelashes',230,'lash')
+if SM=='teeth':      # one clean band of white behind the lips, out of sight until she smiles
+    TBr=BVHTree.FromPolygons([tuple(q) for q in HP['calm']],HF); TBs=BVHTree.FromPolygons([tuple(q) for q in HP['smile']],HF); xs=np.linspace(-1,1,13); zs=np.linspace(-1,1,4)
+    def lipz(P):      # where the lips meet, across the mouth
+        i=(np.abs(P[:,0])<.05)&(np.abs(P[:,2]-_l0)<.03)&(P[:,1]<-.08); return P[i]
+    def band(T_,wx,hz,dz,back,curve):
+        o=[]
+        for z_ in zs:
+            for x_ in xs:
+                X=x_*wx; Z=_l0+dz+curve*x_*x_+z_*hz*(1-.35*x_*x_); h_=[T_.ray_cast(Vector((X,-.4,_l0+dz+e)),Vector((0,1,0)))[0] for e in(-.022,.022)]; y_=max(h[1] for h in h_ if h); o.append([X,y_+back+.012*x_*x_,Z])
+        return np.array(o)
+    b0=band(TBr,.020,.004,0,.012,0); b1=band(TBs,BAND[0],BAND[1],BAND[2],BAND[3],BAND[4]); bm_=mesh('band',b0,grid(4,13,False),bpy.data.materials['teeth'],uv=[(.5,.5)]*52)
+    piece('band',9e9,'teeth',rest=b0,morph=[b0*0,b1-b0]); PIECES[-1]['mi'][:]=1; PIECES[-1]['n'][:]=[0,-1,.1]
 re=e0.copy()
 for s in(1,-1): i=e0[:,0]*s>0; kk,mm=('lookL',mL) if mL*s>0 else('lookR',mR); re[i]+=ek[kk][i]*abs(.034/mm)
 keep_=lambda c:c.y<-.095

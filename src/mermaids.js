@@ -8,7 +8,7 @@ import { faceGeo, faceMaterial, faceUniforms, buildManner } from './faces.js';
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 const LOOKS = ['silver', 'teal', 'koi', 'red'];
 export const TRIAL = /[?&]newmermaid\b/.test(location.search) && /(^|\.)github\.io$|^localhost$/.test(location.hostname);
-const NEW = TRIAL ? { red: 'copper' } : {};      // the one whose face moves, only on the test site, at an address with ?newmermaid, for now: she comes at once and again and again
+const NEW = TRIAL ? { red: 'copper', teal: 'tide' } : {};      // the two whose faces move, only on the test site, at an address with ?newmermaid, for now: they come at once, in turn, again and again
 export function buildMermaids(sdf, curve, onNear, bubble, lite) {
   // Her road: the swim route, dropped below the diver wherever there is room.
   const n = Math.round(curve.getLength()/4), P = []; for (let i = 0; i < n; i++) { const p = curve.getPointAt(i/n); p.y = Math.min(p.y,-1.8); const y0 = p.y; while (y0-p.y < 1.7) { p.y -= .1; if (sdf.at(p) < 1.15) { p.y += .1; break; } } P.push(p); }
@@ -35,13 +35,13 @@ export function buildMermaids(sdf, curve, onNear, bubble, lite) {
       gl_FragColor = vec4(finish(applyWater(alb*L + emi + S + v.rgb*.10*f, vW)),1.); }` }));
   const plain = mesh.material, lively = faceMaterial(u), manner = buildManner(u);
   mesh.rotation.order = 'YXZ'; mesh.visible = false; mesh.frustumCulled = false;
-  const a = V(), b = V(), c = V(), g = V(); let wait = TRIAL ? 8 : 60+Math.random()*60, trail = 0, s = 0, dir = 1, gone = 0, roll = 0, rollAt = 0, sang = false, look = Math.floor(Math.random()*LOOKS.length), ready = -1, busy = null, fresh = false;
+  const a = V(), b = V(), c = V(), g = V(); let wait = TRIAL ? 8 : 60+Math.random()*60, trail = 0, s = 0, dir = 1, gone = 0, roll = 0, rollAt = 0, sang = false, look = TRIAL ? 1 : Math.floor(Math.random()*LOOKS.length), ready = -1, busy = null, fresh = false;
   const nearest = head => { let k = 0, m = 1e9; for (let i = 0; i < n; i++) { const d = P[i].distanceToSquared(head); if (d < m) { m = d; k = i; } } return k/n*len; };
   const at = (x, o) => road.getPointAt((((x/len)%1)+1)%1, o);
   // Only one mermaid is in memory at a time; the next is fetched while nobody is about.
   function load(k) { return busy ??= (async () => { const own = NEW[LOOKS[k]], id = LOOKS[k]+(lite ? '-lite' : ''); const [g, m, r] = await Promise.all(own ? [faceGeo('mermaid-'+own), modelMap('mermaid-'+own, true)] : [modelGeo('mermaid-'+id), modelMap('mermaid-'+id, true), lite ? null : modelMap('mermaid-'+LOOKS[k]+'-n')]);
       mesh.geometry.dispose(); for (const t of [u.uMap.value, u.uNor.value]) { t?.dispose(); t?.image?.close?.(); } mesh.geometry = g; mesh.material = own ? lively : plain; u.uMap.value = m; u.uNor.value = r || null; look = ready = k; fresh = true; })().catch(e => { console.warn(e); ready = -1; wait = 30; }).finally(() => { busy = null; }); }
-  const next = () => load(TRIAL ? 3 : (look+1)%LOOKS.length);      // each in turn, so all four can be met
+  const next = () => load(TRIAL ? (look === 3 ? 1 : 3) : (look+1)%LOOKS.length);      // each in turn, so all four can be met
   function start(head, from = 24, fwd) {     // she comes from wherever the diver is looking
     const s0 = nearest(head); dir = Math.random() < .5 ? 1 : -1; if (fwd) { at(s0+12,a).sub(head).normalize(); at(s0-12,b).sub(head).normalize(); dir = a.dot(fwd) > b.dot(fwd) ? -1 : 1; } s = s0-dir*from; gone = 0; sang = false; roll = 0; rollAt = from-3+Math.random()*9; u.uShow.value = 0; fresh = false; manner.reset(); mesh.visible = true; }
   // A newly loaded one is drawn once, fully transparent, while nobody is about: the headset then has her before she appears. Says whether to hide her again afterwards.

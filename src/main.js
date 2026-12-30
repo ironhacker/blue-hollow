@@ -129,10 +129,10 @@ async function main() {
     const R = player.source.right, d = R && wrist.m.parent ? R.world.distanceTo(wrist.m.getWorldPosition(hit)) : 9; near = d < .10 && !R.squeeze && R.speed < .8 ? near+dt : 0; if (near > .15 && !tapped) { tapped = true; reading() ? hide() : showMenu(true,'a wrist tap'); R.src?.gamepad?.hapticActuators?.[0]?.pulse?.(.4,60); } if (d > .17) tapped = false;
   }
   function tell(line) { notes.push(line); }
-  // Trial of the new mermaid: after each visit, a message with the frame rate while she was there and without her
-  const withHer = [], alone = [], mean = a => Math.round(a.reduce((s,v) => s+v,0)/a.length);
+  // Trial of the new mermaids: after each visit, a message with the frame rate while she was there and without her
+  let whose = ''; const withHer = [], alone = [], mean = a => Math.round(a.reduce((s,v) => s+v,0)/a.length);
   const Qm = new THREE.Quaternion();
-  function compare() { if (mermaid.mesh.visible) { withHer.push(fps); return; } if (withHer.length) { const s = `With her ${mean(withHer)} fps, lowest ${Math.min(...withHer)}${alone.length ? `. Without ${mean(alone)}` : ''}`; tell(s); jotDown(`new mermaid: ${s}, detail level ${level}`); withHer.length = alone.length = 0; } alone.push(fps); }
+  function compare() { if (mermaid.mesh.visible) { whose = mermaid.ready === 1 ? 'Dark-haired' : 'Copper-haired'; withHer.push(fps); return; } if (withHer.length) { const s = `${whose}: ${mean(withHer)} fps, lowest ${Math.min(...withHer)}${alone.length ? `. Without her ${mean(alone)}` : ''}`; tell(s); jotDown(`new mermaid: ${s}, detail level ${level}`); withHer.length = alone.length = 0; } alone.push(fps); }
   function meet(id) { if (life.met.includes(id)) return; const c = CREATURES.find(k => k.id === id); life.met.push(id); jot(); audio.sparkle(); buzz(.3); tell(`${c.name} added to your book: ${life.met.length} of ${CREATURES.length}`); if (book.all()) setTimeout(() => say('Friend of the Hollow','You have met everyone. Open your book for the rainbow torch'),4500); if (reading()) book.draw(); }
   function showNotes(dt, xr) {                        // small slips, one at a time, below the middle of the view
     if (noteT <= 0 && notes.length && titleT < 0) { const s = notes.shift(); noteT = 3.8; const { x, c, t: tex } = slip; x.clearRect(0,0,c.width,c.height); x.fillStyle = 'rgba(3,32,45,.88)'; x.beginPath(); x.roundRect(4,30,c.width-8,c.height-60,60); x.fill(); x.strokeStyle = '#ffd48a'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#f2fbff'; x.textAlign = 'center'; x.font = '500 40px system-ui, sans-serif'; x.fillText(s,c.width/2,c.height/2+14); tex.needsUpdate = true; if (xr) rigPlace(slip.m,1.5,.42); $('toast').textContent = s; }
