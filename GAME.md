@@ -38,7 +38,7 @@ Metres; the water surface is height 0. The seven places form one closed swimming
 
 Fourteen pearls are hidden, two in each place. Found pearls are remembered on that headset between visits; **Hide the pearls again** on the start screen begins a new hunt.
 
-**Creature book.** 18 animals to meet. One is added when you look at it, close by with nothing in between, for about a second; anemones also count when touched. Unmet animals show as shapes with a hint of where to look. Open it from the menu, by clicking the left stick, or with B on a desktop. Meeting everyone gives the rainbow torch.
+**Creature book.** 18 animals to meet. One is added when it has been well inside your view, close by with nothing in between, for about a second (schools count by their fish, not their middle; nothing counts while a page or sign hangs in front of you); anemones also count when touched. Unmet animals show as shapes with a hint of where to look. Open it from the menu, by clicking the left stick, or with B on a desktop. Meeting everyone gives the rainbow torch.
 
 **Menu (VR).** Creature book, sound, turning style, the controls, and return to the start. Open it with the menu button on the left controller, a pinch with the left palm facing you, or a tap on the wrist display with the right hand. The menu button and the palm pinch were both confirmed on a Quest 2 on Dec 28.
 
@@ -136,7 +136,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind. After every bake, also run `tools/dev/models/far-shapes.mjs`: it lightens the rock in the two Quest 2 cave files. Then `tools/dev/see-lite.cjs` (about eight minutes): it works out what can be seen from every 4 m of water, so Quest 2 skips what the rock hides (the caves version still uses the coarser table from the bake). Run it after any change to where scenery, fish or rock is, or how it is split into blocks; until then the game warns in the console and uses the coarser table from the bake. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `detail` (detail drops and comes back), `preview` (selling the game), `touch` (phones). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `seen` (the book adds only what was in view), `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `detail` (detail drops and comes back), `preview` (selling the game), `touch` (phones). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -235,6 +235,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 30, 2026 | The creature book adds only what you have really seen: silver fish no longer count as the silver mermaid, and schools count by their fish. The preview's sign follows you on a soft spring, without jolts |
 | Dec 29, 2026 | The packaged app on the test site asks Meta for the real purchase, to be tried with a Meta test user |
 | Dec 29, 2026 | Buyers see their code in VR too, and find it later under "My code" in the menu and on the start screen |
 | Dec 29, 2026 | "Already bought? Enter your code" on the sign and the start screen, and the browser is asked to keep the saved data |

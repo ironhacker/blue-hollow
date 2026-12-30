@@ -10,7 +10,7 @@ import { META, buildDesk, owned, price, purchase } from './meta.js';
 
 // The two ways out of The Sunwell: the middle of each, and which way leads out. Chosen to give a good look at what lies beyond.
 const GATES = [{ to: 'the Cathedral', c: [5.5,-23.5,-27.5], n: [7,3,-11] }, { to: "Ocean's Edge", c: [10,-21.5,32], n: [8,-5,16] }];
-const STOP = -1.7, SIGN = -.35, WIDE = 8;               // metres along the way out: where you stop, and where the sign hangs; WIDE is more than the tunnels measure
+const STOP = -1.7, SIGN = -.35, WIDE = 8, SPRING = 3;               // metres along the way out: where you stop, and where the sign hangs; WIDE is more than the tunnels measure
 const LOOP = [[0,-10,6],[7,-11,4],[8,-13,-4],[2,-15,-8],[-6,-14,-7],[-8,-12,1],[-5,-10,7]];      // the drift stays inside while the rest is closed
 // Kept apart, because what is bought on the website does not open the Meta app, nor the other way round
 const SAVE = APP ? 'preview-open-meta' : 'preview-open', MET = 'preview-met', LONG = 10, SIX = 6, W = 1000, H = 860, SIZE = [1,.86], INK = '#f2fbff', SOFT = '#a9dbe6', PEARL = '#ffd48a';
@@ -85,7 +85,7 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   const rims = new Map(); for (const { keys } of Object.values(PAGES)) for (const { w, h } of keys) { if (rims.has(w+'x'+h)) continue; const r = 44, s = round(new THREE.Shape(),(w+14)*K,(h+14)*K,(r+7)*K); s.holes.push(round(new THREE.Path(),w*K,h*K,r*K)); rims.set(w+'x'+h,add(new THREE.ShapeGeometry(s,8),lit,59,.002)); }
   const beads = Array.from({ length: LONG },(_,i) => { const m = add(new THREE.CircleGeometry(.017,24),hollow,59,.002); put(m,W/2+(i-(LONG-1)/2)*60,238); return m; });
 
-  let page = 'offer', hover = null, typed = '', at = null, alpha = 0, sent = false, left = 0, gliding = false; const inks = [sheet.material,dot.material,lit,full,hollow];
+  let page = 'offer', hover = null, typed = '', at = null, alpha = 0, sent = false, left = 0, gliding = false, hung = false, spin = 0; const run = V(), goal = V(); const inks = [sheet.material,dot.material,lit,full,hollow];
   const ready = () => alpha > .5 && page !== 'done';
   const rim = () => { for (const m of rims.values()) m.visible = false; const k = PAGES[page].keys.find(k => k.id === hover); if (k) { const m = rims.get(k.w+'x'+k.h); put(m,k.x+k.w/2,k.y+k.h/2); m.visible = true; } };
   const count = () => beads.forEach((m,i) => { m.visible = PAGES[page].keys === KEYS; m.material = i < typed.length ? full : hollow; });
@@ -134,14 +134,16 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
     for (const g of gates) { const want = open ? 0 : 1; g.k.value += Math.max(-dt*.4,Math.min(dt*.4,want-g.k.value)); g.mesh.visible = g.k.value > 0 && g.c.distanceTo(player.head) < 45; }
     if (!here || near.s < -11) sent = false; if (left > 0) left -= dt;
     const show = !busy && here && (open ? left > 0 : !sent && near.s > (at ? -6.5 : -5) && near.s < 2 && facing > (at ? -.35 : .2));
-    if (show && !at) { if (page !== 'done') turnTo('offer'); at = near; gliding = true; note(`preview: sign shown on the way to ${near.to}`); }
+    if (show && !at) { if (page !== 'done') turnTo('offer'); at = near; gliding = true; hung = false; note(`preview: sign shown on the way to ${near.to}`); }
     alpha = Math.max(0,Math.min(1,alpha+(show ? dt : -dt)*1.5)); if (!show && alpha === 0 && at) { at = null; turnTo('offer'); }
     mesh.scale.setScalar(renderer.xr.isPresenting ? 1 : Math.min(1,2*1.3*Math.tan(camera.fov/2*Math.PI/180)*camera.aspect*.94/SIZE[0]));      // on a phone held upright, narrow enough to see whole
     mesh.visible = alpha > 0; for (const m of inks) m.opacity = alpha; if (!ready()) dot.visible = false; if (!at) return;
-    // hangs in the way out, level with your eyes and across from where you are; it glides after you only once you have moved well aside, and never while you point at it
+    // hangs in the way out, level with your eyes and across from where you are. It stays put while you move a little; once you are well aside it comes after you on a soft spring, so it never starts or stops with a jolt. It comes to rest while you point at it
     const { c, flat } = at, side = V().set(-flat.z,0,flat.x), lateral = V().subVectors(player.head,c).dot(side), across = Math.max(-2.2,Math.min(2.2,lateral)), to = player.head.clone().addScaledVector(flat,Math.max(1.2,(SIGN-at.s)/at.n.dot(flat))).addScaledVector(side,across-lateral); to.y -= .06;
     const yaw = Math.atan2(player.head.x-to.x,player.head.z-to.z), off = Math.atan2(Math.sin(yaw-mesh.rotation.y),Math.cos(yaw-mesh.rotation.y));
-    if (alpha < .05) { mesh.position.copy(to); mesh.rotation.y = yaw; gliding = false; } else if (!hover) { const d = to.distanceTo(mesh.position); if (d > .45 || Math.abs(off) > .5) gliding = true; if (gliding) { const k = 1-Math.exp(-dt*4); mesh.position.lerp(to,k); mesh.rotation.y += off*k; if (d < .04 && Math.abs(off) < .04) gliding = false; } }
+    if (!hung || alpha < .05) { hung = true; mesh.position.copy(to); mesh.rotation.y = yaw; run.set(0,0,0); spin = 0; return; }
+    goal.subVectors(to,mesh.position); const d = goal.length(), turn = Math.abs(off); if (d > .45 || turn > .5) gliding = true; else if (d < .04 && turn < .04) gliding = false; const go = gliding && !hover ? 1 : 0; goal.multiplyScalar(go);
+    run.addScaledVector(goal,SPRING*SPRING*dt).multiplyScalar(1/(1+2*SPRING*dt)); mesh.position.addScaledVector(run,dt); spin = (spin+go*off*SPRING*SPRING*dt)/(1+2*SPRING*dt); mesh.rotation.y += spin*dt;
   }
 
   // ---------- without a headset: the mouse, and the start screen ----------

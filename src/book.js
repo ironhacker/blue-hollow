@@ -1,6 +1,9 @@
 // The creature book: which animals have been met, and the treasures that pearls unlock.
 // The same picture hangs in the water in VR and lies on the page on a desktop.
 import * as THREE from 'three';
+import { U } from './shaders.js';
+
+const SCHOOLS = ['butterfly','tang','parrot','idol','clown'];
 
 // Order matches the pictures in assets/book.webp, six to a row (tools/dev/models/book-pictures.cjs).
 export const CREATURES = [
@@ -10,18 +13,18 @@ export const CREATURES = [
   { id: 'whale', name: 'Humpback whale', fact: 'Its song can last twenty minutes, and travels for miles.', hint: 'Deep in the blue at Ocean\u2019s Edge', reach: 30 },
   { id: 'whaleshark', name: 'Whale shark', fact: 'The biggest fish in the sea, and it eats some of the smallest things.', hint: 'Cruises above the whale', reach: 24 },
   { id: 'gull', name: 'Seagull', fact: 'It can drink sea water and sneeze out the salt.', hint: 'Come up for air and look at the sky', reach: 16, air: true },
-  { id: 'butterfly', name: 'Butterflyfish', fact: 'Many of them stay with one partner for life.', hint: 'A yellow school in the sunlight', reach: 4 },
-  { id: 'tang', name: 'Blue tang', fact: 'It has a tiny sharp spine beside its tail to keep it safe.', hint: 'A blue school at the reef', reach: 4 },
-  { id: 'parrot', name: 'Parrotfish', fact: 'It crunches coral and leaves fine white sand behind.', hint: 'Often near the Sunwell\u2019s surface', reach: 4 },
-  { id: 'idol', name: 'Moorish idol', fact: 'Its name comes from an old belief that it brings happiness.', hint: 'Among the Temple columns', reach: 4 },
+  { id: 'butterfly', name: 'Butterflyfish', fact: 'Many of them stay with one partner for life.', hint: 'A yellow school in the sunlight', reach: 6 },
+  { id: 'tang', name: 'Blue tang', fact: 'It has a tiny sharp spine beside its tail to keep it safe.', hint: 'A blue school at the reef', reach: 6 },
+  { id: 'parrot', name: 'Parrotfish', fact: 'It crunches coral and leaves fine white sand behind.', hint: 'Often near the Sunwell\u2019s surface', reach: 6 },
+  { id: 'idol', name: 'Moorish idol', fact: 'Its name comes from an old belief that it brings happiness.', hint: 'Among the Temple columns', reach: 6 },
   { id: 'clown', name: 'Clownfish', fact: 'A coat of slime keeps it safe from its anemone\u2019s sting.', hint: 'Look closely at the big anemones', reach: 3 },
   { id: 'crab', name: 'Tide pool crab', fact: 'It walks sideways because that is how its knees bend.', hint: 'Lift your head out at the Tide Garden', reach: 4 },
   { id: 'jelly', name: 'Jellyfish', fact: 'It has no brain, no heart and no bones.', hint: 'Turn your torch off in the Living Dark', reach: 8 },
   { id: 'anem', name: 'Anemone', fact: 'It looks like a flower, but it is an animal.', hint: 'Reach out and touch one', reach: 2.6 },
-  { id: 'koi', name: 'Koi mermaid', fact: 'Her tail carries the colours of a garden pond.', hint: 'Listen for singing, then look down', reach: 13 },
-  { id: 'red', name: 'Red mermaid', fact: 'Her hair is the first thing you see in the blue.', hint: 'Listen for singing, then look down', reach: 13 },
-  { id: 'silver', name: 'Silver mermaid', fact: 'She shines most where the water is darkest.', hint: 'Listen for singing, then look down', reach: 13 },
-  { id: 'teal', name: 'Teal mermaid', fact: 'She matches the sea so well that she is easy to miss.', hint: 'Listen for singing, then look down', reach: 13 },
+  { id: 'koi', name: 'Koi mermaid', fact: 'Her tail carries the colours of a garden pond.', hint: 'Listen for singing, then look down', reach: 9 },
+  { id: 'red', name: 'Red mermaid', fact: 'Her hair is the first thing you see in the blue.', hint: 'Listen for singing, then look down', reach: 9 },
+  { id: 'silver', name: 'Silver mermaid', fact: 'She shines most where the water is darkest.', hint: 'Listen for singing, then look down', reach: 9 },
+  { id: 'teal', name: 'Teal mermaid', fact: 'She matches the sea so well that she is easy to miss.', hint: 'Listen for singing, then look down', reach: 9 },
 ];
 export const TREASURES = [
   { id: 'torch', pearls: 3, name: 'Torch colours', line: 'Choose the colour of your light' },
@@ -80,21 +83,25 @@ export function buildBook(state, { count, use }) {
   return { mesh, dot, canvas: c, draw, point, settle, press, W, H, size: [1.1,.88], open, all, get hover() { return hover; } };
 }
 
-// Watches for meetings: an animal counts once you have looked at it, close by and with nothing in between, for a moment.
+// Watches for meetings: an animal counts once it has been well inside your view, close by and with nothing in between, for a second.
+// Not while a page or the sign hangs in front of you (covered).
 export function buildSpotter({ sdf, swim, fish, jellies, scenery, mermaid }) {
   const P = new THREE.Vector3(), D = new THREE.Vector3(), held = {}, find = {}; const list = (id, fn) => (find[id] ??= []).push(fn);
-  for (const s of swim.list) list(s.m.userData.model, f => s.m.visible && f(s.m.position, 0));
-  for (const m of fish.children) if (m.userData.school) list(m.userData.school, f => m.visible && f(m.userData.cull.c, m.userData.school === 'clown' ? .5 : Math.max(0,m.userData.cull.r-4)));
-  for (const m of jellies.children) { const a = m.geometry.attributes.iA; list('jelly', f => { if (m.visible) for (let i = 0; i < a.count; i++) f(P.set(a.getX(i),a.getY(i),a.getZ(i)), 0); }); }
-  for (const m of scenery.children) if (['crab','anem'].includes(m.userData.kind)) list(m.userData.kind, f => { const a = m.geometry.attributes.iPos, s = m.geometry.attributes.iScl; if (m.visible) for (let i = 0; i < m.geometry.instanceCount; i++) f(P.set(a.getX(i),a.getY(i)+.4*s.getY(i),a.getZ(i)), 0); });
-  for (const id of mermaid.LOOKS) list(id, f => mermaid.mesh.visible && mermaid.travelled > 5 && mermaid.LOOKS[mermaid.ready] === id && f(mermaid.mesh.position, 0));
+  for (const s of swim.list) list(s.m.userData.model, f => s.m.visible && f(s.m.position));
+  // A school counts by its fish, not by its middle: they circle metres away from it. The same sums as in the shader (src/fauna.js). Only the kinds with a page: the plain 'silver' fish share a name with the silver mermaid.
+  const shoal = (m, head, reach, f) => { const { c, r } = m.userData.cull; if (!m.visible || c.distanceTo(head) > r+reach) return; const { iA, iB } = m.geometry.attributes, { uSpeed, uTight, uMany } = m.material.uniforms, t = U.uTime.value;
+    for (let i = 0; i < m.geometry.instanceCount; i++) { if ((uMany.value-i)/uMany.value*4 < .9) continue; const x = iA.getX(i), z = iA.getZ(i), ph = iB.getX(i), a = t*uSpeed.value/iA.getW(i)+ph, R = iA.getW(i)*(.72+.22*Math.sin(a*2+x))+iB.getZ(i); f(P.set(x+Math.cos(a)*R, iA.getY(i)+iB.getY(i)+Math.sin(a*1.7+z)*1.3*uTight.value+.15*Math.sin(t*.9+ph*50), z+Math.sin(a)*R*.85)); } };
+  for (const m of fish.children) if (SCHOOLS.includes(m.userData.school)) list(m.userData.school, (f, head, reach) => shoal(m,head,reach,f));
+  for (const m of jellies.children) { const a = m.geometry.attributes.iA; list('jelly', f => { if (m.visible) for (let i = 0; i < a.count; i++) f(P.set(a.getX(i),a.getY(i),a.getZ(i))); }); }
+  for (const m of scenery.children) if (['crab','anem'].includes(m.userData.kind)) list(m.userData.kind, f => { const a = m.geometry.attributes.iPos, s = m.geometry.attributes.iScl; if (m.visible) for (let i = 0; i < m.geometry.instanceCount; i++) f(P.set(a.getX(i),a.getY(i)+.4*s.getY(i),a.getZ(i))); });
+  for (const id of mermaid.LOOKS) list(id, f => mermaid.mesh.visible && mermaid.travelled > 5 && mermaid.LOOKS[mermaid.ready] === id && f(mermaid.mesh.position));
   const clear = (a, b, gap) => { D.subVectors(b,a); const L = D.length(); D.divideScalar(L || 1); for (let s = .5; s < L-gap; s += .6) if (sdf.f(a.x+D.x*s, a.y+D.y*s, a.z+D.z*s) < 0) return false; return true; };
   let next = 0;
-  return { update(dt, head, fwd, known, meet) {
-    if ((next -= dt) > 0) return; next = .2;
+  return { update(dt, head, fwd, known, meet, covered) {
+    if ((next -= dt) > 0) return; next = .2; if (covered) { for (const id in held) held[id] = 0; return; }
     for (const k of CREATURES) { if (known.includes(k.id)) continue; if (k.air && head.y < 0) continue; let ok = false;
-      const look = (p, body) => { if (ok) return; const d = p.distanceTo(head); if (d > k.reach+body) return; const along = ((p.x-head.x)*fwd.x+(p.y-head.y)*fwd.y+(p.z-head.z)*fwd.z)/(d || 1); if (along > (d < body+1 ? .3 : .8) && clear(head,p,Math.max(.7,body))) ok = true; };
-      for (const f of find[k.id] ?? []) { f(look); if (ok) break; }
-      held[k.id] = ok ? (held[k.id] ?? 0)+.2 : 0; if (held[k.id] > .7) meet(k.id); }
+      const look = p => { if (ok) return; const d = p.distanceTo(head); if (d > k.reach) return; const along = ((p.x-head.x)*fwd.x+(p.y-head.y)*fwd.y+(p.z-head.z)*fwd.z)/(d || 1); if (along > .88 && clear(head,p,.7)) ok = true; };      // .88: 28 degrees off the middle, well inside a headset's view
+      for (const f of find[k.id] ?? []) { f(look,head,k.reach); if (ok) break; }
+      held[k.id] = ok ? (held[k.id] ?? 0)+.2 : 0; if (held[k.id] > .9) meet(k.id); }
   } };
 }
