@@ -239,7 +239,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 | Date | Change |
 |---|---|
 | Dec 30, 2026 | The trial mermaid reworked after the owner's notes: softer face, subtle closed smile, streaming hair, bare arms, harp music as she passes |
-| Dec 30, 2026 | Trial on a branch: a new copper-haired mermaid whose face really moves, made from Blender Studio's Rain. Replaces the earlier trial that bent painted faces |
+| Dec 30, 2026 | Trial, only at `?newmermaid`: a new copper-haired mermaid whose face really moves, made from Blender Studio's Rain. Replaces the earlier trial that bent painted faces |
 | Dec 30, 2026 | Released as version jjd4: a phone goes back to the touch view after paying, not into VR, and no longer offers Enter VR: Android says yes to VR on any phone |
 | Dec 30, 2026 | Released to foxhollow.games as version f7s8: the free preview and real payments start there |
 | Dec 30, 2026 | The sign keeps clear margins with the wider letters of the headset: a line too wide for it is drawn smaller |
