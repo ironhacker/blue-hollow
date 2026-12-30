@@ -177,7 +177,7 @@ Add these to the web address.
 
 **Selling the game: a paid game with a free preview**
 
-Decided Dec 29 and 30, 2026, ready on `main`, not released: The Sunwell is the free preview, and the full game is $2.99, paid once, the same on the website and in the Meta app. Word it that way, never as a purchase inside a game: no nagging is the point. foxhollow.games always has the gate and real payments. The test site has the same gate, with test payments, a label and test buttons. A local copy is open unless `?preview` asks for the gate. `window.LIVE` in `index.html` tells the real site apart; there `?app`, `?caves`, `?pos`, `?look` and `?dark` do nothing. Family and friends get free codes for foxhollow.games.
+Decided Dec 29 and 30, 2026, released Dec 30, 2026 (version f7s8): The Sunwell is the free preview, and the full game is $2.99, paid once, the same on the website and in the Meta app. Word it that way, never as a purchase inside a game: no nagging is the point. foxhollow.games always has the gate and real payments. The test site has the same gate, with test payments, a label and test buttons. A local copy is open unless `?preview` asks for the gate. `window.LIVE` in `index.html` tells the real site apart; there `?app`, `?caves`, `?pos`, `?look` and `?dark` do nothing. Family and friends get free codes for foxhollow.games.
 
 - The Sunwell has two ways out, to the Cathedral and to Ocean's Edge. Each slows you to a stop where you can see what lies beyond, marked by a wreath of light. The drift circles inside The Sunwell until the caves are open.
 - No nagging: the sign shows only at a way out and while you face it. "Not now", or turning back, puts it away; for the rest of the visit it then comes only when you swim right up to where you are stopped.
@@ -236,8 +236,9 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 30, 2026 | Released to foxhollow.games as version f7s8: the free preview and real payments start there |
 | Dec 30, 2026 | The sign keeps clear margins with the wider letters of the headset: a line too wide for it is drawn smaller |
-| Dec 30, 2026 | A paid game with a free preview, on foxhollow.games from the next release and on the test site now, and worded that way. The sign is quieter after "Not now" |
+| Dec 30, 2026 | A paid game with a free preview, on foxhollow.games and on the test site, and worded that way. The sign is quieter after "Not now" |
 | Dec 30, 2026 | The start page: no sign left behind it after VR, the turtle as the browser's icon, and the same words as the sign, including that the Meta app is separate |
 | Dec 30, 2026 | The creature book adds only what you have really seen: silver fish no longer count as the silver mermaid, and schools count by their fish. The preview's sign follows you on a soft spring, without jolts |
 | Dec 29, 2026 | The packaged app on the test site asks Meta for the real purchase, to be tried with a Meta test user |

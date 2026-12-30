@@ -18,7 +18,7 @@ Fourteen pearls are hidden along the way, and the ones you find stay found betwe
 
 ## Play
 
-Open **https://foxhollow.games/blue-hollow/** in the Quest browser and choose **Enter VR**. From the next release, The Sunwell is a free preview, and the full game is $2.99, paid once.
+Open **https://foxhollow.games/blue-hollow/** in the Quest browser and choose **Enter VR**. The Sunwell is a free preview, and the full game is $2.99, paid once.
 
 Every push to `main` publishes the test site, https://ironhacker.github.io/blue-hollow/ (**Settings → Pages → Deploy from a branch → main, / (root)**).
 
