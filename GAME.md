@@ -236,6 +236,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 30, 2026 | The sign keeps clear margins with the wider letters of the headset: a line too wide for it is drawn smaller |
 | Dec 30, 2026 | A paid game with a free preview, on foxhollow.games from the next release and on the test site now, and worded that way. The sign is quieter after "Not now" |
 | Dec 30, 2026 | The start page: no sign left behind it after VR, the turtle as the browser's icon, and the same words as the sign, including that the Meta app is separate |
 | Dec 30, 2026 | The creature book adds only what you have really seen: silver fish no longer count as the silver mermaid, and schools count by their fish. The preview's sign follows you on a soft spring, without jolts |

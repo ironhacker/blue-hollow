@@ -43,11 +43,12 @@ const STORE = {
 const PAGES = APP ? STORE : WEB;
 if (META.on) { STORE.offer.tag = 'Test: only with a Meta test user'; STORE.missing = { title: 'Not for sale just yet', lines: ['Nothing was paid.','Please try again another day.'], keys: one(450,{ id: 'back', label: 'Back' }) }; STORE.outside = { title: 'Just outside VR', lines: ['Meta\u2019s payment page opens there.','You will come back to this very spot.'], keys: [] }; }
 
+// The headset's letters are wider than a computer's, so a line that would come too near the edge is drawn smaller
 function paint({ title, lines, keys, tag, hint, address }) {
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), text = (s, X, Y, font, fill) => { x.font = font; x.fillStyle = fill; x.textAlign = 'center'; x.fillText(s,X,Y); }, box = (X, Y, w, h, r, fill, line, lw) => { x.beginPath(); x.roundRect(X,Y,w,h,r); x.fillStyle = fill; x.fill(); if (line) { x.strokeStyle = line; x.lineWidth = lw; x.stroke(); } };
-  const top = keys.length ? 124 : 350; box(4,4,W-8,H-8,44,'rgba(3,26,37,.93)','#e8a33d',5); text(title,W/2,top,'400 72px Georgia, serif',INK); lines.forEach((s,i) => text(s,W/2,top+88+i*56,'400 38px system-ui, sans-serif',SOFT));
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), text = (s, X, Y, font, fill, room = 820) => { x.font = font; const w = x.measureText(s).width; if (w > room) x.font = font.replace(/\d+(?=px)/,n => Math.floor(n*room/w)); x.fillStyle = fill; x.textAlign = 'center'; x.fillText(s,X,Y); }, box = (X, Y, w, h, r, fill, line, lw) => { x.beginPath(); x.roundRect(X,Y,w,h,r); x.fillStyle = fill; x.fill(); if (line) { x.strokeStyle = line; x.lineWidth = lw; x.stroke(); } };
+  const top = keys.length ? 124 : 350; box(4,4,W-8,H-8,44,'rgba(3,26,37,.93)','#e8a33d',5); text(title,W/2,top,'400 72px Georgia, serif',INK,780); lines.forEach((s,i) => text(s,W/2,top+88+i*56,'400 38px system-ui, sans-serif',SOFT));
   if (hint) text(hint,W/2,184,'400 34px system-ui, sans-serif',SOFT); if (address) text(address,W/2,top+150,address.length > 30 ? '600 42px system-ui, sans-serif' : '600 52px system-ui, sans-serif',PEARL);
-  for (const k of keys) { box(k.x,k.y,k.w,k.h,44,k.gold ? PEARL : '#0c4256',k.gold ? null : SOFT,2); text(k.label,k.x+k.w/2,k.y+k.h/2+k.font*.35,`600 ${k.font}px system-ui, sans-serif`,k.gold ? '#2a1a00' : INK); if (k.small) text(k.small,W/2,k.y+k.h+54,'400 34px system-ui, sans-serif',SOFT); }
+  for (const k of keys) { box(k.x,k.y,k.w,k.h,44,k.gold ? PEARL : '#0c4256',k.gold ? null : SOFT,2); text(k.label,k.x+k.w/2,k.y+k.h/2+k.font*.35,`600 ${k.font}px system-ui, sans-serif`,k.gold ? '#2a1a00' : INK,k.w-40); if (k.small) text(k.small,W/2,k.y+k.h+54,'400 34px system-ui, sans-serif',SOFT); }
   if (tag && !window.LIVE) text(tag === true ? `Test of the ${APP ? 'Meta app' : 'website'}: no real payment` : tag,W/2,H-46,'600 30px system-ui, sans-serif',PEARL);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
