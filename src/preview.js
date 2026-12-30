@@ -1,11 +1,12 @@
 // A try-out of selling the game, only with ?preview in the web address and never on foxhollow.games: The Sunwell is free, and its two ways out stop at a sign.
 // There are two signs. The website's leads to a payment page and takes a code (src/shop.js); the Meta app's uses Meta's own purchase and says nothing of codes or the website (src/meta.js).
-// No real money moves for now: the website's payment page is in test mode, and the app's payment is a pretend one. Loaded only when asked for, so the normal game knows nothing of it.
+// No real money moves for now: the website's payment page is in test mode, and the app's payment is a pretend one, except in the packaged app on the test site, which asks Meta (a Meta test user pays nothing). Loaded only when asked for, so the normal game knows nothing of it.
 import * as THREE from 'three';
+import { keepLog } from './log.js';
 import { material } from './shaders.js';
 import { APP } from './app.js';
-import { ask, buildShop, PRICE } from './shop.js';
-import { META, owned, price, purchase } from './meta.js';
+import { ask, buildShop, CSS, PRICE } from './shop.js';
+import { META, buildDesk, owned, price, purchase } from './meta.js';
 
 // The two ways out of The Sunwell: the middle of each, and which way leads out. Chosen to give a good look at what lies beyond.
 const GATES = [{ to: 'the Cathedral', c: [5.5,-23.5,-27.5], n: [7,3,-11] }, { to: "Ocean's Edge", c: [10,-21.5,32], n: [8,-5,16] }];
@@ -38,14 +39,14 @@ const STORE = {
   later: { title: 'Please try again later', lines: ['The payment page could not finish.','If you did pay, the caves open at your next visit.'], keys: one(450,{ id: 'back', label: 'Back' }) }, done: DONE,
 };
 const PAGES = APP ? STORE : WEB;
-if (META.on) delete STORE.offer.tag;
+if (META.on) { STORE.offer.tag = 'Test: only with a Meta test user'; STORE.missing = { title: 'Not for sale just yet', lines: ['Nothing was paid.','Please try again another day.'], keys: one(450,{ id: 'back', label: 'Back' }) }; STORE.outside = { title: 'Just outside VR', lines: ['Meta\u2019s payment page opens there.','You will come back to this very spot.'], keys: [] }; }
 
 function paint({ title, lines, keys, tag, hint, address }) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), text = (s, X, Y, font, fill) => { x.font = font; x.fillStyle = fill; x.textAlign = 'center'; x.fillText(s,X,Y); }, box = (X, Y, w, h, r, fill, line, lw) => { x.beginPath(); x.roundRect(X,Y,w,h,r); x.fillStyle = fill; x.fill(); if (line) { x.strokeStyle = line; x.lineWidth = lw; x.stroke(); } };
   const top = keys.length ? 124 : 350; box(4,4,W-8,H-8,44,'rgba(3,26,37,.93)','#e8a33d',5); text(title,W/2,top,'400 72px Georgia, serif',INK); lines.forEach((s,i) => text(s,W/2,top+88+i*56,'400 38px system-ui, sans-serif',SOFT));
   if (hint) text(hint,W/2,184,'400 34px system-ui, sans-serif',SOFT); if (address) text(address,W/2,top+150,'600 52px system-ui, sans-serif',PEARL);
   for (const k of keys) { box(k.x,k.y,k.w,k.h,44,k.gold ? PEARL : '#0c4256',k.gold ? null : SOFT,2); text(k.label,k.x+k.w/2,k.y+k.h/2+k.font*.35,`600 ${k.font}px system-ui, sans-serif`,k.gold ? '#2a1a00' : INK); if (k.small) text(k.small,W/2,k.y+k.h+54,'400 34px system-ui, sans-serif',SOFT); }
-  if (tag) text(`Test of the ${APP ? 'Meta app' : 'website'}: no real payment`,W/2,H-46,'600 30px system-ui, sans-serif',PEARL);
+  if (tag) text(tag === true ? `Test of the ${APP ? 'Meta app' : 'website'}: no real payment` : tag,W/2,H-46,'600 30px system-ui, sans-serif',PEARL);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
@@ -55,7 +56,7 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   // Whoever played before there was anything to buy keeps the whole game: their pearls or creature book are already here the first time this runs. MET marks that first time, so new players' own finds don't count. The app and the website may share saved data, so the app marks it too, leaving 'early' for the website to honour.
   let early = false; try { const met = localStorage.getItem(MET); if (!APP || !met) { const read = k => JSON.parse(localStorage.getItem(k)); const before = met === 'early' || (!met && !!(read('pearls')?.length || read('book')?.met?.length || read('book')?.best)); early = !APP && !kept && before; localStorage.setItem(MET,APP && before ? 'early' : '1'); } } catch { /* nothing saved, or nothing readable */ }
   if (early) { kept = { early: true, thanks: true }; try { localStorage.setItem(SAVE,JSON.stringify(kept)); } catch { /* not remembered */ } note('preview: an early player, all open'); }
-  let open = !!(kept?.early || (APP ? kept?.meta || kept?.paid : kept?.pass));      // { pass } after a code, with { code } if it was bought, so the buyer can look it up, { meta } after Meta's purchase, { paid } after the app's pretend payment (the website once had one too, which no longer counts), { early } for those who played before
+  let open = !!(kept?.early || (APP ? kept?.meta || (kept?.paid && !META.on) : kept?.pass));      // { pass } after a code, with { code } if it was bought, so the buyer can look it up, { meta } after Meta's purchase, { paid } after the app's pretend payment (the website once had one too, which no longer counts), { early } for those who played before
 
   // ---------- the ways out: a wreath of light floating just off the rock, clear in the middle so you see what lies beyond ----------
   // How strong it is at each point comes from the distance to rock, so it never ends in a hard edge; pieces with no light in them are left out.
@@ -97,20 +98,25 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   // Asks about a code; the answer is 'done', 'wrong', 'devices', 'many' or 'later'. The sign and the page's own panel both use it.
   async function redeem(code) { const a = await ask('code',{ code, where: 'web' }); if (open) return 'done'; if (a.open === true && a.pass) { unlock('a code',{ pass: a.pass, ...(code.length === LONG && { code }) }); return 'done'; } const now = a.open === false && !a.why ? 'wrong' : a.open === false && a.why === 'devices' ? 'devices' : a.many ? 'many' : 'later'; note(`preview: code not accepted (${now})`); return now; }
   async function tryCode(code) { turnTo('busy'); const now = await redeem(code); if (page === 'busy' && now !== 'done') turnTo(now); }
-  async function buyFromMeta() { turnTo('busy'); const now = await purchase(); note(`preview: Meta purchase ${now}`); if (now === 'done') { if (!open) unlock('Meta\u2019s purchase',{ meta: true }); } else if (page === 'busy') turnTo(now === 'cancelled' ? 'offer' : 'later'); }
+  // Meta's payment page is asked for over VR first. If it doesn't open there, or VR ended on the way, the page behind takes over (desk) and the next dive begins at the same way out.
+  let paying = false; const desk = APP && META.on ? buildDesk({ css: CSS, buy: () => pay(null) }) : null, bought = () => { if (!open) unlock('Meta\u2019s purchase',{ meta: true }); };
+  async function pay(session) { paying = true; const now = await purchase(session).catch(e => { note(`meta: something went wrong, ${e}`); return 'failed'; }); paying = false; note(`meta: purchase ${now}`); keepLog(); if (now === 'done') bought(); return now; }
+  async function buyFromMeta() { if (paying) return; turnTo('busy'); const s = renderer.xr.getSession(), from = at; s?.addEventListener('end',() => { if (paying) desk.show('busy'); },{ once: true }); const now = await pay(s), inVR = renderer.xr.isPresenting; if (inVR && now !== 'shut') { if (page === 'busy') turnTo(now === 'cancelled' ? 'offer' : now === 'missing' ? 'missing' : now === 'done' ? 'done' : 'later'); return; }
+    resume = from; if (inVR) { note('meta: leaving VR to pay on the page'); turnTo('outside'); const gone = new Promise(r => s.addEventListener('end',r,{ once: true })); await new Promise(r => setTimeout(r,1500)); s.end().catch(() => {}); await gone; await new Promise(r => setTimeout(r,100)); }
+    desk.show(now === 'shut' ? 'offer' : now); turnTo(open ? 'done' : 'offer'); }
   const HERE = 'preview-gate', shop = APP ? null : buildShop({ redeem, player, code: () => kept?.code, mark: () => { try { sessionStorage.setItem(HERE,at ? gates.indexOf(at) : -1); } catch { /* back at the start, then */ } } });
   // One press: out of VR and on to the payment page. Coming back, the next dive begins at the same way out (place).
   function leave() { turnTo('leaving'); note('preview: leaving to pay'); if (!renderer.xr.isPresenting) { shop.pay(); return; } const s = renderer.xr.getSession(); shop.leaveToPay(new Promise(r => s.addEventListener('end',r,{ once: true }))); setTimeout(() => s.end().catch(() => {}),600); }
   addEventListener('pageshow',e => { if (e.persisted) turnTo('offer'); });
   // The headset's browser keeps pages open for days. Coming back to the start screen, look for a newer version and load it.
-  const mine = JSON.stringify(window.gameFiles); document.addEventListener('visibilitychange',async () => { const idle = () => !document.hidden && !document.body.classList.contains('playing') && !renderer.xr.isPresenting && !document.querySelector('dialog[open]'); if (!idle()) return;
+  const mine = JSON.stringify(window.gameFiles); document.addEventListener('visibilitychange',async () => { const idle = () => !document.hidden && !document.body.classList.contains('playing') && !renderer.xr.isPresenting && !paying && !document.querySelector('dialog[open]'); if (!idle()) return;
     const v = await fetch('version.json?'+Date.now(),{ cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null); if (v?.files && JSON.stringify(v.files) !== mine && idle()) location.reload(); });
   let resume = null; try { const i = sessionStorage.getItem(HERE); if (back && i !== null) resume = gates[+i] ?? null; sessionStorage.removeItem(HERE); } catch { /* the usual start */ }
   const place = () => { if (!resume) return null; const g = resume; resume = null; if (!open) sent = true; return { head: player.sdf.push(g.c.clone().addScaledVector(g.n,-2.4),.8), yaw: Math.atan2(-g.n.x,-g.n.z) }; };
   // Shows the pass once per visit, while everything loads, and waits for nothing. Only a clear "blocked" ends it, and never during a dive: then it counts from the next visit.
   if (!APP && kept?.pass) ask('pass',{ pass: kept.pass }).then(a => { if (a.pass !== 'blocked') return; note('preview: this pass was blocked'); keep(null); if (!diving()) set(false); });
   // In the app: whoever already bought it, on this headset or another, finds the caves open. A "no" is never used to close them, because it also comes when Meta can't be reached.
-  if (APP && META.on) { if (!open) owned().then(yes => { if (yes && !open) { keep({ meta: true }); set(true); note('preview: bought earlier'); } });
+  if (APP && META.on) { note('meta: real purchases are on'); if (!open) owned().then(yes => { if (yes && !open) { keep({ meta: true }); set(true); note('meta: bought earlier, all open'); } });
     price().then(cost => { if (!cost || cost === PRICE || diving()) return; STORE.offer.keys[0].label = `Unlock for ${cost}`; const t = paint(STORE.offer); renderer.initTexture(t); maps.offer = t; if (page === 'offer') sheet.material.map = t; }); }
   function point(px, py) { const h = px === null || !ready() ? null : PAGES[page].keys.find(k => px >= k.x && px <= k.x+k.w && py >= k.y && py <= k.y+k.h)?.id ?? null; if (h !== hover) { hover = h; rim(); } return h; }
   function press(what) {                             // as in the menu: returns 'close' when the sign should be put away

@@ -1,5 +1,5 @@
 {
- "news": "Updated Dec 29, 7:40 PM: your code is easy to find again",
+ "news": "Updated Dec 29, 8:16 PM: small preparations behind the scenes",
  "files": {
   "src/app.js": "5415a6438c",
   "src/audio.js": "1a15dda6f6",
@@ -15,13 +15,13 @@
   "src/main.js": "b372e3af33",
   "src/menu.js": "5b0f7f5fd9",
   "src/mermaids.js": "3fd80fe62b",
-  "src/meta.js": "c5741130e7",
+  "src/meta.js": "1c339a5fe6",
   "src/models.js": "5f51547385",
   "src/player.js": "0804af80b0",
-  "src/preview.js": "a815ed95d0",
+  "src/preview.js": "c024b4fec0",
   "src/scenery.js": "d1bd7166ea",
   "src/shaders.js": "2d57d972e3",
-  "src/shop.js": "0313ee2ebd",
+  "src/shop.js": "6de94f5d7c",
   "src/textures.js": "8fc7b7bfab",
   "src/touch.js": "2e7b943007",
   "src/world.js": "a746182087",

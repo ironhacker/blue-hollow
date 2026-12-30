@@ -187,7 +187,7 @@ Decided Dec 29, 2026, being built, not released: The Sunwell is free, and $2.99 
 - The pass is shown to the service once per visit, in the background. Only a clear "blocked" ends the unlock, and never during a dive. If the service or the internet is down, an open game stays open, and a new code gets "try again later". The service allows only a few tries, so tests use a stand-in.
 - Whoever played before anything was for sale keeps the whole game, with a thank-you: their pearls or creature book are already on the device the first time the sign's code runs (`preview-met` marks that time). The Meta app sets the mark too, so playing its free part doesn't open the website.
 - The game posts to the service's `/pay` (`toStripe` in `src/shop.js`), which opens Stripe's page. Stripe's test card is 4242 4242 4242 4242. Whether money is real is decided there, not in the game.
-- **Meta app** (`src/meta.js`, seen with `?app&preview`): Meta's own purchase, with no word of codes or the website, as its rules ask. What it remembers (`preview-open-meta`) is separate, because the app and the website may share saved data. To switch it on: `META.on`, once the add-on exists with the ID in `META.sku` and the package has Meta's billing.
+- **Meta app** (`src/meta.js`, seen with `?app&preview`): Meta's own purchase, with no word of codes or the website, as its rules ask. What it remembers (`preview-open-meta`) is separate, because the app and the website may share saved data. Meta is asked for real only in the packaged app on the test site (`META.on`), for a Meta test user: the add-on is `whole-hollow`, and the package needs Meta's billing. `?app` in a tab keeps the pretend payment. The payment page is asked for over VR; if it doesn't open, the game leaves VR and offers it on the page, then goes back to the same spot. Each step is in the log as `meta:`. An add-on already owned opens the caves at the start.
 - The caves themselves are public files, so this is a convenience, not a lock.
 - For testing: the start screen says which version it is, a page left open loads a newer version when you come back to it, and "Test: close the caves again" appears once open.
 - Check it with `tools/dev/preview.cjs`, which also makes sure there is no other way out.
@@ -235,6 +235,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 29, 2026 | The packaged app on the test site asks Meta for the real purchase, to be tried with a Meta test user |
 | Dec 29, 2026 | Buyers see their code in VR too, and find it later under "My code" in the menu and on the start screen |
 | Dec 29, 2026 | "Already bought? Enter your code" on the sign and the start screen, and the browser is asked to keep the saved data |
 | Dec 29, 2026 | The Quest browser no longer counts as the Meta app, so the website's sign and Enter VR show there |
