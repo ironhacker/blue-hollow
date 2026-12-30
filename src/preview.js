@@ -15,17 +15,18 @@ const LOOP = [[0,-10,6],[7,-11,4],[8,-13,-4],[2,-15,-8],[-6,-14,-7],[-8,-12,1],[
 const SAVE = APP ? 'preview-open-meta' : 'preview-open', MET = 'preview-met', LONG = 10, SIX = 6, W = 1000, H = 860, SIZE = [1,.86], INK = '#f2fbff', SOFT = '#a9dbe6', PEARL = '#ffd48a';
 const cell = (id, c, r, more = {}) => ({ id, x: 129+c*190, y: 292+r*132, w: 172, h: 116, label: id, font: 54, ...more });
 const KEYS = [...'123456789'].map((d,i) => cell(d,i%3,i/3|0)).concat(cell('back',0,3,{ label: 'Back', font: 38 }),cell('0',1,3),cell('rub',2,3,{ label: '\u232b' }),cell('enter',3,2,{ h: 248, label: 'Open', font: 44, gold: true }));
-const pad = title => ({ title, lines: [], hint: 'Six digits, or ten if you bought it', keys: KEYS });
+const pad = (title, hint = 'Six digits, or ten if you bought it') => ({ title, lines: [], hint, keys: KEYS });
 const OFFER = { title: 'The caves go on', lines: ['Six more places lie beyond the Sunwell.','Stay here as long as you like. It is always free.'], tag: true }, buy = cost => ({ id: 'buy', x: 150, y: 390, w: 700, h: 150, label: `Unlock for ${cost}`, font: 50, gold: true, small: 'Pay once. No ads, nothing more to buy.' });
 const two = (y, a, b) => [{ x: 150, y, w: 335, h: 96, font: 36, ...a },{ x: 515, y, w: 335, h: 96, font: 36, ...b }], one = (y, a) => [{ x: 332, y, w: 335, h: 96, font: 36, ...a }];
 const DONE = { title: 'The caves are open', lines: ['Swim on whenever you like.','This headset will remember.'], keys: [] };
+const UP = { y: 330, h: 136 }, HAVE = { id: 'code', x: 150, y: 556, w: 700, h: 96, label: 'Already bought? Enter your code', font: 36 };      // also how a family code gets in
 const WEB = {
-  offer: { ...OFFER, keys: [{ ...buy(PRICE), small: 'Pay once in this headset\u2019s browser, then come right back.' },...['Use my phone','I have a code','Not now'].map((label,i) => ({ id: ['phone','code','close'][i], x: 85+i*280, y: 640, w: 270, h: 96, label, font: 34 }))] },
-  screen: { ...OFFER, keys: [buy(PRICE),...two(640,{ id: 'code', label: 'I have a code' },{ id: 'close', label: 'Not now' })] },      // the same on a phone or computer
+  offer: { ...OFFER, keys: [{ ...buy(PRICE), ...UP, small: 'Pay once in this headset\u2019s browser, then come right back.' },HAVE,...two(672,{ id: 'phone', label: 'Use my phone' },{ id: 'close', label: 'Not now' })] },
+  screen: { ...OFFER, keys: [{ ...buy(PRICE), ...UP },HAVE,...one(672,{ id: 'close', label: 'Not now' })] },      // the same on a phone or computer
   leaving: { title: 'Opening the payment page', lines: ['You will come back to this very spot.'], keys: [] },
   phone: { title: 'Pay on your phone', lines: ['Or on a computer. Go to','','Then enter the code you get, here.'], address: 'foxhollow.games/buy', tag: true, keys: [
     { id: 'code', x: 150, y: 420, w: 700, h: 130, label: 'Enter my code', font: 46, gold: true }, ...one(640,{ id: 'back', label: 'Back' })] },
-  code: pad('Enter your code'), wrong: pad('Not that one. Try again'), short: pad('Not quite complete'), busy: { title: 'One moment', lines: ['Checking your code.'], keys: [] },
+  code: pad('Enter your code','Shown when you paid. Lost it? support@foxhollow.games'), wrong: pad('Not that one. Try again'), short: pad('Not quite complete'), busy: { title: 'One moment', lines: ['Checking your code.'], keys: [] },
   later: { title: 'Please try again later', lines: ['We can\u2019t check codes just now.','Nothing is wrong with yours.'], keys: two(450,{ id: 'code', label: 'Try again' },{ id: 'back', label: 'Back' }) },
   devices: { title: 'A well-travelled code', lines: ['It is right, but has opened five new devices this month.','Please wait a few days, or write to','support@foxhollow.games.'], keys: one(520,{ id: 'back', label: 'Back' }) },
   many: { title: 'Too many tries', lines: ['Please try again a little later.'], keys: one(450,{ id: 'back', label: 'Back' }) }, done: DONE,
@@ -48,13 +49,13 @@ function paint({ title, lines, keys, tag, hint, address }) {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 
-export function buildPreview({ scene, camera, renderer, player, note, cheer, diving, handed, back, tell }) {
+export function buildPreview({ scene, camera, renderer, player, note, cheer, diving, handed, back, tell, showCode }) {
   const V = () => new THREE.Vector3(), whole = { curve: player.curve, len: player.len }, loop = new THREE.CatmullRomCurve3(LOOP.map(p => new THREE.Vector3(...p)),true,'centripetal'), short = { curve: loop, len: loop.getLength() };
   let kept = null; try { kept = JSON.parse(localStorage.getItem(SAVE)); } catch { /* private browsing: not remembered */ }
   // Whoever played before there was anything to buy keeps the whole game: their pearls or creature book are already here the first time this runs. MET marks that first time, so new players' own finds don't count. The app and the website may share saved data, so the app marks it too, leaving 'early' for the website to honour.
   let early = false; try { const met = localStorage.getItem(MET); if (!APP || !met) { const read = k => JSON.parse(localStorage.getItem(k)); const before = met === 'early' || (!met && !!(read('pearls')?.length || read('book')?.met?.length || read('book')?.best)); early = !APP && !kept && before; localStorage.setItem(MET,APP && before ? 'early' : '1'); } } catch { /* nothing saved, or nothing readable */ }
   if (early) { kept = { early: true, thanks: true }; try { localStorage.setItem(SAVE,JSON.stringify(kept)); } catch { /* not remembered */ } note('preview: an early player, all open'); }
-  let open = !!(kept?.early || (APP ? kept?.meta || kept?.paid : kept?.pass));      // { pass } after a code, { meta } after Meta's purchase, { paid } after the app's pretend payment (the website once had one too, which no longer counts), { early } for those who played before
+  let open = !!(kept?.early || (APP ? kept?.meta || kept?.paid : kept?.pass));      // { pass } after a code, with { code } if it was bought, so the buyer can look it up, { meta } after Meta's purchase, { paid } after the app's pretend payment (the website once had one too, which no longer counts), { early } for those who played before
 
   // ---------- the ways out: a wreath of light floating just off the rock, clear in the middle so you see what lies beyond ----------
   // How strong it is at each point comes from the distance to rock, so it never ends in a hard edge; pieces with no light in them are left out.
@@ -88,14 +89,16 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   const rim = () => { for (const m of rims.values()) m.visible = false; const k = PAGES[page].keys.find(k => k.id === hover); if (k) { const m = rims.get(k.w+'x'+k.h); put(m,k.x+k.w/2,k.y+k.h/2); m.visible = true; } };
   const count = () => beads.forEach((m,i) => { m.visible = PAGES[page].keys === KEYS; m.material = i < typed.length ? full : hollow; });
   function turnTo(name, held = '') { if (name === 'offer' && PAGES.screen && !renderer.xr.isPresenting) name = 'screen'; page = name; hover = null; typed = held; sheet.material.map = maps[name]; rim(); count(); }
-  const keep = what => { try { what ? localStorage.setItem(SAVE,JSON.stringify(what)) : localStorage.removeItem(SAVE); } catch { /* not remembered */ } };
-  function set(now) { open = now; Object.assign(player,now ? whole : short); if (player.drift) player.setDrift(true,player.ride); again.hidden = !now; if (shop) shop.button.hidden = now; }
+  // Ask the browser not to clear the unlock when space runs low. It can still be cleared by hand; then the code opens it again.
+  const hold = () => { navigator.storage?.persist?.().then(yes => note('preview: saved data '+(yes ? 'is kept' : 'may be cleared')),() => {}); };
+  const keep = what => { kept = what; if (what) hold(); try { what ? localStorage.setItem(SAVE,JSON.stringify(what)) : localStorage.removeItem(SAVE); } catch { /* not remembered */ } };
+  function set(now) { open = now; Object.assign(player,now ? whole : short); if (player.drift) player.setDrift(true,player.ride); again.hidden = !now; if (shop) { shop.button.hidden = shop.bought.hidden = now; shop.mine.hidden = !now || !kept?.code; } }
   function unlock(how, what) { keep(what); set(true); left = 3.5; turnTo('done'); cheer(); note(`preview: opened with ${how}`); }
   // Asks about a code; the answer is 'done', 'wrong', 'devices', 'many' or 'later'. The sign and the page's own panel both use it.
-  async function redeem(code) { const a = await ask('code',{ code, where: 'web' }); if (open) return 'done'; if (a.open === true && a.pass) { unlock('a code',{ pass: a.pass }); return 'done'; } const now = a.open === false && !a.why ? 'wrong' : a.open === false && a.why === 'devices' ? 'devices' : a.many ? 'many' : 'later'; note(`preview: code not accepted (${now})`); return now; }
+  async function redeem(code) { const a = await ask('code',{ code, where: 'web' }); if (open) return 'done'; if (a.open === true && a.pass) { unlock('a code',{ pass: a.pass, ...(code.length === LONG && { code }) }); return 'done'; } const now = a.open === false && !a.why ? 'wrong' : a.open === false && a.why === 'devices' ? 'devices' : a.many ? 'many' : 'later'; note(`preview: code not accepted (${now})`); return now; }
   async function tryCode(code) { turnTo('busy'); const now = await redeem(code); if (page === 'busy' && now !== 'done') turnTo(now); }
   async function buyFromMeta() { turnTo('busy'); const now = await purchase(); note(`preview: Meta purchase ${now}`); if (now === 'done') { if (!open) unlock('Meta\u2019s purchase',{ meta: true }); } else if (page === 'busy') turnTo(now === 'cancelled' ? 'offer' : 'later'); }
-  const HERE = 'preview-gate', shop = APP ? null : buildShop({ redeem, player, mark: () => { try { sessionStorage.setItem(HERE,at ? gates.indexOf(at) : -1); } catch { /* back at the start, then */ } } });
+  const HERE = 'preview-gate', shop = APP ? null : buildShop({ redeem, player, code: () => kept?.code, mark: () => { try { sessionStorage.setItem(HERE,at ? gates.indexOf(at) : -1); } catch { /* back at the start, then */ } } });
   // One press: out of VR and on to the payment page. Coming back, the next dive begins at the same way out (place).
   function leave() { turnTo('leaving'); note('preview: leaving to pay'); if (!renderer.xr.isPresenting) { shop.pay(); return; } const s = renderer.xr.getSession(); shop.leaveToPay(new Promise(r => s.addEventListener('end',r,{ once: true }))); setTimeout(() => s.end().catch(() => {}),600); }
   addEventListener('pageshow',e => { if (e.persisted) turnTo('offer'); });
@@ -120,6 +123,7 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   // The sign shows only near a way out, while you face it. "Not now" keeps it away until you have swum well clear and come back.
   function update(dt, busy) {
     if (greet) { greet = false; keep({ early: true }); tell('Thank you for playing early. It is all yours, free'); }
+    if (fresh > 0 && renderer.xr.isPresenting && !player.place && !busy) { fresh -= dt; if (fresh <= 0 && kept?.code) { left = 0; showCode(); } }      // just bought: the code once more, in VR
     measure(player.head); const near = gates.reduce((a,b) => a.r < WIDE && (b.r >= WIDE || Math.abs(a.s) < Math.abs(b.s)) ? a : b), here = near.r < WIDE, facing = player.fwd.dot(near.flat);
     for (const g of gates) { const want = open ? 0 : 1; g.k.value += Math.max(-dt*.4,Math.min(dt*.4,want-g.k.value)); g.mesh.visible = g.k.value > 0 && g.c.distanceTo(player.head) < 45; }
     if (!here || near.s < -11) sent = false; if (left > 0) left -= dt;
@@ -141,6 +145,8 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   if (shop && back && !handed) shop.back();
   const thanks = document.createElement('p'); thanks.id = 'early'; thanks.textContent = 'Thank you for playing early. The whole Hollow is yours, free.'; thanks.style.cssText = 'margin:14px 0 0;color:var(--pearl)'; thanks.hidden = !kept?.early; document.querySelector('.go').after(thanks);
   let greet = !!kept?.thanks;                           // said once in the water too, on the first dive
-  set(open); turnTo('offer'); if (shop && handed && !open) shop.arrive(handed);      // back from the payment page. An open device sends nothing, because every send counts as a new device
-  return { place, shop, maps, mesh, dot, W, H, size: SIZE, point, press, dismiss, update, limit, gates, get open() { return ready(); }, get unlocked() { return open; }, get page() { return page; }, get alpha() { return alpha; }, PAGES };
+  set(open); turnTo('offer'); if (open && navigator.userAgentData) hold();      // again at later visits, as browsers may say yes only to a familiar page; not in Firefox, which asks the person
+  // Back from the payment page. An open device sends nothing, because every send counts as a new device, but still shows the code.
+  let fresh = 0; if (shop && handed) { const c = handed.replace(/\D/g,''); if (open && !kept.code && c.length === LONG) { keep({ ...kept, code: c }); set(true); } if (open) { shop.show(c); fresh = 1.2; } else shop.arrive(c).then(yes => { if (yes) fresh = 1.2; }); }
+  return { place, shop, maps, mesh, dot, W, H, size: SIZE, point, press, dismiss, update, limit, gates, get open() { return ready(); }, get unlocked() { return open; }, get code() { return open && kept?.code; }, get page() { return page; }, get alpha() { return alpha; }, PAGES };
 }

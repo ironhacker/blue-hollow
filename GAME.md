@@ -181,8 +181,9 @@ Decided Dec 29, 2026, being built, not released: The Sunwell is free, and $2.99 
 
 - The Sunwell has two ways out, to the Cathedral and to Ocean's Edge. Each slows you to a stop where you can see what lies beyond, marked by a wreath of light. The drift circles inside The Sunwell until the caves are open.
 - No nagging: the sign shows only at a way out and while you face it. "Not now", or turning back, puts it away.
-- **Website** (`src/shop.js`): one press on the sign leaves VR and opens Stripe's page, in the same tab. Afterwards the game opens unlocked, shows the code for the buyer's other devices, and one press returns to the same way out, in VR. Changing your mind brings you back there too, and the sign keeps quiet. "Use my phone" is the other way. The start screen has an Unlock button. Buying gives a ten-digit code; family codes have six. A small service on foxhollow.games checks them, so no code may ever be written here. A right code brings back a pass, which that device keeps (`preview-open`) in place of the code.
+- **Website** (`src/shop.js`): one press on the sign leaves VR and opens Stripe's page, in the same tab. Afterwards the game opens unlocked, shows the code for the buyer's other devices (on the page, then once in VR), and one press returns to the same way out, in VR. Changing your mind brings you back there too, and the sign keeps quiet. "Use my phone" is the other way. The start screen has an Unlock button. Buying gives a ten-digit code; family codes have six. A small service on foxhollow.games checks them, so no code may ever be written here. A right code brings back a pass, which that device keeps (`preview-open`) in place of the code. A bought code is kept beside it, so the buyer finds it under "My code" in the VR menu and on the start screen; a family code is not.
 - Coming back from the payment page brings the code after `#code=` in the address, or `#back` if nothing was paid; it is taken out at once.
+- A buyer whose browser was cleared uses "Already bought? Enter your code", on the sign and the start screen. The game also asks the browser to keep its saved data (`navigator.storage.persist`), which helps when space runs low, not when someone clears it.
 - The pass is shown to the service once per visit, in the background. Only a clear "blocked" ends the unlock, and never during a dive. If the service or the internet is down, an open game stays open, and a new code gets "try again later". The service allows only a few tries, so tests use a stand-in.
 - Whoever played before anything was for sale keeps the whole game, with a thank-you: their pearls or creature book are already on the device the first time the sign's code runs (`preview-met` marks that time). The Meta app sets the mark too, so playing its free part doesn't open the website.
 - The game posts to the service's `/pay` (`toStripe` in `src/shop.js`), which opens Stripe's page. Stripe's test card is 4242 4242 4242 4242. Whether money is real is decided there, not in the game.
@@ -234,6 +235,8 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 29, 2026 | Buyers see their code in VR too, and find it later under "My code" in the menu and on the start screen |
+| Dec 29, 2026 | "Already bought? Enter your code" on the sign and the start screen, and the browser is asked to keep the saved data |
 | Dec 29, 2026 | The Quest browser no longer counts as the Meta app, so the website's sign and Enter VR show there |
 | Dec 29, 2026 | The preview: one press on the sign to Stripe's page, and one press back into VR at the same spot |
 | Dec 29, 2026 | Phones and tablets: a thumb pad to swim, drag to look, buttons, a way back to the start page, and the lighter version (`?full` for the other) |

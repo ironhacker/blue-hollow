@@ -97,10 +97,10 @@ async function main() {
   life.best = Math.min(pearls.items.length, Math.max(life.best,found)); if (life.torch >= TORCHES.length) life.torch = 0;
   const jot = () => { try { localStorage.setItem('book', JSON.stringify(life)); } catch { /* not saved */ } };
   const book = buildBook(life, { use(what, i) { if (what === 'torch') life.torch = i; else if (what === 'ride') { showBook(false); if (noDrift()) return; player.setDrift(true,true); hud(); audio.sparkle(); } else life[what] = !life[what]; jot(); } }); player.rig.add(book.mesh);
-  const menu = buildMenu({ state: () => ({ met: life.met.length, of: CREATURES.length, sound: !audio.isMuted(), snap: player.snap }), use(what) {
+  const menu = buildMenu({ state: () => ({ met: life.met.length, of: CREATURES.length, sound: !audio.isMuted(), snap: player.snap, code: gate?.code }), six: PREVIEW && !APP, use(what) {
     if (what === 'book') { showMenu(false); showBook(true); } else if (what === 'sound') audio.toggleMute(); else if (what === 'turn') player.on.turnStyle(); else if (what === 'start') { showMenu(false); player.on.recentre(); } } }); player.rig.add(menu.mesh);
   const letGo = () => player.hands.forEach(h => { h.reading = h.select; h.pressed = h.select; });      // a trigger still held neither presses nor swims
-  function showMenu(on, by = 'the page') { if (on && !renderer.xr.isPresenting) return; menu.point(null); menu.mesh.visible = on; if (on) jotDown(`menu opened with ${by}`); letGo(); if (on) { showBook(false); menu.open(); rigPlace(menu.mesh,1.05,.14); } }
+  function showMenu(on, by = 'the page', to) { if (on && !renderer.xr.isPresenting) return; menu.point(null); menu.mesh.visible = on; if (on) jotDown(`menu opened with ${by}`); letGo(); if (on) { showBook(false); menu.open(to); rigPlace(menu.mesh,1.05,.14); } }
   player.on.menu = by => started && showMenu(!menu.mesh.visible,by);
   $('book').append(book.canvas);
   const slip = panel(.86,.15,1032); slip.m.material.depthTest = false; slip.m.visible = false; player.rig.add(slip.m); const notes = []; let noteT = 0, near = 0, tapped = false;
@@ -133,7 +133,7 @@ async function main() {
     if (noteT <= 0 && notes.length && titleT < 0) { const s = notes.shift(); noteT = 3.8; const { x, c, t: tex } = slip; x.clearRect(0,0,c.width,c.height); x.fillStyle = 'rgba(3,32,45,.88)'; x.beginPath(); x.roundRect(4,30,c.width-8,c.height-60,60); x.fill(); x.strokeStyle = '#ffd48a'; x.lineWidth = 3; x.stroke(); x.fillStyle = '#f2fbff'; x.textAlign = 'center'; x.font = '500 40px system-ui, sans-serif'; x.fillText(s,c.width/2,c.height/2+14); tex.needsUpdate = true; if (xr) rigPlace(slip.m,1.5,.42); $('toast').textContent = s; }
     if (noteT > 0) noteT -= dt; const a = Math.max(0,Math.min(1,noteT*2,(3.8-noteT)*3)); slip.m.material.opacity = a; slip.m.visible = xr && a > 0; if (slip.m.visible) keepFacing(slip.m,1.5,.42,dt); $('toast').classList.toggle('show',noteT > .4 && !xr);
   }
-  const gate = PREVIEW ? (await import('./preview.js')).buildPreview({ scene, camera, renderer, player, note: jotDown, cheer() { audio.sparkle(); buzz(.5); }, diving: () => started, handed, back, tell }) : null;
+  const gate = PREVIEW ? (await import('./preview.js')).buildPreview({ scene, camera, renderer, player, note: jotDown, cheer() { audio.sparkle(); buzz(.5); }, diving: () => started, handed, back, tell, showCode: () => showMenu(true,'a new code','code') }) : null;
   const LIGHT = new THREE.Color(), WHITE = new THREE.Color(1,1,1);
   function treasures(dt, xr) {
     const rgb = life.best >= TREASURES[0].pearls ? TORCHES[life.torch] : TORCHES[0]; if (rgb) LIGHT.setRGB(...rgb); else LIGHT.setHSL(t*.06%1,.85,.72); U.uTorchCol.value.set(LIGHT.r,LIGHT.g,LIGHT.b);
