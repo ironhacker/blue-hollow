@@ -1,0 +1,163 @@
+# One light mesh for the game: her pieces thinned, one picture for all colours, expressions as small offsets.
+import gzip,time; from PIL import Image; T0_=time.time(); OUT='/tmp/mw/game/'; import os; os.makedirs(OUT,exist_ok=True)
+lum=lambda n:[k for k in n]
+# ---- full-detail pieces: resting on the calm face the owner chose
+def parts(o):
+    b0=get(o.data.vertices); return b0,{k.name:get(k.data)-b0 for k in o.data.shape_keys.key_blocks[1:]} if o.data.shape_keys else {}
+HF=[tuple(q.vertices) for q in O['head'].data.polygons]
+def expr(n_,b0,K,ex,even,HP=None):
+    p=b0.copy()
+    for q,v in ex.items():
+        if q in K: p=p+K[q]*v
+    if n_=='eyebrows' and even:
+        T0=BVHTree.FromPolygons([tuple(q) for q in HP],HF); q0=p.copy(); a_=np.clip((np.abs(p[:,0])-.052)/.030,-1,1); p[:,2]+=even*(.0042*a_-.0006)
+        for i in range(len(p)):
+            h0,h1=[T0.ray_cast(Vector((q[0],-.4,q[2])),Vector((0,1,0)))[0] for q in(q0[i],p[i])]
+            if h0 and h1: p[i,1]+=h1[1]-h0[1]
+    return p
+CALM=dict(calm=1,browL=.30); STATES=[('blink',dict(CALM,blink=1.10),0),('smile',dict(happy=1),1),('sing',dict(sing=1.05),.8),('awe',dict(awe=.9),.7)]
+hb0,hk=parts(O['head']); HP={'calm':expr('head',hb0,hk,CALM,0)}; HP.update({s:expr('head',hb0,hk,e,0) for s,e,_ in STATES})
+e0,ek=parts(O['eyes']); r_=.5*(e0[e0[:,0]>0][:,0].max()-e0[e0[:,0]>0][:,0].min()); s_=np.where(e0[:,0]>0)[0]; fv=s_[np.argsort(e0[s_,1])[:20]]; mL=ek['lookL'][fv].mean(0)[0]/r_; mR=ek['lookR'][fv].mean(0)[0]/r_; mU=ek['lookU'][fv].mean(0)[2]/r_; mD=ek['lookD'][fv].mean(0)[2]/r_; print('gaze',mL,mR,mU,mD)
+G_=.42; LX=.5*(ek['lookL']/mL+ek['lookR']/mR)*G_; LY=.5*(ek['lookU']/mU+ek['lookD']/mD)*G_      # +1: about 25 degrees to her left (+x), or up
+# thin pieces: Blender collapses edges on the resting face, then every corner looks up its offsets on the full one
+def thin(o,verts,target,weight=None):
+    me=o.data.copy(); q=bpy.data.objects.new('t_'+o.name,me); col.objects.link(q)
+    if me.shape_keys: q.shape_key_clear()
+    put(me.vertices,verts); me.update(); n0=sum(len(p.vertices)-2 for p in me.polygons)
+    if n0>target*1.02:
+        md=q.modifiers.new('d','DECIMATE'); md.ratio=target/n0; md.use_collapse_triangulate=True
+        if weight is not None: g=q.vertex_groups.new(name='w'); [g.add([int(i)],float(w),'REPLACE') for i,w in enumerate(weight) if w>0]; md.vertex_group='w'; md.vertex_group_factor=1.5; md.invert_vertex_group=True
+    bpy.context.view_layer.update(); return bpy.data.meshes.new_from_object(q.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+def vnorm(me): a=np.empty(len(me.vertices)*3,np.float32); me.vertices.foreach_get('normal',a); return a.reshape(-1,3).astype(float)
+from mathutils.interpolate import poly_3d_calc
+PIECES=[]    # verts, normals, faces, face uv, tile, morph 4x, tags
+def carry(p,src,polys,fields):      # value of each field at the closest point of the full surface
+    B_=BVHTree.FromPolygons([tuple(q) for q in src],polys); out=[np.zeros((len(p),3)) for _ in fields]
+    for i,q in enumerate(p):
+        h_=B_.find_nearest(Vector(q)); f=polys[h_[2]]; w=poly_3d_calc([Vector(src[j]) for j in f],h_[0])
+        for o_,fl in zip(out,fields): o_[i]=sum(fl[j]*w_ for j,w_ in zip(f,w))
+    return out
+LIDS={}
+def piece(name,target,tile,swatch=None,weight=None,rest=None,morph=None,gloss=0,eye=0,uvf=None):
+    o=O[name]; src=rest if rest is not None else get(o.data.vertices); me=thin(o,src,target,weight); v=get(me.vertices); polys=[tuple(q.vertices) for q in o.data.polygons]; full=o.data; tmp=full.copy(); 
+    if morph is not None or len(v)!=len(src):
+        t2=bpy.data.meshes.new('n'); t2.from_pydata([tuple(q) for q in src],[],polys); t2.update(); N0=vnorm(t2); NB=None
+        if name=='head': put(t2.vertices,HP['blink']); t2.update(); NB=vnorm(t2)
+        got=carry(v,src,polys,[N0]+(morph or [])+([NB] if name=='head' else [])); nn=got[0]; M=got[1:]
+        if name=='head': lid_=sm(.004,.009,np.linalg.norm(M[0],axis=1))[:,None]; nn=nn*(1-lid_)+M.pop()*lid_; LIDS['w']=lid_[:,0]      # lids are folded away until they close: shade them for the closed eye
+    else: nn=vnorm(me); M=[]
+    nn/=np.maximum(np.linalg.norm(nn,axis=1),1e-6)[:,None]; M=M+[np.zeros_like(v)]*(4-len(M)); me.calc_loop_triangles(); L_=np.empty(len(me.loops)*2,np.float32); 
+    if me.uv_layers: me.uv_layers[0].data.foreach_get('uv',L_)
+    L_=L_.reshape(-1,2); F_=[];UVF=[]
+    for t in me.loop_triangles: F_.append(tuple(t.vertices)); UVF.append([L_[i] for i in t.loops])
+    F_=np.array(F_); UVF=np.array(UVF); mi=np.array([t.material_index for t in me.loop_triangles])
+    if name=='head':      # thinning ignores seams in the picture: give each triangle its place back from the full head, one patch at a time
+        fl_=[tuple(q.loop_indices) for q in o.data.polygons]; lu=np.empty(len(o.data.loops)*2,np.float32); o.data.uv_layers[0].data.foreach_get('uv',lu); lu=lu.reshape(-1,2).astype(float); par={}
+        def root(a):
+            while par.setdefault(a,a)!=a: par[a]=par[par[a]]; a=par[a]
+            return a
+        ky=[[ (vv,)+tuple(np.round(lu[l]*4096).astype(int)) for vv,l in zip(q,L)] for q,L in zip(polys,fl_)]
+        for k_ in ky:
+            for a in k_[1:]: par[root(a)]=root(k_[0])
+        isl=[root(k_[0]) for k_ in ky]; ids={a:i for i,a in enumerate(sorted(set(isl)))}; isl=np.array([ids[a] for a in isl]); T_all=BVHTree.FromPolygons([tuple(q) for q in src],polys); T_i=[]
+        for i in range(len(ids)): w_=np.where(isl==i)[0]; T_i.append((BVHTree.FromPolygons([tuple(q) for q in src],[polys[j] for j in w_]),w_))
+        for k_,f in enumerate(F_):
+            i=isl[T_all.find_nearest(Vector(v[f].mean(0)))[2]]; T_,w_=T_i[i]
+            for c in range(3): h_=T_.find_nearest(Vector(v[f[c]])); j=w_[h_[2]]; ww=poly_3d_calc([Vector(src[a]) for a in polys[j]],h_[0]); UVF[k_,c]=sum(lu[l]*w for l,w in zip(fl_[j],ww))
+        print('patches',len(ids))
+    if name=='eyes':
+        for s in(1,-1): i=v[:,0]*s>0; c=(v[i].min(0)+v[i].max(0))/2; r2=((v[i].max(0)-v[i].min(0))/2)**2; nn[i]=(v[i]-c)/r2; nn[i]/=np.linalg.norm(nn[i],axis=1)[:,None]
+    if uvf is not None: UVF=uvf(v)[F_]
+    if name in('locks','cap') or name.startswith('flower') and name!='flowerpearl' or name=='pendant': nn=-nn      # these were wound inside out
+    PIECES.append(dict(name=name,v=v,n=nn,f=F_,uv=UVF,tile=tile,M=M,gloss=gloss,eye=eye,mi=mi)); print(name,len(F_),round(time.time()-T0_,1))
+R0=HP['calm']; hx,hy,hz=R0.T; fr=sm(-.02,-.08,hy); wt=np.clip(.95*np.exp(-((np.abs(hx)-.047)/.036)**4-((hz-1.475)/.036)**4)*fr+.95*np.exp(-(hx/.045)**4-((hz-1.388)/.026)**4)*fr+.30*fr+.03,0,1)
+piece('head',3900,'head',weight=wt,rest=R0,morph=[HP[s]-R0 for s,_,_ in STATES])
+def moved(n_,target,tile,**k):
+    b0,K=parts(O[n_])
+    if n_=='tongue': b0=b0+[0,.010,-.006]; K={k:v+([0,.004,-.006] if k=='sing' else [0,0,0]) for k,v in K.items()}
+    r=expr(n_,b0,K,CALM,0); piece(n_,target,tile,rest=r,morph=[expr(n_,b0,K,e,ev,HP[s])-r for s,e,ev in STATES],**k)
+moved('eyebrows',190,'brow'); moved('eyelashes',230,'lash'); moved('gums_upper',420,'teeth')
+re=e0.copy()
+for s in(1,-1): i=e0[:,0]*s>0; kk,mm=('lookL',mL) if mL*s>0 else('lookR',mR); re[i]+=ek[kk][i]*abs(.034/mm)
+keep_=lambda c:c.y<-.095
+piece('eyes',620,'eyes',rest=re,morph=[LX,LY,np.tile([0,.0075,0],(len(re),1))],eye=1,gloss=1)
+piece('body_nomask',2700,'skin'); 
+def topuv(v): return np.stack([np.abs(np.arctan2(v[:,0],-v[:,1]))/math.pi,np.clip((v[:,2]-.98)/.27,0,1)],1)
+piece('top',420,'silk',uvf=topuv); piece('cap',420,'cap'); piece('locks',9e9,'hair'); PIECES[-1]['t']=np.concatenate(LK); piece('tail',9e9,'tail')
+for n_,o in O.items():
+    if o.get('tile'): piece(n_,9e9,o['tile'])
+    elif n_.startswith(('trim','belt','cufftrim','neck','flowerpearl')): piece(n_,9e9,'pearl',gloss=.5)
+    elif n_=='pendant': piece(n_,9e9,'gold',gloss=.5)
+    elif n_.startswith('flower'): piece(n_,9e9,n_)
+# ---- the picture
+S_=bpy.context.scene; S_.render.engine='CYCLES'; S_.cycles.device='CPU'; S_.cycles.samples=4; S_.render.bake.use_pass_direct=S_.render.bake.use_pass_indirect=False; S_.render.bake.use_pass_color=True
+def bake(o,size,shift=0):
+    me=o.data
+    if shift:      # a second set of places to paint into; her own skin picture is still read from the first
+        l=me.uv_layers[0].data; q=np.empty(len(l)*2,np.float32); l.foreach_get('uv',q); q[::2]-=shift; l2=me.uv_layers.new(name='bk'); l2.data.foreach_set('uv',q); me.uv_layers[0].active_render=True; me.uv_layers.active=l2
+    im=bpy.data.images.new('bake',size,size,float_buffer=True); im.colorspace_settings.name='Non-Color'
+    for m in me.materials: t=m.node_tree.nodes.new('ShaderNodeTexImage'); t.image=im; m.node_tree.nodes.active=t; b=[n for n in m.node_tree.nodes if n.type=='BSDF_PRINCIPLED'][0].inputs; b['Subsurface Weight'].default_value=0; b['Coat Weight'].default_value=0; b['Metallic'].default_value=0
+    for q in bpy.context.selected_objects: q.select_set(False)
+    o.select_set(True); bpy.context.view_layer.objects.active=o; bpy.ops.object.bake(type='DIFFUSE',margin=12); a=np.empty(size*size*4,np.float32); im.pixels.foreach_get(a); return a.reshape(size,size,4)[::-1,:,:3]
+hs_=PIECES[0]['uv'][...,0].min()//1; hd_=bake(O['head'],1024,hs_); ey_=bake(O['eyes'],512); print('baked',round(time.time()-T0_,1))
+W_=1024; A_=np.zeros((W_,W_,3)); BOX={}
+def fit(a,w,h): a=np.clip(srgb(np.clip(a,0,1)),0,1); return np.asarray(Image.fromarray((a*255).astype('uint8')).resize((w,h),Image.LANCZOS))/255.
+def putt(name,a,x,y,w,h,pad=3): A_[y:y+h,x:x+w]=fit(np.pad(a,((0,0),(0,0),(0,0))),w,h); BOX[name]=(x+pad,y+pad,w-2*pad,h-2*pad)
+putt('head',hd_,0,0,640,640,0); lin=ht[::-1] if 0 else ht; putt('hair',lin,640,0,128,640); putt('tail',tex,768,0,256,640); putt('eyes',ey_,0,640,384,384,0)
+for i,k in enumerate(('petal0','petal1','fin')): putt(k,TILE[k],384+128*i,640,128,128)
+aa,zz_=np.meshgrid(np.linspace(0,math.pi,64),np.linspace(1.25,.98,64)); fo=np.sin(zz_*95+aa*7+.6*np.sin(aa*3))*.5+.5; tn=sm(1.05,1.25,zz_)[...,None]; putt('silk',(C0*(1-tn)+C1*tn)*(.72+.38*fo[...,None]),768,640,128,128)
+hv=PIECES[0]; nk_=hv['uv'].reshape(-1,2)[(hv['v'][hv['f'].ravel()][:,2]<1.36)]; px=((nk_-[hs_,0])*1024).astype(int).clip(0,1023); sk_=hd_[1023-px[:,1],px[:,0]]; sk_=sk_[sk_.sum(1)>.2]; skin=np.median(sk_,0); print('skin',skin,'spread',hd_[1023-px[:,1],px[:,0]].std(0))
+SW=dict(skin=skin,mouth=(.10,.018,.02),brow=c_['brow'],lash=(.014,.008,.009),cap=np.array(c_['hair'][0])*.5+np.array(c_['hair'][1])*.5,teeth=(.93,.90,.85),gum=(.62,.22,.20),tongue=(.55,.16,.15),pearl=(.88,.84,.78),gold=(.90,.58,.22),flower0=(.93,.70,.50),flower1=(.98,.90,.78))
+for i,(k,c) in enumerate(SW.items()): putt(k,np.ones((4,4,3))*np.array(c),384+48*(i%6),800+48*(i//6),48,48,20)
+Image.fromarray((A_*255+.5).astype('uint8')).save(OUT+'atlas.png'); Image.fromarray((A_*255+.5).astype('uint8')).save(OUT+'mermaid-copper.webp',quality=88,method=5)
+# ---- join, shade the hollows, bend into her swimming pose
+V_=[];N_=[];U_=[];M_=[[],[],[],[]];RNG=[];TG=[];EX=[];I_=[]; base=0
+for p in PIECES:
+    f=p['f'].ravel(); uv=p['uv'].reshape(-1,2).copy()
+    if p['name']=='head': uv[:,0]-=hs_
+    tile=np.array([p['tile']]*len(f),object)
+    if p['name']=='head':      # the inside of her mouth, closed at rest, is dark
+        hv_=p['v']; TB_=BVHTree.FromPolygons([tuple(q) for q in hv_],[tuple(int(i) for i in q) for q in p['f']]); inn=np.zeros(len(hv_),bool)
+        for i in np.where((np.abs(hv_[:,0])<.045)&(np.abs(hv_[:,2]-1.392)<.024)&(hv_[:,1]<0))[0]: h_=TB_.ray_cast(Vector(hv_[i]+[0,-.0025,0]),Vector((0,-1,0)),.15); inn[i]=h_[0] is not None and hv_[i,1]>-.130
+        dark_=inn[p['f']].sum(1)>=2; tile=np.where(np.repeat(dark_,3),'mouth',tile); uv[np.repeat(dark_,3)]=.5; print('mouth triangles',dark_.sum(),'front y',hv_[np.abs(hv_[:,2]-1.392)<.01][:,1].min())
+    if p['tile']=='teeth': tile=np.where(np.repeat(p['mi'],3)==0,'gum','teeth')
+    if p['tile'] in SW: uv[:]=.5
+    if p['tile'] in TILE: uv[:,1]=1-uv[:,1]
+    bx=np.array([BOX[k] for k in tile],float); U2=np.stack([(bx[:,0]+uv[:,0]*bx[:,2])/W_,(bx[:,1]+(1-uv[:,1])*bx[:,3])/W_],1)
+    key=np.c_[f,np.round(U2*8192)].astype(int); u,first,inv=np.unique(key,axis=0,return_index=True,return_inverse=True); vi=f[first]; v=p['v'][vi]; nm=p['name']
+    tg=np.zeros((len(vi),4)); ax=np.abs(v[:,0])
+    if nm=='body_nomask' or nm.startswith('cuff'): tg[:,0]=np.sign(v[:,0])*np.clip((ax-.13)/.45,0,1)
+    if nm=='head': HV=vi
+    if nm=='locks': LV=vi; tg[:,1]=sm(.40,1.,p['t'][vi])
+    if nm=='tail': tg[:,2]=sm(1.03,.80,v[:,2])
+    if nm.startswith(('fluke','hip')): tg[:,2]=1
+    RNG.append((nm,base,base+len(vi))); V_.append(v);N_.append(p['n'][vi]);U_.append(U2[first]);TG.append(tg);EX.append(np.tile([0,p['eye'],1. if nm.startswith(('fluke','hip')) else 0,p['gloss']],(len(vi),1)).astype(float)); I_.append(inv.ravel()+base); base+=len(vi)
+    for a,m in zip(M_,p['M']): a.append(m[vi])
+V_,N_,U_,TG,EX,I_=[np.concatenate(a) for a in(V_,N_,U_,TG,EX,I_)]; M_=[np.concatenate(a) for a in M_]
+al=BVHTree.FromPolygons([tuple(q) for q in V_],[tuple(int(i) for i in q) for q in I_.reshape(-1,3)]); dirs=[]; 
+for i in range(28): z_=1-2*(i+.5)/28; a=i*2.39996; dirs.append((math.sqrt(1-z_*z_)*math.cos(a),math.sqrt(1-z_*z_)*math.sin(a),z_))
+D_=np.array(dirs); ao=np.ones(len(V_))
+for i in range(len(V_)):
+    c=D_@N_[i]; o_=Vector(V_[i]+N_[i]*.0035); hit=tot=0.
+    for d,w in zip(D_,c):
+        if w<=.05: continue
+        tot+=w; q=al.ray_cast(o_,Vector(d),.13); hit+=w*(1-q[3]/.13)**1.4 if q[0] else 0
+    ao[i]=1-hit/max(tot,1e-6)
+ao=np.where(EX[:,1]>0,.95,ao)
+for nm_,a_,b_ in RNG:
+    if nm_=='head': L__=LIDS['w'][HV]; ao[a_:b_]=np.maximum(ao[a_:b_],.72*L__)
+    if nm_=='gums_upper': ao[a_:b_]=.80
+    if nm_=='tongue': ao[a_:b_]=.45; EX[:,0]=ao; [print('ao',nm_,round(float(ao[a_:b_].mean()),2)) for nm_,a_,b_ in RNG]; print('hollows',round(time.time()-T0_,1),ao.min(),ao.mean())
+def bend(p,vecs,ang,wgt,pv):
+    a=-math.radians(ang)*wgt; c,s=np.cos(a),np.sin(a); rot=lambda q:np.stack([q[:,0],q[:,1]*c-q[:,2]*s,q[:,1]*s+q[:,2]*c],1); return rot(p-pv)+pv,[rot(q) for q in vecs]
+wn=sm(1.295,1.390,V_[:,2]-.55*V_[:,1]); wt_=sm(1.0,1.26,V_[:,2]); TG[:,3]=wn
+if not os.environ.get('STAND'):
+    V_,(N_,*M_)=bend(V_,[N_]+M_,62,wn,np.array([0,.0,1.335])); V_,(N_,*M_)=bend(V_,[N_]+M_,20,wt_,np.array([0,-.01,1.10]))
+for nm_,a_,b_ in RNG:
+    if nm_=='locks': s_=sm(.30,1,PIECES[[p['name'] for p in PIECES].index('locks')]['t'][LV]); q=V_[a_:b_]; q[:,2]-=.17*s_; q[:,1]-=(q[:,1]-.13)*.45*s_*(q[:,1]>.13); q[:,0]*=1-.12*s_      # in the water her hair streams back along her
+V_=V_-np.array([0,0,.95]); print('EYES',V_[np.array([len(PIECES)]) if 0 else np.where(EX[:,1]>0)[0]].mean(0).round(3)); LIM=1.0; print('box',V_.min(0).round(3),V_.max(0).round(3),'offsets',[float(np.abs(m).max().round(4)) for m in M_])
+# order for the headset's vertex cache is left to the order of the pieces
+i8=lambda a:np.round(np.clip(a,-1,1)*127).astype('i1').tobytes(); MS=.06; n_=len(V_); assert n_<65536
+b=np.array([n_,len(I_)],'<u4').tobytes()+np.round(np.clip(np.c_[V_,np.zeros(n_)]/LIM,-1,1)*32767).astype('<i2').tobytes()+np.round(np.clip(U_,0,1)*65535).astype('<u2').tobytes()+i8(np.c_[N_,np.zeros(n_)])+i8(TG)
+for k in range(4): b+=i8(np.c_[M_[k]/MS,EX[:,k]])
+b+=I_.astype('<u2').tobytes(); g=gzip.compress(b,9,mtime=0); open(OUT+'mermaid-copper.dat','wb').write(g); print('GAME corners',n_,'triangles',len(I_)//3,'KB',len(g)//1024,os.path.getsize(OUT+'mermaid-copper.webp')//1024)

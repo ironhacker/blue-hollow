@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { material } from './shaders.js';
 
 // every sculpted file on its way, so the store app can wait for the animals before it begins
-export const loads = { asked: 0, done: 0 }; const track = p => { loads.asked++; const f = () => { loads.done++; }; p.then(f,f); return p; };
+export const loads = { asked: 0, done: 0 }; export const track = p => { loads.asked++; const f = () => { loads.done++; }; p.then(f,f); return p; };
 export const modelGeo = name => track(readGeo(name)), modelMap = (name, color) => track(readMap(name,color));
-async function readGeo(name) {               // quantised: positions, uvs, normals, tags, indices
+export const fileGeo = readGeo;
+async function readGeo(name, extra = []) {               // quantised: positions, uvs, normals, tags, indices
   const res = await fetch(fileURL(`assets/${name}.dat`)); if (!res.ok) throw Error(`${name}: HTTP ${res.status}`);
   const b = await new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(), [n, m] = new Uint32Array(b, 0, 2), g = new THREE.BufferGeometry(); let o = 8;
   const put = (key, T, size) => { g.setAttribute(key, new THREE.BufferAttribute(new T(b, o, n*size), size, true)); o += n*size*T.BYTES_PER_ELEMENT; };
-  put('position', Int16Array, 4); put('uv', Uint16Array, 2); put('normal', Int8Array, 4); put('aTag', Int8Array, 4); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o, m), 1)); return g;
+  put('position', Int16Array, 4); put('uv', Uint16Array, 2); put('normal', Int8Array, 4); put('aTag', Int8Array, 4); for (const k of extra) put(k, Int8Array, 4); g.setIndex(new THREE.BufferAttribute(new Uint16Array(b, o, m), 1)); return g;
 }
 // Quest 2: the same corners with far fewer triangles, for things a long way off (made by tools/dev/models/far-shapes.mjs). One list per piece.
 export const farShapes = name => track(fetch(fileURL(`assets/${name}-far.dat`)).then(res => { if (!res.ok) throw Error(`${name}-far: HTTP ${res.status}`); return new Response(res.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(); }).then(b => {
