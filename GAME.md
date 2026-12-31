@@ -260,6 +260,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 31, 2026 | Hidden caves, Quest 2: a finer table of what can be seen from where (`caves-lite-see.dat`), so about a quarter less is drawn than with the coarse one. Measured in simulation |
 | Dec 31, 2026 | Hidden caves (test site only, now always there): five golden pearls light the captain's lantern, which can then be carried and shines all round; the octopus changes colour when touched and has a place in the book; fish and jellyfish around the ship; the grotto's water glows where a hand stirs it |
 | Dec 31, 2026 | A player saw no mermaid in 23 minutes: they came on time, but under the diver along a fixed road, and were easily missed. Now each crosses in front of you, comes again soon if you never really saw her, and her siren song is a little louder. The timing is unchanged |
 | Dec 31, 2026 | Hidden caves (test site only): the pool that leads down is hidden. It looks like any other pool, with light in its cracks, bubbles, a low note and crabs looking in; a touch opens it, for good |
