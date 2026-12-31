@@ -23,6 +23,8 @@ export const CREATURES = [
   { id: 'anem', name: 'Anemone', fact: 'It looks like a flower, but it is an animal.', hint: 'Reach out and touch one', reach: 2.6 },
   { id: 'red', name: 'Coral mermaid', fact: 'Her hair is the first thing you see in the blue.', hint: 'Listen for a siren song, then look down', reach: 9 },
   { id: 'teal', name: 'Teal mermaid', fact: 'Her tail holds every blue of the sea, from the shallows to the deep.', hint: 'Listen for a siren song, then look down', reach: 9 },
+  { id: 'silver', name: 'Pearl mermaid', fact: 'Her fin is so thin that the light swims straight through it.', hint: 'Listen for a siren song, then look down', reach: 9 },
+  { id: 'koi', name: 'Sunset mermaid', fact: 'She wears the colours of the sky just before the stars come out.', hint: 'Listen for a siren song, then look down', reach: 9 },
 ];
 export const TREASURES = [
   { id: 'torch', pearls: 3, name: 'Torch colours', line: 'Choose the colour of your light' },

@@ -5,14 +5,14 @@ import { modelMap } from './models.js';
 import { faceGeo, faceMaterial, faceUniforms, buildManner } from './faces.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
-const LOOKS = ['red', 'teal'], FILE = { red: 'copper', teal: 'tide' };      // the names in the creature book, and their files. The four older ones without moving faces (koi, red, silver, teal) are still in assets/, unused
+const LOOKS = ['red', 'teal', 'silver', 'koi'], FILE = { red: 'copper', teal: 'tide', silver: 'pearl', koi: 'sunset' };      // the names in the creature book, and their files. The four older ones without moving faces (koi, red, silver, teal) are still in assets/, unused
 export const TRIAL = /[?&]newmermaid\b/.test(location.search) && /(^|\.)github\.io$|^localhost$/.test(location.hostname);      // for looking at them, only on the test site: they come at once, again and again, and when called
 export function buildMermaids(sdf, curve, bubble) {
   // Her road: the swim route, dropped below the diver wherever there is room.
   const n = Math.round(curve.getLength()/4), P = []; for (let i = 0; i < n; i++) { const p = curve.getPointAt(i/n); p.y = Math.min(p.y,-1.8); const y0 = p.y; while (y0-p.y < 1.7) { p.y -= .1; if (sdf.at(p) < 1.15) { p.y += .1; break; } } P.push(p); }
   const Y = P.map(p => p.y); P.forEach((p,i) => { p.y = (Y[(i+n-1)%n]+2*Y[i]+Y[(i+1)%n])/4; sdf.push(p,.95); p.y = Math.min(p.y,-1.5); });
   const road = new THREE.CatmullRomCurve3(P, true, 'centripetal'); road.arcLengthDivisions = 600; const len = road.getLength();
-  const u = { uShow: { value: 0 }, uBeat: { value: 0 }, uMap: { value: null }, ...faceUniforms() }, mesh = new THREE.Mesh(new THREE.BufferGeometry(), faceMaterial(u)), manner = buildManner(u);
+  const u = { uShow: { value: 0 }, uBeat: { value: 0 }, uMap: { value: null }, ...faceUniforms() }, mesh = new THREE.Mesh(new THREE.BufferGeometry(), faceMaterial(u)), manner = buildManner(u, TRIAL);
   mesh.rotation.order = 'YXZ'; mesh.visible = false; mesh.frustumCulled = false;
   const a = V(), b = V(), c = V(), g = V(); let way = null, wayLen = 0, called = false, wait = TRIAL ? 8 : 180+Math.random()*120, trail = 0, s = 0, dir = 1, gone = 0, roll = 0, rollAt = 0, look = TRIAL ? 1 : Math.floor(Math.random()*LOOKS.length), ready = -1, busy = null, fresh = false;
   const nearest = head => { let k = 0, m = 1e9; for (let i = 0; i < n; i++) { const d = P[i].distanceToSquared(head); if (d < m) { m = d; k = i; } } return k/n*len; };

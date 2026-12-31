@@ -13,14 +13,15 @@ P=[((.0830,1.4700),(367.6,339),(653.9,344.7)),((.0265,1.4605),(458.2,364.8),(562
  ((0,1.3842),(501.6,533),None),((.0200,1.3885),(452.9,520.5),(546,523.2)),((0,1.3735),(501.6,561.3),None),((.0200,1.3780),(452.9,546.4),(546,548.5)),((.0320,1.3905),(421.8,515.4),(577,520)),
  ((0,1.3400),(500.5,634.5),None),((.0300,1.3460),(445,614),(555,613)),((.0560,1.3600),(400,579),(603,578)),((.0770,1.3800),(364,540),(637,541)),((.0890,1.4000),(341,500),(662,502)),((.1000,1.4400),(326,440),(686,440))]
 # What differs from one mermaid to the next: the picture and the places marked in it.
-WHO=sys.argv[1] if len(sys.argv)>1 else 'coral'; TIDE=WHO=='tide'; PICTURE='/tmp/mw/'+('front-tide.png' if TIDE else 'front.png')
+WHO=sys.argv[1] if len(sys.argv)>1 else 'coral'; TIDE=WHO!='coral'; NEW2=WHO in('sun','moon'); PICTURE='/tmp/mw/'+({'coral':'front.png'}.get(WHO,f'front-{WHO}.png'))
 if TIDE:      # the same places on the mesh, marked in her own picture
     PX=.00059; MID=(509.5,351.); ROLL=np.radians(1.8); P0=P
     Q=[((379,347),(640,355)),((464,374),(555,377)),((412,330),(604,337)),((390,335),(630,343)),((443,341),(576,349)),((391,357),(628,366)),((413,368),(605,374)),((437,371),(580,375)),
      ((467,447),(546,447)),((485,457),(528,459)),((506,470),None),((421,481),(582,489)),((504,502),None),((462,497),(546,500)),((505,487),None),((462,484),(549,488)),((504,518),None),((462,507),(546,510)),((505,545),None),((462,532),(549,532)),((438,508),(566,513)),
      ((503,609),None),((452,592),(556,591)),((415,564),(592,558)),((375,523),(632,520)),((352,482),(651,482)),((340,420),(663,430))]
+    if NEW2: exec(open('/tmp/mw/marks.py').read())
     P=[(p[0],)+q for p,q in zip(P,Q)]
-LIDSKIN,LIPU,LIPL,LIDC,ROOTS,GLOW=[np.array(q) for q in(((118,74,52),(150,78,62),(165,86,73),(.66,.42,.30),(.085,.06,.055),.50) if TIDE else ((150,98,80),(178,88,72),(196,98,90),(.70,.47,.36),(.44,.20,.11),.60))]
+LIDSKIN,LIPU,LIPL,LIDC,ROOTS,GLOW=[np.array(q) for q in(TONES if NEW2 else ((118,74,52),(150,78,62),(165,86,73),(.66,.42,.30),(.085,.06,.055),.50) if TIDE else ((150,98,80),(178,88,72),(196,98,90),(.70,.47,.36),(.44,.20,.11),.60))]
 SRC=[];TGT=[];IMG=[]
 for (x,z),l,r in P:
     if r is None: SRC.append((x,z)); TGT.append((0,to_m([l])[0,1])); IMG.append(l)
@@ -59,7 +60,11 @@ class Fit:
         return q
 def rims(pic):      # the picture without her eyes and teeth: only the rims of lids and lips are left to paint on
     from PIL import Image,ImageDraw
-    pic=pic.copy(); x_,y_=np.meshgrid(np.arange(1024),np.arange(1024)); un=lambda u,v,z:(330+u/4.384,290+v/4.384) if z==1 else (370+u/4.827,430+(v-438)/4.827)
+    pic=pic.copy(); x_,y_=np.meshgrid(np.arange(1024),np.arange(1024))
+    if WHO=='moon': pic=np.clip(pic*[1.,.965,.91],0,1)      # a warmer skin
+    if WHO=='moon':      # her brows: a clearer arch, a little darker
+        ax=np.abs(x_-511.); up_=(5*np.exp(-((ax-110)/36.)**2)-.5*np.exp(-((ax-42)/24.)**2))*np.exp(-((y_-284.)/26)**4); pic=np.stack([map_coordinates(pic[...,k],[y_+up_,x_],order=1,mode='nearest') for k in range(3)],-1); br=np.clip((.62-pic.mean(2))/.12,0,1)*(np.abs(y_-283)<24)*(ax>24)*(ax<158); br=gaussian_filter(br,.8)[...,None]; pic=pic*(1-br*np.array([.22,.25,.28]))
+    un=lambda u,v,z:(330+u/4.384,290+v/4.384) if z==1 else (370+u/4.827,430+(v-438)/4.827)
     def area(poly,g): M=Image.new('L',(1024,1024),0); ImageDraw.Draw(M).polygon(poly,fill=255); return np.clip(gaussian_filter(np.asarray(M)/255.,g),0,1)
     up=[(160,712),(270,755),(400,782),(520,806),(630,818),(740,812),(850,800),(970,780),(1090,750)]; lo=[(1090,750),(970,840),(850,888),(740,922),(635,935),(520,915),(400,875),(270,800),(160,712)]
     U=[un(a,b-9,2) for a,b in up]; L=[un(a,b+9,2) for a,b in lo]
@@ -69,14 +74,15 @@ def rims(pic):      # the picture without her eyes and teeth: only the rims of l
         U=[(421,480),(431,485.5),(442,490.5),(455,495.5),(470,498.5),(487,500),(504,501.5),(520,500.5),(540,498.5),(560,495.5),(572,491.5),(583,488)]; L=[(583,489),(572,497.5),(560,503.5),(545,511.5),(525,516.5),(505,520),(485,516.5),(465,510.5),(450,502.5),(436,493.5),(421,481)]
         eyes_=[[(379,347),(388,337),(400,331),(420,329),(435,333),(447,343),(455,356),(463,374),(445,371),(430,370),(410,368),(395,361),(385,354)],[(641,354),(632,344),(615,337),(597,335),(580,344),(570,357),(556,377),(575,376),(595,375),(612,373),(626,367),(636,361)]]; lips_=[(421,481),(440,485),(478,482),(505,486),(525,483),(563,491),(583,489),(566,513),(540,535),(505,546),(475,540),(450,523),(435,506)]
         lines=[[(350,300),(375,285),(395,273),(440,281),(484,294),(482,309),(440,299),(395,290)],[(549,313),(552,295),(590,287),(635,280),(655,294),(664,312),(640,295),(600,299)],[(355,330),(385,319),(410,315),(440,323),(462,350),(467,376),(440,372),(395,366),(370,345)],[(667,340),(640,327),(605,321),(575,329),(552,365),(553,380),(590,377),(630,371),(650,352)]]; ends=((421,481,1),(583,489,-1))
+        if NEW2: U,L,eyes_,lips_,lines,ends=RIM
         q=np.stack([x_-MID[0],y_-MID[1]]); c,s=np.cos(ROLL),np.sin(ROLL); u,v=-(q[0]*c+q[1]*s),-q[0]*s+q[1]*c; mx,my=u*c-v*s+MID[0],u*s+v*c+MID[1]      # loose hair crosses her left temple in the picture: that side is taken from the other one
-        w=area([(300,150),(425,150),(425,225),(398,268),(398,316),(352,319),(358,420),(330,430),(300,400)],3.)[...,None]; pic=pic*(1-w)+np.stack([map_coordinates(pic[...,k],[my,mx],order=1,mode='nearest') for k in range(3)],-1)*w
+        if not NEW2: w=area([(300,150),(425,150),(425,225),(398,268),(398,316),(352,319),(358,420),(330,430),(300,400)],3.)[...,None]; pic=pic*(1-w)+np.stack([map_coordinates(pic[...,k],[my,mx],order=1,mode='nearest') for k in range(3)],-1)*w
     xs=[a for a,_ in U]; mid=np.interp(np.arange(1024),xs,[(b+np.interp(a,[q[0] for q in L[::-1]],[q[1] for q in L[::-1]]))/2 for a,b in U]); w=area(U+L,.8)[...,None]
     lip=np.where((y_<mid[None])[...,None],LIPU/255.,LIPL/255.); pic=pic*(1-w)+lip*w
     if TIDE:      # smooth skin round her eyes: the lashes and the soft bags of the picture go, her lashes are made of their own
         zone=np.zeros((1024,1024))
         for q in([(345,318),(372,308),(410,308),(445,318),(470,345),(474,382),(455,398),(400,392),(365,372),(345,345)],[(676,330),(650,318),(610,314),(572,322),(547,350),(543,386),(562,402),(618,398),(658,378),(678,352)]): zone=np.maximum(zone,area(q,3.))
-        good=np.clip(1-area(eyes_[0],4.)*3-area(eyes_[1],4.)*3-zone*1.2,0,1); good[:300]*=np.clip((pic.mean(2)[:300]-.38)/.08,0,1); good[430:]=0; good[:,:350]=0; good[:,668:]=0; fl=np.stack([gaussian_filter(pic[...,k]*good,13) for k in range(3)],-1)/np.maximum(gaussian_filter(good,13),1e-4)[...,None]
+        good=np.clip(1-area(eyes_[0],4.)*3-area(eyes_[1],4.)*3-zone*1.2,0,1); good[:300]*=np.clip((pic.mean(2)[:300]-(DARK if NEW2 else .38))/.08,0,1); good[430:]=0; good[:,:350]=0; good[:,668:]=0; fl=np.stack([gaussian_filter(pic[...,k]*good,13) for k in range(3)],-1)/np.maximum(gaussian_filter(good,13),1e-4)[...,None]
         shade_=1-.16*np.clip(area([(372,330),(400,312),(445,320),(466,352),(440,342),(400,330)],5.)+area([(650,338),(620,317),(575,326),(552,358),(578,348),(618,337)],5.),0,1); zone=zone[...,None]; pic=pic*(1-zone)+fl*shade_[...,None]*zone
     for e in eyes_: w=area(e,1.)[...,None]; pic=pic*(1-w)+LIDSKIN/255.*w
     # the picture's soft shadows beside the nose, under the eyes and round the mouth are lightened: the game has its own light
@@ -89,7 +95,7 @@ def rims(pic):      # the picture without her eyes and teeth: only the rims of l
     bad=np.clip(sum(sm(30,24,d) for d,_ in near)+(lip>.02),0,1); g=(1-bad)*F; fill=np.stack([gaussian_filter(pic[...,c]*g,17) for c in range(3)],-1)/np.maximum(gaussian_filter(g,17),1e-4)[...,None]
     for d,i in near: w=np.clip(sm(32,20,d)*(1-lip)+lip*sm(*((13,2) if TIDE else (26,7)),i)*sm(40,30,d),0,1); w=(gaussian_filter(w,1.5)*.94)[...,None]; pic=pic*(1-w)+fill*w
     if TIDE:      # her lower lip reaches right into the corners
-        for q in([(424,486),(436,493),(446,503),(444,514),(434,507),(425,496)],[(580,494),(569,500),(558,508),(560,519),(571,512),(579,503)]): w=(area(q,2.)*.85)[...,None]; pic=pic*(1-w)+LIPL/255.*1.12*w
+        for q in CORNERS if NEW2 else([(424,486),(436,493),(446,503),(444,514),(434,507),(425,496)],[(580,494),(569,500),(558,508),(560,519),(571,512),(579,503)]): w=(area(q,2.)*.85)[...,None]; pic=pic*(1-w)+LIPL/255.*1.12*w
     return pic
 def lids(uvT,T3,C3,H,W):      # C3: per corner, how far it travels in a blink, 0..1 of the way at that place
     lw=np.zeros((H,W)); lr=np.zeros((H,W))
@@ -98,6 +104,8 @@ def lids(uvT,T3,C3,H,W):      # C3: per corner, how far it travels in a blink, 0
         if abs(d)<1e-9: continue
         gx,gy=np.meshgrid(np.arange(int(X.min())-1,int(X.max())+3),np.arange(int(Y.min())-1,int(Y.max())+3)); w1=((gx-X[0])*(Y[2]-Y[0])-(X[2]-X[0])*(gy-Y[0]))/d; w2=((X[1]-X[0])*(gy-Y[0])-(gx-X[0])*(Y[1]-Y[0]))/d; w0=1-w1-w2; m=(w0>-.3)&(w1>-.3)&(w2>-.3)&(gx>=0)&(gx<W)&(gy>=0)&(gy<H)
         r=np.clip(w0*C3[T3[k,0]]+w1*C3[T3[k,1]]+w2*C3[T3[k,2]],0,1)[m]; j,i=gy[m],gx[m]; new=r>lr[j,i]; j,i,r=j[new],i[new],r[new]; lr[j,i]=r; lw[j,i]=sm(.14,.30,r)
+    if NEW2:      # no jagged edges between the lid's own skin and the skin round it
+        from scipy.ndimage import grey_closing; lr=gaussian_filter(grey_closing(lr,(9,9)),2.5); lw=np.maximum(gaussian_filter(grey_closing(lw,(15,15)),3.),0)
     return lw,lr
 def travel(blink,calm):
     d=np.linalg.norm(blink-calm,axis=1)*(blink[:,2]<calm[:,2])*(calm[:,2]>1.447); q=np.zeros(len(d)); 
@@ -106,7 +114,9 @@ def travel(blink,calm):
     return q
 def hairline(sm_,C):
     def h(p):
-        d=p-C; d=d/np.linalg.norm(d,axis=1)[:,None]; el=np.degrees(np.arcsin(d[:,2])); bk=.5+.5*np.sin(np.arctan2(d[:,1],d[:,0])); ed=90-((41+73*sm(.05,.62,bk)) if TIDE else (48+66*sm(.05,.62,bk))); wob=0; return sm(-9,2.5,el-ed+wob)*.8*sm(.42,.25,bk)*sm(.100,.092,np.abs(p[:,0]))
+        if NEW2: XE,YE=dict(sun=([0,20,45,70,90,110,180],[43,45,60,84,97,108,118]),moon=([0,20,45,70,90,110,180],[48,50,62,84,96,106,118]))[WHO]; EDGE=lambda bk:90-np.interp(np.degrees(np.arccos(np.clip(1-2*bk,-1,1))),XE,YE)
+        else: EDGE=lambda bk:90-((41+73*sm(.05,.62,bk)) if TIDE else (48+66*sm(.05,.62,bk)))
+        d=p-C; d=d/np.linalg.norm(d,axis=1)[:,None]; el=np.degrees(np.arcsin(d[:,2])); bk=.5+.5*np.sin(np.arctan2(d[:,1],d[:,0])); ed=EDGE(bk); wob=0; return sm(-9,2.5,el-ed+wob)*.8*sm(.42,.25,bk)*sm(.100,.092,np.abs(p[:,0]))
     return h
 def shade(uvT,S3,T3,N3,size,pic,C3=None,HL=None):      # her skin picture: every spot of the head's own picture looks up the front picture through the smiling face
     """uvT: (t,3,2) places in the tile 0..1 (v up); S3 smiling verts; T3 tris; N3 vertex normals"""
@@ -125,11 +135,12 @@ def shade(uvT,S3,T3,N3,size,pic,C3=None,HL=None):      # her skin picture: every
     ref=np.array([[430,215],[560,215],[610,240],[400,235],[455,470],[555,470],[420,585],[585,585],[500,600],[460,600],[545,600],[495,650],[440,650],[560,650]],float); ref=topic(rbf(IMG0,TGT0)(ref)) if TIDE else ref; rc=np.array([np.median(pic[int(y)-6:int(y)+7,int(x)-6:int(x)+7].reshape(-1,3),0) for x,y in ref]); tone=np.median(rc[:11],0)
     out=np.tile(tone,(H,W,1)); mix=col*w[:,None]+tone*(1-w[:,None])
     if C3 is not None:      # the part of the upper lid that comes down in a blink: plain lid skin with a dark lash line along its edge
-        lw,lr=lids(uvT,T3,C3,H,W); lw,lr=lw[ok],lr[ok]; lc=LIDC*(1-.16*lr[:,None]); dk=(sm(.82,.94,lr)*sm(.020,.032,np.abs(p[:,0]))*.8 if TIDE else sm(.60,.74,lr)*sm(.044,.058,np.abs(p[:,0])))[:,None]; lc=lc*(1-dk)+np.array([.13,.075,.06])*dk; mix=mix*(1-lw[:,None])+lc*lw[:,None]
+        lw,lr=lids(uvT,T3,C3,H,W); lw,lr=lw[ok],lr[ok]; lc=LIDC*(1-.16*lr[:,None]); dk=(sm(.82,.94,lr)*sm(*((.040,.052) if NEW2 else (.020,.032)),np.abs(p[:,0]))*.8 if TIDE else sm(.60,.74,lr)*sm(.044,.058,np.abs(p[:,0])))[:,None]; lc=lc*(1-dk)+np.array([.13,.075,.06])*dk; mix=mix*(1-lw[:,None])+lc*lw[:,None]
     if HL is not None: hw=HL(p)[:,None]; mix=mix*(1-hw)+ROOTS*hw      # her hair grows out softly at the hairline
     out[ok]=mix; g=lambda q:np.clip(q*.96+.048,0,1); return g(out),g(tone)      # a little lighter: the water darkens her
 FACEPOLY=[(470,182),(500,172),(560,172),(596,184),(640,212),(660,255),(672,300),(678,440),(668,500),(648,535),(612,575),(560,618),(500,642),(445,622),(398,583),(356,528),(340,490),(332,440),(334,380),(340,320),(362,285),(396,262),(432,218)]
 if TIDE: FACEPOLY=[(480,215),(512,208),(545,210),(572,226),(596,252),(618,266),(655,283),(662,300),(664,330),(658,400),(652,440),(640,482),(622,514),(588,550),(552,580),(503,598),(456,582),(420,555),(386,518),(366,482),(357,430),(355,390),(353,335),(354,304),(372,274),(402,262),(425,246),(450,224)]
+if NEW2: FACEPOLY=FACE2
     
 def rest(v,S): return v+(S-v)*(.85*sm(1.445,1.452,v[:,2])*sm(1.52,1.50,v[:,2]))[:,None]
 def ease_mouth(v,S,wide=.55):      # her calm mouth: wide and relaxed instead of drawn together, cheeks as full as when she smiles, corners barely up
@@ -137,7 +148,7 @@ def ease_mouth(v,S,wide=.55):      # her calm mouth: wide and relaxed instead of
     up,lo=[at(0,TGT[np.argmin(np.hypot(SRC[:,0],SRC[:,1]-q))][1]) for q in(1.3935,1.3842)]; c=(up+lo)/2; print('calm lips',up,lo); q=v.copy(); q[:,:2]+=(S-v)[:,:2]*(wide*w)[:,None]
     lip=np.exp(-((v[:,2]-c)/.017)**4)*sm(.062,.040,x)*w; q[:,2]-=(v[:,2]-c)*lip*.26; q[:,2]+=.0035*sm(.022,.052,x)*np.exp(-((v[:,2]-c)/.02)**2)*w; return q
 PUP=.54      # a little wider than the hole in her eye, so its edge is round
-def iris(n,green=((.03,.08,.20),(.13,.38,.66),(.36,.66,.86)) if TIDE else ((.10,.19,.11),(.38,.47,.29),(.50,.46,.24))):      # her green iris, golden round the pupil: n pixels across
+def iris(n,green=IRIS if NEW2 else ((.03,.08,.20),(.13,.38,.66),(.36,.66,.86)) if TIDE else ((.10,.19,.11),(.38,.47,.29),(.50,.46,.24))):      # her green iris, golden round the pupil: n pixels across
     y,x=np.mgrid[0:n,0:n]/(n-1.)*2-1; r=np.hypot(x,y); a=np.arctan2(y,x); f=.5+.5*np.sin(a*37+3*np.sin(a*5)+r*4); g=.5+.5*np.sin(a*83+2*np.sin(a*7)); dk,md,au=[np.array(q) for q in green]
     c=md*(.78+.34*(f*.6+g*.4))[...,None]; w=sm(.74,.50,r)[...,None]*.75; c=c*(1-w)+au*(.8+.4*f)[...,None]*w; w=sm(.72,.97,r)[...,None]; c=c*(1-w)+dk*w; w=sm(PUP+.025,PUP-.015,r)[...,None]; c=c*(1-w)+np.array([.012,.012,.014])*w; return c,sm(1.,.95,r)
 

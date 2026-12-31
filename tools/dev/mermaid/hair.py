@@ -12,7 +12,7 @@ hm=mat('hair',rough=.40,img=image('hairc',np.clip(srgb(ht),0,1)),bump=image('hai
 V=[];F=[];UV=[];LK=[]; cnt=0
 def lock(P,w,th,seed,n=40,k=12,wave=0,turns=2.4,curl=0,cturn=6,start=.42,cs=.25,axis=None,ws=(.30,.75)):
     global cnt
-    if LITE: n,k=max(12,int(n*.34)),(6 if c_['style']=='wavy' else 4)
+    if LITE: n,k=max(12,int(n*.34)),(6 if c_['style']=='wavy' else 5 if c_['style'] in('tail','curls2') else 4)
     t=np.linspace(0,1,n); c=bez(P,t); d=np.gradient(c,axis=0); d/=np.linalg.norm(d,axis=1)[:,None]; o=c-(C+[0,.03,0]); o[:,2]*=np.clip(1-t*1.6,0,1)
     s_=np.cross(d,o); s_/=np.linalg.norm(s_,axis=1)[:,None]; u=np.cross(s_,d)
     if wave: am=wave*sm(*ws,t); ph=t*turns*6.283+seed; c=c+s_*(am*np.sin(ph))[:,None]+u*(am*.7*np.sin(ph+1.3))[:,None]
@@ -22,11 +22,12 @@ def lock(P,w,th,seed,n=40,k=12,wave=0,turns=2.4,curl=0,cturn=6,start=.42,cs=.25,
     for i in range(n):
         for j in range(k+1): a=2*math.pi*j/k; ca,sa=math.cos(a),math.sin(a); q.append(c[i]+s_[i]*ca*w*pr[i]+u[i]*sa*th*pr[i]); UV.append(((.5+.5*ca)*.46+uo,.02+.96*(1-t[i])))
     LK.append(np.repeat(t,k+1)); V.append(np.array(q)); F.extend([tuple(cnt+i for i in g) for g in grid(n,k+1,False)]); cnt+=len(q)
+HE=dict(sun=([0,20,45,70,90,110,180],[43,45,60,84,97,108,118]),moon=([0,20,45,70,90,110,180],[48,50,62,84,96,106,118])).get(WHO)      # how far down from the top of her head the hairline lies, by degrees round from the front
 def cap(front=26):     # scalp colour under the locks, down to the hairline
     v=[]
     for i in range(19):
         for j in range(61):
-            a=math.radians(j*6-90); bk_=.5+.5*math.sin(a); emax=(front+(118-front)*sm(.05,.62,np.array(bk_))) if front else 38+80*sm(0,.45,np.array(bk_)); e=math.radians(90-emax*i/18); v.append(skull([math.cos(a)*math.cos(e),math.sin(a)*math.cos(e),math.sin(e)],.0035))
+            a=math.radians(j*6-90); bk_=.5+.5*math.sin(a); emax=(front+(118-front)*sm(.05,.62,np.array(bk_))) if front else 38+80*sm(0,.45,np.array(bk_)); emax=emax if HE is None else np.interp(abs((j*6+180)%360-180),*HE); e=math.radians(90-emax*i/18); v.append(skull([math.cos(a)*math.cos(e),math.sin(a)*math.cos(e),math.sin(e)],.0035))
     mesh('cap',v,grid(19,61,False),mat('cap',tuple(np.array(c_['hair'][0])*.6+np.array(c_['hair'][1])*.4),.6))
 sph=lambda az,el:np.array([math.cos(math.radians(az))*math.cos(math.radians(el)),math.sin(math.radians(az))*math.cos(math.radians(el)),math.sin(math.radians(el))])
 slerp=lambda a,b,f:(a*(1-f)+b*f)/np.linalg.norm(a*(1-f)+b*f)
@@ -133,6 +134,16 @@ if c_['style']=='straight':      # long and sleek from a middle parting, to her 
                 P+=[a+o*.014+fwd*.4+[0,.014,-l_*.30],a+o*.022+fwd+[0,.024,-l_*.64],a+o*.020+fwd*1.2+[U(-.008,.008),.026,-l_]]; lock(P,w*U(.9,1.15),.0085,U(0,6.28),n=50,wave=.0025,turns=1.0)
         for a0,w in((0,.017),(1,.013)):      # two long strands that frame her face
             lock([skull([s*.03,-.55+.05*a0,.88],.012),skull([s*.36,-.84,.66],.019),skull([s*.74,-.66,.30],.017),skull([s*.95,-.34,-.06],.016),[s*(.128+.006*a0),-.060,1.36],[s*(.124+.010*a0),-.104,1.24],[s*(.112+.012*a0),-.134,1.10],[s*(.118+.012*a0),-.126,.99-.03*a0]],w,.0085,s+a0,n=56,wave=.002,turns=1)
+if c_['style']=='curls2':      # big loose curls, off her face, streaming out behind her
+    cap(35)
+    def edge(b): return 90-np.interp(b,*HE)
+    rows=((21,.0,.021),(20,.24,.024),(18,.48,.025),(15,.72,.025),(9,.94,.024))
+    for r_,(m_,q0,w) in enumerate(rows):
+        for i in range(m_):
+            f=(i+.5+.25*(r_%2))/m_; b=-150+300*f; s=1 if b>=0 else -1; ab=abs(b); top=np.array([0,.35,.94]); d_=slerp(sph(-90+b,min(86,edge(ab)+3)),top/np.linalg.norm(top),q0*.86); d_/=np.linalg.norm(d_); a=skull(d_,.002); o=d_*[1,.55,.85]; o/=np.linalg.norm(o)
+            side=np.sign(d_[0])*min(1,abs(d_[0])*2.2); L=U(.88,1.12)*(.46-.05*(ab/150)); dn=-.10*(1-max(0,d_[2]))-.02; puff=.055+.018*(r_>0)
+            P=[a-o*.004,a+o*puff*.75+[0,.004,.006],a+o*puff*1.15+[side*.020,.050,-.004],a+o*puff*1.1+[side*.052,.125,dn*.35],a+o*puff*.95+[side*.072,.225,dn*.75],a+o*puff*.8+[side*.070,L*.75,dn],a+o*puff*.6+[side*.050+U(-.02,.02),L,dn*1.05]]
+            lock(P,w*U(.85,1.15),.0135,U(0,6.28),n=78,k=12,curl=U(.017,.025),cturn=U(3.6,5.0),start=.55,cs=.12)
 if c_['style']=='curls':     # a full halo of ringlets
     cap(33); g_=2.39996; N=250
     for i in range(N):
@@ -142,6 +153,19 @@ if c_['style']=='curls':     # a full halo of ringlets
         q=skull(v,.004); o=v*[1,1,.55]; o/=np.linalg.norm(o); side=np.array([np.sign(v[0])*.5 if fr_ else 0,.25 if fr_ else 0,0]); L=U(.15,.21)*(0.62 if fr_ else 1)+.05*(zz<.3)
         h_=np.array([o[0],o[1],0]); h_/=np.linalg.norm(h_)+1e-6; P=[q-o*.004,q+o*.040+side*.02,q+o*.066+h_*.012+side*.05+[0,0,-L*.28],q+o*.072+h_*.024+side*.06+[0,0,-L*.62],q+o*.066+h_*.022+side*.06+[0,0,-L]]
         lock(P,U(.0072,.0108),.0062,U(0,6.28),n=60,k=7,curl=U(.009,.0135),cturn=U(3.4,5.2)*(L/.18),start=.3,cs=.18)
+if c_['style']=='tail':      # combed up into a high tail that streams out behind her, pearls round the knot, soft wisps at her temples
+    cap(None); K=np.array([0,.60,.80]); K/=np.linalg.norm(K); kn=skull(K,.030); nb,nt=97,8; t=np.linspace(0,1,nt); v=[]; j_=np.arange(nb)
+    for j in range(nb):
+        a=360*j/(nb-1)-90; bk_=.5+.5*math.sin(math.radians(a)); st0=sph(a,90-np.interp(abs((a+90+180)%360-180),*HE)-1); tu=.5+.5*math.cos(2*math.pi*j/8); ring=kn+np.array([.020*math.cos(math.radians(a)),.0,.020*math.sin(math.radians(a))*-1])
+        for q in t: b=skull(slerp(st0,K,min(q,.90)),.003+(.012+.009*tu)*math.sin(math.pi*min(1,.12+q*.88))**.8); v.append(b if q<.95 else ring)
+        UV.extend([(.06+.88*abs((j/8)%2-1),.02+.96*(1-.4*q)) for q in t])
+    V.append(np.array(v)); LK.append(np.zeros(nb*nt)); F.extend([tuple(cnt+i for i in g) for g in grid(nb,nt,False)]); cnt+=nb*nt
+    for i in range(24):
+        a=i*2.4; r=.030*math.sqrt((i+.5)/24); d0=np.array([math.cos(a),0,math.sin(a)]); L=U(.44,.60); sp=1.7+.7*(i%3)/2
+        P=[kn+d0*r*.4,kn+d0*r*.9+[0,.040,.022],kn+d0*r*1.5+[0,.100,.022],kn+d0*r*sp+[0,.20,-.016],kn+d0*r*(sp+.5)+[.010,.31,-.050],kn+d0*r*(sp+.4)+[.022,.42,-.060],kn+d0*r*(sp-.3)+[.016+U(-.02,.02),L+.02,-.045]]; lock(P,U(.020,.027),.012,U(0,6.28),n=62,k=12,wave=.017,turns=2.3,ws=(.2,.6))
+    for s in(1,-1):      # soft wisps that lift away from her temples and slip back past her ears
+        for a0,w in((0,.0085),(1,.0070),(2,.0055)): lock([skull([s*(.50+.12*a0),-.60,.62],.004),skull([s*(.72+.06*a0),-.62,.42],.017),skull([s*(.90+.02*a0),-.44,.16],.015),[s*(.127+.002*a0),-.055+.012*a0,1.470],[s*(.132+.003*a0),-.020+.015*a0,1.432+.006*a0],[s*(.136+.004*a0),.045+.015*a0,1.408+.010*a0],[s*(.141+.005*a0),.125,1.402+.012*a0],[s*(.140+.008*a0),.205+.02*a0,1.412+.014*a0]],w,.005,s+1.5+a0,n=68,k=12,wave=.006,turns=1.6,start=.5,ws=(.45,.85))
+    ring_=[kn+np.array([.033*math.cos(a),.012,.031*math.sin(a)]) for a in np.linspace(0,2*math.pi,16,endpoint=False)]; PEARLS=[(q,.0075) for q in ring_]
 if c_['style']=='pony':      # combed up into a high tail, soft fringe to one side, a loose wisp at each temple
     cap(None); K=np.array([0,.60,.80]); K/=np.linalg.norm(K); kn=skull(K,.030)
     for layer,(nl,lift,w) in enumerate(((44,.004,.0150),(36,.009,.0125))):

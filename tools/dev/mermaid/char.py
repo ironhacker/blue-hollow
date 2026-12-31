@@ -7,10 +7,10 @@ CH=dict(
    hair=((.062,.013,.006),(.37,.082,.026),(.82,.33,.13)),brow=(.27,.095,.04),style=os.environ.get('HAIR','wavy')),
  tide=dict(jaw=.075,chin=-.001,chinw=-.10,long=-.002,nose=.30,tip=.004,lips=.34,mouth=.22,eye=.20,tilt=.04,round=.0,skin=(1.08,.735,.555),lip=(.02,.36,.27),blush=.70,freck=.0,hue=.53,esat=.95,eval=1.12,iris=.93,browh=.46,
    hair=((.006,.004,.004),(.036,.024,.021),(.20,.135,.11)),brow=(.040,.022,.016),style='sleek'),
- sun=dict(jaw=-.02,chin=-.003,long=-.012,nose=.16,tip=.004,lips=.10,mouth=.02,eye=.22,tilt=.0,round=.05,skin=(.62,.365,.255),lip=(.02,.38,.30),blush=.7,freck=.0,hue=.035,esat=.95,eval=.92,
-   hair=((.007,.004,.004),(.038,.019,.014),(.22,.105,.060)),brow=(.012,.008,.008),style='curls'),
- moon=dict(jaw=.15,chin=.005,long=.010,nose=.42,tip=.003,lips=.46,mouth=.02,eye=.17,tilt=.16,round=-.03,skin=(1.02,.80,.66),lip=(.05,.45,.28),blush=.8,freck=.0,hue=.70,esat=.8,
-   hair=((.018,.05,.085),(.10,.27,.36),(.62,.86,.86)),brow=(.045,.075,.10),style='pony'))[WHO]
+ sun=dict(jaw=.075,chin=-.001,chinw=-.10,long=-.002,nose=.12,tip=.004,lips=.20,mouth=.22,eye=.20,tilt=.04,round=.0,iris=.93,browh=.46,skin=(.62,.365,.255),lip=(.02,.38,.30),blush=.7,freck=.0,hue=.035,esat=.95,eval=.92,
+   hair=((.016,.008,.006),(.080,.040,.026),(.29,.150,.088)),brow=(.012,.008,.008),style='curls2'),
+ moon=dict(jaw=.075,chin=-.001,chinw=-.10,long=-.002,nose=.36,tip=.004,lips=.34,mouth=.22,eye=.20,tilt=.04,round=.0,iris=.93,browh=.46,skin=(1.02,.80,.66),lip=(.05,.45,.28),blush=.8,freck=.0,hue=.70,esat=.8,
+   hair=((.22,.125,.050),(.60,.41,.19),(1.0,.86,.56)),brow=(.20,.12,.06),style='tail'))[WHO]
 rng=np.random.default_rng(7); LITE=WHAT==['export']; TILE={}
 bpy.ops.wm.read_factory_settings(use_empty=True)
 with bpy.data.libraries.load('/tmp/mw/base3.blend') as (a,b): b.objects=a.objects
@@ -96,7 +96,7 @@ bm=bmesh.new(); bm.from_mesh(O['body_nomask'].data); ed_=[e for e in bm.edges if
 for q in [q for q in bmesh.ops.extrude_edge_only(bm,edges=ed_)['geom'] if isinstance(q,bmesh.types.BMVert)]: q.co=q.co+Vector((0,0,.034 if LITE else .010)); n_=hb.find_nearest(q.co); q.co=n_[0]-n_[1]*(.011 if LITE else .0005)
 bm.normal_update(); bm.to_mesh(O['body_nomask'].data); bm.free()
 exec(open('/tmp/mw/hair.py').read()); exec(open('/tmp/mw/outfit.py').read().replace('NA=241','NA=241\nif LITE: exec(open("/tmp/mw/coarse.py").read())'))
-if WHO in('coral','tide'): exec(open('/tmp/mw/tail.py').read().replace('n,k=90,48','n,k=(24,14) if LITE else (90,48)'))
+if 1: exec(open('/tmp/mw/tail.py').read().replace('n,k=90,48','n,k=(24,14) if LITE else (90,48)'))
 bpy.context.view_layer.update()
 print({n_:sum(len(q.vertices)-2 for q in o.data.polygons) for n_,o in O.items()})
 exec(open('/tmp/mw/export.py' if LITE else '/tmp/mw/act.py').read())
