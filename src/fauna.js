@@ -1,6 +1,6 @@
 import { animal, modelGeo, modelMap } from './models.js';
 import * as THREE from 'three';
-import { rng } from './world.js';
+import { rng, CAVES } from './world.js';
 import { material } from './shaders.js';
 import { merge } from './scenery.js';
 
@@ -24,6 +24,8 @@ const SCHOOLS = [ // centre, count, spread, orbit, size, colour A, colour B, spe
   [[72,-44,16], 34, 1.5, 5, .40, [1,.86,.25], [1,1,.96], .8, 'idol'], [[72,-48,30], 40, 1.5, 5.5, .2, [1,.45,.25], [1,.85,.65], .9, 'reef'],
   [[34,-31,66], 130, 3.0, 11, .30, [.45,.65,.85], [.95,1,1], 1.7, 'silver'], [[26,-36,74], 40, 1.8, 7, .34, [.08,.26,.95], [1,.86,.12], 1.0, 'tang'], [[42,-35,62], 26, 1.6, 6, .40, [1,.86,.25], [1,1,.96], .8, 'idol'], [[30,-27,82], 90, 3.2, 10, .34, [.4,.55,.7], [.85,.95,1], 1.9, 'silver'],
   [[33,-9,90], 44, 1.6, 7, .32, [1,.82,.15], [1,.98,.88], .9, 'butterfly'], [[36,-5,92], 34, 1.5, 7, .32, [.08,.28,1], [1,.86,.12], 1.0, 'tang'], [[29,-12,89], 24, 1.6, 7, .46, [.12,.78,.74], [1,.52,.66], .8, 'parrot'], [[32,-3.5,89], 90, 1.8, 8, .16, [.45,.75,.95], [.95,1,1], 1.3, 'silver'],
+  // the hidden caves: a silver cloud round the lost ship's mast, and two small families over her decks
+  ...(CAVES ? [[[-8,-33,67], 80, 2.0, 8.5, .22, [.5,.75,1], [1,.95,.8], 1.1, 'silver'], [[-9,-35,76], 14, 1.0, 4, .40, [1,.86,.25], [1,1,.96], .7, 'idol'], [[-8,-36,59], 16, 1.1, 4, .32, [1,.82,.15], [1,.98,.88], .7, 'butterfly']] : []),
 ];
 function fishBody({ h, w, fin, fork, streamer }, sides) {
   const P = [[-.5,.012,.045],[-.40,.03,.07],[-.27,.062,.125],[-.12,.10,.19],[.04,.122,.222],[.18,.122,.215],[.30,.10,.17],[.40,.066,.108],[.47,.03,.05],[.5,.002,.004]].map(([z,a,b]) => [z, a*w, b*(z < -.38 ? 1+(h-1)*.3 : z > .42 ? 1+(h-1)*.35 : h)]);
@@ -104,7 +106,7 @@ export function buildJellies(sdf) {
       vec3 c; if (vT <= 0.) { float rib = .5+.5*cos(a*16.), org = smoothstep(.26,.12,length(vec2(length(vP.xz)-.17, (vP.y-.22)*.8))*(1.+.35*cos(a*4.))); c = vC*(.07 + .75*f*f + .16*rib*smoothstep(.45,.0,vP.y)) + mix(vC,vec3(1.,.8,.9),.5)*org*.35; c += vC*.5*smoothstep(.0,-.08,vP.y); }
       else c = vC*(1.-vT)*(.35 + .35*sin(vT*60. - uTime*3.)*step(.02,vT));
       c += c*torch(vW,V)*.7; gl_FragColor = vec4(c*uGlow*exp(-uFogK*d*.8)*1.1, 1.); }` });
-  for (const [c, n, spread, cols] of [[[84,-46,-30], 26, [14,6,16], [[.15,.8,1],[.9,.3,.9],[.3,1,.8]]], [[72,-36,22], 9, [12,6,12], [[.5,.8,1],[1,.75,.6]]], [[34,-28,74], 7, [12,6,14], [[1,.55,.6],[.6,.7,1]]], [[56,-34,-84], 6, [9,5,9], [[.75,.45,1]]]]) {
+  for (const [c, n, spread, cols] of [[[84,-46,-30], 26, [14,6,16], [[.15,.8,1],[.9,.3,.9],[.3,1,.8]]], [[72,-36,22], 9, [12,6,12], [[.5,.8,1],[1,.75,.6]]], [[34,-28,74], 7, [12,6,14], [[1,.55,.6],[.6,.7,1]]], [[56,-34,-84], 6, [9,5,9], [[.75,.45,1]]], ...(CAVES ? [[[-8,-29,68], 7, [8,3.5,12], [[.35,.75,1],[1,.72,.35]]]] : [])]) {
     const A = [], C = [], S = []; for (let i = 0, t = 0; i < n && t < 400; t++) { const p = V(...c.map((x,k) => x+(r()*2-1)*spread[k])); if (sdf.at(p) < 2.6) continue; const s = .5+r()*r()*1.5; A.push(p.x,p.y,p.z,s); C.push(...cols[r()*cols.length|0]); S.push(r()); i++; }
     const geo = new THREE.InstancedBufferGeometry(); geo.index = body.index; Object.assign(geo.attributes, body.attributes); geo.instanceCount = S.length;
     geo.setAttribute('iA', new THREE.InstancedBufferAttribute(new Float32Array(A),4)); geo.setAttribute('iC', new THREE.InstancedBufferAttribute(new Float32Array(C),3)); geo.setAttribute('iS', new THREE.InstancedBufferAttribute(new Float32Array(S),1));

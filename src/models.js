@@ -24,9 +24,17 @@ export const BUMP = /* glsl */`vec3 bump(sampler2D m, vec3 N, vec3 w, vec2 uv, f
 // The whale, turtles and dolphins. flap: [fin reach, beats, body wave]; unit: metres per 1.0 of stored position.
 const FAR = ['manta','turtle','whale','whaleshark'], cache = {}; let phase = 0;
 export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, mapLite, fishlike, arms, glow }) {
-  const u = { uMap: { value: null }, uNor: { value: null }, uFlap: { value: new THREE.Vector3(...flap) }, uDim: { value: new THREE.Vector4(unit, size, phase++*1.7, alb) }, uShine: { value: shine }, uLamp: { value: glow || 0 } };
+  const u = { uMap: { value: null }, uNor: { value: null }, uFlap: { value: new THREE.Vector3(...flap) }, uDim: { value: new THREE.Vector4(unit, size, phase++*1.7, alb) }, uShine: { value: shine }, uLamp: { value: glow || 0 }, ...(arms && { uBlush: { value: new THREE.Vector4(1,.4,.5,0) }, uWave: { value: 9 } }) };
   const m = new THREE.Mesh(new THREE.BufferGeometry(), material({ side: THREE.DoubleSide, uniforms: u, defines: { ...(!lite && { BUMPY: 1 }), ...(fishlike && { FISHLIKE: 1 }), ...(arms && { ARMS: 1 }), ...(glow && { GLOWS: 1 }) },
-    vertex: /* glsl */`attribute vec4 aTag; uniform vec3 uFlap; uniform vec4 uDim; varying vec3 vW,vN; varying vec2 vUv; void main() { vec3 p = position*uDim.x, n = normal; vUv = uv; float t = uTime*uFlap.y + uDim.z, q = p.z/uDim.y, k = max(0.,.35-q);
+    vertex: /* glsl */`attribute vec4 aTag; uniform vec3 uFlap; uniform vec4 uDim; varying vec3 vW,vN;
+      #ifdef ARMS
+      varying vec3 modelTop;
+      #endif
+      varying vec2 vUv; void main() { vec3 p = position*uDim.x, n = normal; vUv = uv;
+      #ifdef ARMS
+      modelTop = (modelMatrix*vec4(0.,.55*uDim.y,0.,1.)).xyz;
+      #endif
+      float t = uTime*uFlap.y + uDim.z, q = p.z/uDim.y, k = max(0.,.35-q);
       #ifdef ARMS
       // the octopus: each arm curls in its own time, tips trailing; the head breathes. aTag: reach along the arm, its direction, head
       float f = aTag.x, a = aTag.y*2.7 + aTag.z*4.1, h = aTag.w*sin(t*.8); p.y += uDim.y*(f*f*(.09+.09*sin(t - f*2.6 + a)) + .012*h); p.xz += vec2(-aTag.z,aTag.y)*uDim.y*f*f*.11*sin(t*.63 - f*3. + a*1.7); p.xz *= 1.+.025*h;
@@ -41,7 +49,11 @@ export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, ma
       #endif
       #endif
       vN = mat3(modelMatrix)*n; vec4 o = modelMatrix*vec4(p,1.); vW = o.xyz; gl_Position = projectionMatrix*viewMatrix*o; }`,
-    fragment: BUMP + /* glsl */`uniform sampler2D uMap,uNor; uniform vec4 uDim; uniform float uShine,uLamp; varying vec3 vW,vN; varying vec2 vUv; void main() { vec3 N = normalize(vN), V = normalize(cameraPosition-vW);
+    fragment: BUMP + /* glsl */`uniform sampler2D uMap,uNor; uniform vec4 uDim; uniform float uShine,uLamp;
+      #ifdef ARMS
+      varying vec3 modelTop; uniform vec4 uBlush; uniform float uWave;      // a colour that washes over the octopus from the head down when it is touched
+      #endif
+      varying vec3 vW,vN; varying vec2 vUv; void main() { vec3 N = normalize(vN), V = normalize(cameraPosition-vW);
       #ifdef BUMPY
       N = bump(uNor,N,vW,vUv,1.);
       #endif
@@ -50,6 +62,9 @@ export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, ma
       #ifdef GLOWS
       // blue near zero marks lamp light (see pack-ship.py); turquoise spots shine too
       lamp = vec3(1.,.36,.075)*max(alb.r,.2)*smoothstep(.030,.008,alb.b/max(alb.r,.02))*smoothstep(.05,.3,alb.r)*uLamp*(1.+.07*sin(uTime*2.3+uDim.z)+.05*sin(uTime*5.1)) + alb*smoothstep(.06,.25,min(alb.g,alb.b)-alb.r)*uLamp*.5;
+      #endif
+      #ifdef ARMS
+      { float w = uWave - distance(vW,modelTop), on = uBlush.w*smoothstep(0.,.35,w)*(.75+.25*sin(w*14.)); alb = mix(alb,(dot(alb,vec3(.35))+.10)*2.2*uBlush.rgb,on); lamp += uBlush.rgb*on*.16; }
       #endif
       alb = mix(alb,alb*alb,.2)*uDim.w; vec3 S = sunLight(vW,v.a,.06+.70*max(dot(N,uSunDir),0.)), L = v.rgb*(1.15+.75*N.y) + S + torch(vW,N)*2.2;
       vec3 H = normalize(V+uSunDir); gl_FragColor = vec4(finish(applyWater(alb*L + uShine*pow(max(dot(N,H),0.),24.)*(S+v.rgb) + v.rgb*.25*pow(1.-abs(dot(N,V)),4.) + lamp,vW)),1.); }` }));

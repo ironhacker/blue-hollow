@@ -27,10 +27,10 @@ export function buildPool({ lid, sdf, scenery, bubbles, audio, found }) {
   // the bottom that can be felt: the rock as it was before the digging, laid over the lookup, and taken away again
   const { lo, n } = lid.head.box, solid = lid.view(Int8Array,lid.head.solid,n[0]*n[1]*n[2]), dug = new Int8Array(solid.length), each = fn => { let i = 0; for (let z = 0; z < n[2]; z++) for (let y = 0; y < n[1]; y++) for (let x = 0; x < n[0]; x++) fn(sdf.cell(lo[0]+x,lo[1]+y,lo[2]+z),i++); };
   each((c,i) => { dug[i] = sdf.D[c]; });
-  const grown = scenery.children.filter(m => m.userData.key?.endsWith(':lid')).map(m => { const b = m.geometry.attributes.iScl.data; return { m, b, was: b.array.slice(), r: m.userData.cull.r }; });
+  const grown = scenery.children.filter(m => m.userData.key?.endsWith(':lid')).map(m => { const b = m.geometry.attributes.iScl.data; return { m, b, was: b.array.slice() }; });
   const size = k => { for (const { b, was } of grown) { for (let i = 0; i < was.length; i += 14) for (let j = 7; j < 10; j++) b.array[i+j] = was[i+j]*k; b.needsUpdate = true; } };
-  let state = null, age = 0, held = 0, wait = 3, note = 4; const p = new THREE.Vector3(), flat = (a, b) => Math.hypot(a.x-b.x,a.z-b.z), GONE = -1e9;      // GONE: a reach that keeps a thing out of sight
-  function set(open) { if (state === open) return; state = open; age = 0; held = 0; u.uOpen.value = 0; each((c,i) => { sdf.D[c] = open ? dug[i] : solid[i]; }); for (const m of group.children) m.userData.cull.r = open ? GONE : 3; for (const g of grown) g.m.userData.cull.r = open ? GONE : g.r; scenery.userData.lidGone = open; size(open ? 0 : 1); }
+  let state = null, age = 0, held = 0, wait = 3, note = 4; const p = new THREE.Vector3(), flat = (a, b) => Math.hypot(a.x-b.x,a.z-b.z);
+  function set(open) { if (state === open) return; state = open; age = 0; held = 0; u.uOpen.value = 0; each((c,i) => { sdf.D[c] = open ? dug[i] : solid[i]; }); for (const m of group.children) m.userData.cull.gone = open; for (const g of grown) g.m.userData.cull.gone = open; scenery.userData.lidGone = open; size(open ? 0 : 1); }
   function update(dt, head, hands) {
     if (state) return; const d = flat(head,AT), below = head.y < -1.2 && head.y > -5 && d < 2.6;
     if (!age) {

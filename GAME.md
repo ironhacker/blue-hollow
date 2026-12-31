@@ -129,7 +129,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/book.js` | Creature book: the page, the animals, what counts as a meeting |
 | `src/friends.js` | Treasures you can see: trail, dolphin friend, manta ride |
 | `src/pool.js` | The secret pool: its floor, the clues, and how it opens |
-| `src/caves.js` | What stands in the hidden caves: the lost ship, lantern and octopus |
+| `src/caves.js` | What stands in the hidden caves: the lost ship and its octopus, the golden pearls, and the lantern you can carry |
 | `src/app.js`, `assets/manifest.json` | The Quest store app: opening straight into VR, its name and icons |
 | `src/lobby.js` | The begin menu shown in the app while the game loads. Its title letters (Cormorant Garamond, Open Font License) are inside the file |
 | `src/menu.js` | The menu inside the game, for VR |
@@ -180,7 +180,7 @@ Add these to the web address. On the test site nobody has to type them: "New thi
 | `?full` | The full version on a phone, with VR in a cardboard holder where the phone offers it |
 | `?app` | Acts as the Quest store app, for testing. In a headset's browser, press "Preview the app" first, because VR there needs a press |
 | `?preview` | On the test site or a local copy: the free preview's gate and signs, to test selling. foxhollow.games always has them. See below |
-| `?caves` | The hidden caves, unfinished: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
+| `?caves` | On a local copy: the hidden caves. The test site always has them, except at `?preview` and in the Meta test app: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
 | `?caves=pool` | The same, but you begin beside the pool that leads down to them |
 | `?caves=ship` | The same, but you begin in the cavern, with the lost ship ahead |
 | `?newmermaid` | Mermaids come at once, and the right stick (N on a computer) calls one |
@@ -236,7 +236,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
    - Consider a lower price than all 14 pearls, or a short first ride.
    - It must still refuse inside the hidden caves (`noDrift`). Check with `book`, `book-vr` and `caves-view`.
 4. **The hand trail** (7 pearls) is fainter, and its message says it can be switched off. If it still annoys, start with it off: `life.trail` in `src/main.js`.
-5. **Finish the hidden caves**: hide the pool, golden pearls, lantern, octopus, fish. Follow "Start here" in [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md).
+5. **Release the hidden caves**: everything is built and on the test site. Needs a try in the headset and the owner's word. See "Start here" in [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md).
 
 **Ideas for new areas (to discuss; nothing decided)**
 
@@ -244,7 +244,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 - Places that inspire us: the Nā Pali Coast (Kauaʻi) and Kealakekua Bay, by the Captain Cook monument (Hawaiʻi). Names to be confirmed
 - Stay close to the caves, which are the heart of the game. Sea caves could link the two
 
-- **A hidden second cave system** (dug, with its ship in place, only with `?caves`: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)). Among the crabs and tide pools of the Tide Garden, a diver who searches hard enough finds a small tunnel of water in the ground. Going through it leads into a second underwater cave system
+- **A hidden second cave system** (finished and on the test site, not released: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)). Among the crabs and tide pools of the Tide Garden, a diver who searches hard enough finds a small tunnel of water in the ground. Going through it leads into a second underwater cave system
 - The same idea, a secret way through that rewards careful looking, could be used wherever it suits best; some places will be more suitable than others
 
 **To find out**
@@ -258,6 +258,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 31, 2026 | Hidden caves (test site only, now always there): five golden pearls light the captain's lantern, which can then be carried and shines all round; the octopus changes colour when touched and has a place in the book; fish and jellyfish around the ship; the grotto's water glows where a hand stirs it |
 | Dec 31, 2026 | Hidden caves (test site only): the pool that leads down is hidden. It looks like any other pool, with light in its cracks, bubbles, a low note and crabs looking in; a touch opens it, for good |
 | Dec 31, 2026 | Crystals and the temple's stones are solid: the diver slides along them, as along rock. Animals are not, on purpose |
 | Dec 31, 2026 | Crystals have depth: milky inside, clear at the edges, glowing gold from the root, with blunter points. NOT released |
