@@ -57,6 +57,8 @@ The trail and dolphin can be switched off in the book. Everything is saved on th
 
 **Current.** One slow swell crosses the whole reef, so neighbours move in turn (`swell` in `src/shaders.js`). Anemone tentacles also ripple one by one. There are about 70 large anemones; 36 of them were planted near the route so they are easy to reach, and clownfish live in some of these. Stony corals stay still, as real ones do.
 
+**What is solid.** Rock, with its columns and stalactites, the crystals, and the temple's columns, ring, blocks and jars. The eyes stay 40 cm from a crystal or a stone, 75 cm from rock. Coral, plants and glowing life can be swum through, and so can all animals, whales included: players enjoy that, so keep it. Only the diver is stopped; animals follow their own roads. A new temple stone or crystal becomes solid with a line in `temple()` or by itself; check with `solid`.
+
 **The reef** is planted the way real reefs sort themselves, by light, slope and current ([growth forms and depth](https://www.nature.com/scitable/knowledge/library/coral-reefs-15786954), [reef zones](https://livingoceansfoundation.org/education/portal/course/reef-zonation), [sea fans face the current](https://oceanexplorer.noaa.gov/explorations/05deepcorals/background/habitat_differences/media/coral_fans.html)). The rules for brain coral and staghorn are our own general knowledge, not from those pages. Shapes and places follow nature; colours stay magical. In `tools/bake.mjs`, `BED` holds the five kinds of garden:
 
 | Garden | Where | Mostly |
@@ -120,6 +122,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/main.js` | Start-up, detail levels, game loop |
 | `src/player.js` | Swimming, turning, hands |
 | `src/strokes.js` | Swimming with bare hands, on trial |
+| `src/solid.js` | What stops the diver besides rock: crystals and the temple's stones |
 | `src/scenery.js` | Plants, coral, crabs, crystals, temple |
 | `src/fauna.js`, `src/models.js`, `src/mermaids.js`, `src/faces.js` | Animals, how models are loaded and moved, mermaids, and the one whose face moves |
 | `src/shaders.js`, `src/effects.js`, `src/textures.js` | Water, light, surface, dust, patterns |
@@ -140,7 +143,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind. After every bake, also run `tools/dev/models/far-shapes.mjs`: it lightens the rock in the two Quest 2 cave files. Then `tools/dev/see-lite.cjs` (about eight minutes): it works out what can be seen from every 4 m of water, so Quest 2 skips what the rock hides (the caves version still uses the coarser table from the bake). Run it after any change to where scenery, fish or rock is, or how it is split into blocks; until then the game warns in the console and uses the coarser table from the bake. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `seen` (the book adds only what was in view), `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `reset` (starting over never touches what was bought), `detail` (detail drops and comes back), `preview` and `live-site` (selling the game), `touch` (phones), `hands` (the trial of swimming with bare hands). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`.
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `seen` (the book adds only what was in view), `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu and the running notes), `reset` (starting over never touches what was bought), `detail` (detail drops and comes back), `preview` and `live-site` (selling the game), `touch` (phones), `hands` (the trial of swimming with bare hands). For the hidden caves: `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`. After any change to crystals, the temple or swimming: `solid` and `solid lite` (what is drawn is what stops you, nowhere is cut off, nobody gets stuck).
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -255,6 +258,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 31, 2026 | Crystals and the temple's stones are solid: the diver slides along them, as along rock. Animals are not, on purpose |
 | Dec 31, 2026 | The test site is open: no gate, no code, and a list of new things to try with a button for each (hidden caves, pirate ship, calling a mermaid, testing the buying). foxhollow.games and the Meta app keep their gate. NOT released |
 | Dec 31, 2026 | Released as version oi1u: Reset in the menu inside the game, and nothing else |
 | Dec 31, 2026 | Reset in the menu inside the game, in the browser and in the Meta app: hide the pearls again, or start completely over (pearls, creature book and treasures). What was bought always stays |

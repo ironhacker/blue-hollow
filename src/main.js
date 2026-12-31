@@ -9,6 +9,7 @@ import { buildScenery, POINT_SCALE } from './scenery.js';
 import { buildFish, buildJellies, buildSwimmers } from './fauna.js';
 import { buildShafts, buildDust, buildBubbles, buildPearls, buildBeam, buildVignette } from './effects.js';
 import { Player } from './player.js';
+import { withSolids } from './solid.js';
 import { buildHiddenCaves } from './caves.js';
 import { buildBook, buildSpotter, CREATURES, TREASURES, TORCHES } from './book.js';
 import { buildTrail, buildDolphinFriend, buildRide } from './friends.js';
@@ -63,7 +64,7 @@ async function main() {
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
   const lair = CAVES && buildHiddenCaves(sdf, older); if (lair) scene.add(lair);
   const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); });  const look = makeVisibility(data,cullable,older && !CAVES && !params.has('coarse') && 'cave-lite-see.dat');
-  const player = new Player(renderer, scene, camera, lair ? lair.userData.solid : sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
+  const player = new Player(renderer, scene, camera, withSolids(lair ? lair.userData.solid : sdf, scenery.userData.solids)); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
   const mermaid = buildMermaids(sdf, player.curve, p => bubbles.emit(p,3,.12)); scene.add(mermaid.mesh); mermaid.next();      // the first one comes along with the rest, before the dive
 
   const trail = buildTrail(), friend = buildDolphinFriend(sdf, older), ride = buildRide(older), spotter = buildSpotter({ sdf, swim, fish, jellies, scenery, mermaid }); scene.add(trail.mesh, friend.group, ride.group);
