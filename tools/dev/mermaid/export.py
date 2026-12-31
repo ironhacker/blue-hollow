@@ -15,7 +15,7 @@ def expr(n_,b0,K,ex,even,HP=None):
             h0,h1=[T0.ray_cast(Vector((q[0],-.4,q[2])),Vector((0,1,0)))[0] for q in(q0[i],p[i])]
             if h0 and h1: p[i,1]+=h1[1]-h0[1]
     return p
-CALM=dict(calm=.58,browL=.22,blink=.07); SM=os.environ.get('SMILE','teeth'); SMILES=dict(small=dict(calm=.66,happy=.32,browL=.2,blink=.05),wide=dict(calm=.25,happy=.80,browL=.1),teeth=dict(calm=.10,happy=.25,joy=.75,browL=.1))
+CALM=dict(calm=.58,browL=.22,blink=.07); SM=os.environ.get('SMILE','teeth'); SMILES=dict(small=dict(calm=.66,happy=.32,browL=.2,blink=.05),wide=dict(calm=.25,happy=.80,browL=.1),teeth=dict(calm=.05,happy=.15,joy=.90,browL=.1))
 BAND=(.040,.014,-.002,.004,.006); WIDE=dict(wide=.20,teeth=.14); FLAT=dict(wide=.0025,teeth=.002)
 STATES=[('blink',dict(CALM,blink=1.08),0),('smile',SMILES[SM],.5),('still',CALM,0),('awe',dict(awe=.9),.7)]      # her mouth never opens; 'still' is a free slot
 hb0,hk=parts(O['head']); HP={'calm':expr('head',hb0,hk,CALM,0)}; HP.update({s:expr('head',hb0,hk,e,0) for s,e,_ in STATES})
@@ -82,7 +82,7 @@ piece('head',3900,'head',weight=wt,rest=R0,morph=[HP[s]-R0 for s,_,_ in STATES])
 def moved(n_,target,tile,**k):
     b0,K=parts(O[n_])
     if n_=='tongue': b0=b0+[0,.010,-.006]; K={k:v+([0,.004,-.006] if k=='sing' else [0,0,0]) for k,v in K.items()}
-    r=expr(n_,b0,K,CALM,0); piece(n_,target,tile,rest=r,morph=[expr(n_,b0,K,e,ev,HP[s])-r+(np.array([0,-.0055,-.0012]) if n_=='eyelashes' and s=='blink' else 0) for s,e,ev in STATES],**k)
+    r=expr(n_,b0,K,CALM,0); piece(n_,target,tile,rest=r,morph=[expr(n_,b0,K,e,ev,HP[s])-r+(np.array([0,-.0055,-.0012]) if n_=='eyelashes' and s=='blink' else np.array([0,-.0028,.0004]) if n_=='eyelashes' and s=='smile' else 0) for s,e,ev in STATES],**k)
 moved('eyebrows',190,'brow'); moved('eyelashes',230,'lash')
 if SM=='teeth':      # one clean band of white behind the lips, out of sight until she smiles
     TBr=BVHTree.FromPolygons([tuple(q) for q in HP['calm']],HF); TBs=BVHTree.FromPolygons([tuple(q) for q in HP['smile']],HF); xs=np.linspace(-1,1,13); zs=np.linspace(-1,1,4)
@@ -92,7 +92,7 @@ if SM=='teeth':      # one clean band of white behind the lips, out of sight unt
         o=[]
         for z_ in zs:
             for x_ in xs:
-                X=x_*wx; Z=_l0+dz+curve*x_*x_+z_*hz*(1-.35*x_*x_); h_=[T_.ray_cast(Vector((X,-.4,_l0+dz+e)),Vector((0,1,0)))[0] for e in(-.022,.022)]; y_=max(h[1] for h in h_ if h); o.append([X,y_+back+.012*x_*x_,Z])
+                X=x_*wx; Z=_l0+dz+curve*x_*x_+z_*hz*(1-.80*x_**4); h_=[T_.ray_cast(Vector((X,-.4,_l0+dz+e)),Vector((0,1,0)))[0] for e in(-.022,.022)]; y_=max(h[1] for h in h_ if h); o.append([X,y_+back+.012*x_*x_,Z])
         return np.array(o)
     b0=band(TBr,.020,.004,0,.012,0); b1=band(TBs,BAND[0],BAND[1],BAND[2],BAND[3],BAND[4]); bm_=mesh('band',b0,grid(4,13,False),bpy.data.materials['teeth'],uv=[(.5,.5)]*52)
     piece('band',9e9,'teeth',rest=b0,morph=[b0*0,b1-b0]); PIECES[-1]['mi'][:]=1; PIECES[-1]['n'][:]=[0,-1,.1]
@@ -129,7 +129,7 @@ TILE.setdefault('petal1',TILE['petal0'])
 for i,k in enumerate(('petal0','petal1','fin')): putt(k,TILE[k],384+128*i,640,128,128)
 aa,zz_=np.meshgrid(np.linspace(0,math.pi,64),np.linspace(1.25,.98,64)); fo=np.sin(zz_*95+aa*7+.6*np.sin(aa*3))*.5+.5; tn=sm(1.05,1.25,zz_)[...,None]; putt('silk',(C0*(1-tn)+C1*tn)*(.72+.38*fo[...,None]),768,640,128,128)
 hv=PIECES[0]; nk_=hv['uv'].reshape(-1,2)[(hv['v'][hv['f'].ravel()][:,2]<1.36)]; px=((nk_-[hs_,0])*1024).astype(int).clip(0,1023); sk_=hd_[1023-px[:,1],px[:,0]]; sk_=sk_[sk_.sum(1)>.2]; skin=np.median(sk_,0); print('skin',skin,'spread',hd_[1023-px[:,1],px[:,0]].std(0))
-SW=dict(skin=skin,mouth=(.10,.018,.02),brow=c_['brow'],lash=(.014,.008,.009),cap=np.array(c_['hair'][0])*.5+np.array(c_['hair'][1])*.5,teeth=(.93,.90,.85),gum=(.62,.22,.20),tongue=(.55,.16,.15),pearl=(.88,.84,.78),gold=(.90,.58,.22),flower0=(.93,.70,.50),flower1=(.98,.90,.78))
+SW=dict(skin=skin,mouth=(.10,.018,.02),brow=c_['brow'],lash=(.014,.008,.009),cap=np.array(c_['hair'][0])*.5+np.array(c_['hair'][1])*.5,teeth=(1.,.97,.93),gum=(.62,.22,.20),tongue=(.55,.16,.15),pearl=(.88,.84,.78),gold=(.90,.58,.22),flower0=(.93,.70,.50),flower1=(.98,.90,.78))
 for i,(k,c) in enumerate(SW.items()): putt(k,np.ones((4,4,3))*np.array(c),384+48*(i%6),800+48*(i//6),48,48,20)
 Image.fromarray((A_*255+.5).astype('uint8')).save(OUT+'atlas.png'); Image.fromarray((A_*255+.5).astype('uint8')).save(OUT+f'mermaid-{NAME}.webp',quality=88,method=5)
 # ---- join, shade the hollows, bend into her swimming pose
@@ -168,6 +168,7 @@ for i in range(len(V_)):
 ao=np.where(EX[:,1]>0,.95,ao)
 for nm_,a_,b_ in RNG:
     if nm_=='head': L__=LIDS['w'][HV]; ao[a_:b_]=np.maximum(ao[a_:b_],.72*L__)
+    if nm_=='band': ao[a_:b_]=1.
     if nm_=='gums_upper': ao[a_:b_]=.80
     if nm_=='tongue': ao[a_:b_]=.45; EX[:,0]=ao; [print('ao',nm_,round(float(ao[a_:b_].mean()),2)) for nm_,a_,b_ in RNG]; print('hollows',round(time.time()-T0_,1),ao.min(),ao.mean())
 def bend(p,vecs,ang,wgt,pv):

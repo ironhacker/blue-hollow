@@ -1,10 +1,11 @@
 // The new mermaid: a face that really moves. Made in Blender from the Rain character (c) Blender Foundation, studio.blender.org, CC BY; see tools/dev/mermaid/.
-// One mesh and one picture. Expressions are small offsets stored with each corner: mA blink, mB smile, mC is spare on her face (her mouth never opens), mD surprise; on the eyeballs mA looks left, mB looks up and mC draws back under the closing lid.
+// One mesh and one picture. Expressions are small offsets stored with each corner: mA blink, mB smile, mC is spare on her face (she holds her smile, her mouth never opens and closes), mD surprise; on the eyeballs mA looks left, mB looks up and mC draws back under the closing lid.
 // Their fourth numbers: how open a corner is to the light, whether it is an eye, fin, gloss. aTag: arm, loose hair, tail, share in the turning of her head.
 import * as THREE from 'three';
 import { material } from './shaders.js';
 import { track, fileGeo } from './models.js';
 
+const SMILE = 0;      // 0 to 1: how much of her smile she uses. 0 for now, a calm closed mouth, while the owner chooses a smile that looks real
 const V3 = () => new THREE.Vector3();
 export const faceGeo = name => track(fileGeo(name, ['mA','mB','mC','mD']));
 export const faceUniforms = () => ({ uTurn: { value: V3() }, uTrail: { value: V3() }, uGaze: { value: new THREE.Vector2() }, uMood: { value: new THREE.Vector4() } });      // mood: eyelids down, smile, spare, brows up
@@ -45,6 +46,6 @@ export function buildManner(u) {
       const gx = glance ? ax : cares ? C((yaw-turn.y)*2.2,-1,1) : 0, gy = glance ? ay : cares ? C((pitch-turn.x)*2.2,-1,1) : 0, e = 1-Math.exp(-dt*22); gaze.x += (gx-gaze.x)*e; gaze.y += (gy-gaze.y)*e;
       if ((blink -= dt) < 0) { lid += dt; if (lid > .26) { lid = 0; blink = Math.random() < .18 ? .12 : 2+Math.random()*3.5; } } mood.x = lid ? (lid < .09 ? lid/.09 : lid < .13 ? 1 : Math.max(0,1-(lid-.13)/.13)) : 0;
       const ease = (k, to, r) => { mood[k] += (to-mood[k])*(1-Math.exp(-dt*r)); }; brows = Math.max(0,brows-dt);
-      ease('y', cares && far < 9 ? 1 : .1, 1.4); ease('w', brows > 0 ? .6 : .06*Math.sin(t*.6)+.06, 7);
+      ease('y', cares && far < 9 ? SMILE : 0, 1.4); ease('w', brows > 0 ? .6 : .06*Math.sin(t*.6)+.06, 7);
     } };
 }
