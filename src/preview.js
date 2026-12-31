@@ -1,4 +1,4 @@
-// A paid game with a free preview, on foxhollow.games and on the test site (on a local copy only with ?preview): The Sunwell is free, and its two ways out stop at a sign.
+// A paid game with a free preview, on foxhollow.games (on the test site and a local copy only with ?preview; PREVIEW in src/main.js decides): The Sunwell is free, and its two ways out stop at a sign.
 // There are two signs. The website's leads to a payment page and takes a code (src/shop.js); the Meta app's uses Meta's own purchase and says nothing of codes or the website (src/meta.js).
 // Off foxhollow.games no real money moves, and the sign and the start screen say so. An open local copy loads none of this.
 import * as THREE from 'three';

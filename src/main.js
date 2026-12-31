@@ -15,6 +15,7 @@ import { buildTrail, buildDolphinFriend, buildRide } from './friends.js';
 import { APP, openApp, draw, doubled } from './app.js';
 import { buildMenu } from './menu.js';
 import { buildTouch } from './touch.js';
+import { TRY, buildTry } from './try.js';
 import { note as jotDown, tick, keepLog } from './log.js';
 import { NAMES } from './strokes.js';
 import { beats as beatClock } from './clock.js';
@@ -36,10 +37,12 @@ const LEVELS = [
   { fine: 0, lite: 1, far: 36, rays: .15, dust: 120, fov: 1, thin: .55 },       // thin: the share of small corals, grass and fish that is drawn
 ];
 if (LIVE) for (const k of ['pos','look','dark','caves']) params.delete(k);      // no starting beyond the gate
-const PREVIEW = !/^(localhost|127\.0\.0\.1)$/.test(location.hostname) || params.has('preview');      // a paid game with a free preview, everywhere but on a local copy, which is open unless ?preview asks for the gate: see src/preview.js
+// A paid game with a free preview (src/preview.js) everywhere except on the test site and a local copy, which are named here and open to all. Any other address, foxhollow.games first of all, has the gate, whatever is typed after it.
+// On those two, ?preview asks for the gate, to test selling. So does coming back from the payment page, and the installed Meta test app, which opens the test site and is there to test buying.
+const PREVIEW = LIVE || !/^(ironhacker\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname) || params.has('preview') || /^#(code=|back$)/.test(location.hash) || (APP && !params.has('app'));
 const handed = PREVIEW && location.hash.match(/^#code=([\d\s-]{6,20})$/)?.[1]; 
 const back = !!handed || (PREVIEW && location.hash === '#back'); if (back) { history.replaceState(null,'',location.pathname+location.search); if (handed) $('saved').textContent = 'Opening your caves\u2026'; }
-if (PREVIEW && !LIVE) { const p = document.createElement('p'); p.id = 'which'; p.textContent = `Test: ${APP ? 'Meta app' : 'website'} version`; p.style.cssText = 'align-self:start;margin:0 0 14px;padding:6px 16px;border-radius:999px;font-weight:600;'+(APP ? 'background:#7d5cff;color:#fff' : 'background:#ffd48a;color:#2a1a00'); document.querySelector('h1').after(p); }      // two links that look alike
+if (!LIVE && (PREVIEW || TRY)) { const p = document.createElement('p'); p.id = 'which'; p.textContent = PREVIEW ? `Test: ${APP ? 'Meta app' : 'website'} version` : 'Test version: everything is open'; p.style.cssText = 'align-self:start;margin:0 0 14px;padding:6px 16px;border-radius:999px;font-weight:600;'+(APP ? 'background:#7d5cff;color:#fff' : 'background:#ffd48a;color:#2a1a00'); document.querySelector('h1').after(p); }      // two links that look alike
       // back from the payment page; the code leaves the address at once
 const PHONE = !/Quest|OculusBrowser/.test(navigator.userAgent) && (/Android|iPhone|iPad|Mobile/.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1)) && !params.has('full');      // an iPad calls itself a Mac
 const older = /Quest( 2| Pro)?[;)]/.test(navigator.userAgent) || params.has('lite') || PHONE;   // Quest, Quest 2, Quest Pro, and phones
@@ -266,7 +269,9 @@ async function main() {
   if (params.has('pos')) { player.drift = false; player.head.set(...params.get('pos').split(',').map(Number)); [player.yaw,player.pitch] = (params.get('look') || '0,0').split(',').map(Number); if (params.has('dark')) player.torch = false; begin(); }
   if (!lobby) draw(renderer,frame); document.body.classList.add('ready');
 
-  $('swim').onclick = () => { begin(); player.setDrift(false); const spot = gate?.place(); if (spot) { player.head.copy(spot.head); player.vel.set(0,0,0); player.yaw = spot.yaw; player.pitch = 0; } }; $('tour').onclick = () => { if (hidden()) player.on.recentre(); begin(); player.setDrift(true); hud(); };
+  // ?caves=pool: straight to the hidden caves' way in. ?caves=ship: in the cavern, with the ship ahead
+  const start = CAVES && { pool: { head: [18,1.2,93], yaw: .79 }, ship: { head: [2,-39,79], yaw: .75 } }[params.get('caves')]; buildTry();
+  $('swim').onclick = () => { begin(); player.setDrift(false); if (start) { player.head.set(...start.head); player.vel.set(0,0,0); player.yaw = start.yaw; player.pitch = 0; } const spot = gate?.place(); if (spot) { player.head.copy(spot.head); player.vel.set(0,0,0); player.yaw = spot.yaw; player.pitch = 0; } }; $('tour').onclick = () => { if (hidden()) player.on.recentre(); begin(); player.setDrift(true); hud(); };
   const touch = buildTouch({ player, canvas: renderer.domElement, state: () => ({ drift: player.drift, torch: player.torch }), hello: () => tell('Push the round pad to swim. Drag to look'), act(what) { if (what === 'start') { touch.letGo(); showBook(false); document.body.classList.remove('playing'); sound(); tally(); } else player.on[what](); } });
   for (const id of ['swim','tour']) $(id).addEventListener('click',() => touch.greet());
   // Android's Chrome says yes to VR on any phone, meaning a cardboard holder: no way to swim there. So a phone plays by touch, unless the browser says that it is a headset.
@@ -276,7 +281,7 @@ async function main() {
   else { vr.hidden = true; $('novr').hidden = false; }
   const kit = { optionalFeatures: ['local-floor','hand-tracking'] };
   function dive(s) {                                  // begin at the Sunwell, in a VR session
-    jotDown(`version ${window.gameVersion}, ${window.__game?.prepared || lobby ? 'all' : 'not all'} prepared, began in the ${lobby ? 'app' : 'browser'}, ${older ? 'lighter' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); const pool = params.get('caves') === 'pool'; player.head.set(...(pool ? [18,1.2,93] : [0,-7,11])); player.vel.set(0,0,0); player.yaw = pool ? .79 : 0; const spot = gate?.place(); if (spot) { player.head.copy(spot.head); player.yaw = spot.yaw; }      // ?caves=pool: straight to the hidden caves' way in
+    jotDown(`version ${window.gameVersion}, ${window.__game?.prepared || lobby ? 'all' : 'not all'} prepared, began in the ${lobby ? 'app' : 'browser'}, ${older ? 'lighter' : 'full'} version, refresh rate ${s.frameRate ?? 'not given'}, bare hands ${s.enabledFeatures ? s.enabledFeatures.includes('hand-tracking') ? 'allowed' : 'not allowed' : 'unknown'}`); player.setDrift(false); player.head.set(...(start?.head ?? [0,-7,11])); player.vel.set(0,0,0); player.yaw = start?.yaw ?? 0; const spot = gate?.place(); if (spot) { player.head.copy(spot.head); player.yaw = spot.yaw; }
     player.place = true; vrNow = s; begin();
     s.addEventListener('visibilitychange',() => { pause(s.visibilityState !== 'visible'); sound(); }); s.addEventListener('end',() => { vrNow = null; pause(false); document.body.classList.remove('playing'); sound(); showBook(false); showMenu(false); tally(); jotDown('left VR'); keepLog(); gate?.hide(); setTimeout(() => { if (!renderer.xr.isPresenting) renderer.render(scene,camera); },80); });      // a clean picture behind the start page
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
