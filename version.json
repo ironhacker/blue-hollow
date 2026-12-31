@@ -1,5 +1,5 @@
 {
- "news": "Updated Dec 31, 2026: a siren song, and someone new to meet",
+ "news": "Updated Dec 31, 2026: one button for any code, bought or given",
  "files": {
   "src/app.js": "c84d4dcc99",
   "src/audio.js": "2e0286d616",
@@ -19,10 +19,10 @@
   "src/meta.js": "402409d4a4",
   "src/models.js": "5448c049e0",
   "src/player.js": "0a224d3586",
-  "src/preview.js": "8d95b4f312",
+  "src/preview.js": "cd48eff339",
   "src/scenery.js": "d1bd7166ea",
   "src/shaders.js": "2d57d972e3",
-  "src/shop.js": "7a47149bc5",
+  "src/shop.js": "8a229c42f7",
   "src/textures.js": "8fc7b7bfab",
   "src/touch.js": "2e7b943007",
   "src/world.js": "2bf0a42206",

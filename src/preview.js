@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { keepLog } from './log.js';
 import { material } from './shaders.js';
 import { APP } from './app.js';
-import { ask, buildShop, CSS, PRICE } from './shop.js';
+import { ask, buildShop, CSS, HAVE_CODE, PRICE } from './shop.js';
 import { META, buildDesk, owned, price, purchase } from './meta.js';
 
 // The two ways out of The Sunwell: the middle of each, and which way leads out. Chosen to give a good look at what lies beyond.
@@ -22,14 +22,14 @@ const two = (y, a, b) => [{ x: 150, y, w: 335, h: 96, font: 36, ...a },{ x: 515,
 const DONE = { title: 'The full game is yours', lines: ['Swim on whenever you like.','This headset will remember.'], keys: [] };
 const SITE = window.LIVE ? 'live' : 'web';      // the service keeps test codes and passes out of the real game
 const BROWSER = 'Paid once, for the browser. The Meta app is separate.';
-const UP = { y: 330, h: 136 }, HAVE = { id: 'code', x: 150, y: 556, w: 700, h: 96, label: 'Already bought? Enter your code', font: 36 };      // also how a family code gets in
+const UP = { y: 330, h: 136 }, HAVE = { id: 'code', x: 150, y: 556, w: 700, h: 96, label: HAVE_CODE, font: 36 };      // buyers and friends with a free code alike
 const WEB = {
   offer: { ...OFFER, keys: [{ ...buy(PRICE), ...UP, small: BROWSER },HAVE,...two(672,{ id: 'phone', label: 'Use my phone' },{ id: 'close', label: 'Not now' })] },
   screen: { ...OFFER, keys: [{ ...buy(PRICE), ...UP, small: BROWSER },HAVE,...one(672,{ id: 'close', label: 'Not now' })] },      // the same on a phone or computer
   leaving: { title: 'Opening the payment page', lines: ['You will come back to this very spot.'], keys: [] },
   phone: { title: 'Pay on your phone', lines: ['Or on a computer. Go to','','Then enter the code you get, here.'], address: window.LIVE ? 'foxhollow.games/buy' : 'foxhollow.games/unlock/buy?from=test', tag: true, keys: [
     { id: 'code', x: 150, y: 420, w: 700, h: 130, label: 'Enter my code', font: 46, gold: true }, ...one(640,{ id: 'back', label: 'Back' })] },
-  code: pad('Enter your code','Shown when you paid. Lost it? support@foxhollow.games'), wrong: pad('Not that one. Try again'), short: pad('Not quite complete'), busy: { title: 'One moment', lines: ['Checking your code.'], keys: [] },
+  code: pad('Enter your code'), wrong: pad('Not that one. Try again','Lost one you bought? support@foxhollow.games'), short: pad('Not quite complete'), busy: { title: 'One moment', lines: ['Checking your code.'], keys: [] },
   later: { title: 'Please try again later', lines: ['We can\u2019t check codes just now.','Nothing is wrong with yours.'], keys: two(450,{ id: 'code', label: 'Try again' },{ id: 'back', label: 'Back' }) },
   devices: { title: 'A well-travelled code', lines: ['It is right, but has opened five new devices this month.','Please wait a few days, or write to','support@foxhollow.games.'], keys: one(520,{ id: 'back', label: 'Back' }) },
   many: { title: 'Too many tries', lines: ['Please try again a little later.'], keys: one(450,{ id: 'back', label: 'Back' }) }, done: DONE,
