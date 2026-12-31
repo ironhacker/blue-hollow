@@ -238,6 +238,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 31, 2026 | Released to foxhollow.games as version sgbw: the four new mermaids, with their siren song and an occasional wink. The release before it was jjd4 |
 | Dec 31, 2026 | Now and then a mermaid winks at you as she glances |
 | Dec 31, 2026 | A third and a fourth new mermaid: one with pale gold hair and pearls, one with dark curls and a sunset tail. The creature book has 18 animals again |
 | Dec 30, 2026 | The two new mermaids replace the four old ones for everyone, with the siren song; new pictures and names in the creature book, which now has 16 animals; credit for Rain on the start page and the Controls page |
