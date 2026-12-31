@@ -1,6 +1,5 @@
 // The creature book: which animals have been met, and the treasures that pearls unlock.
 // The same picture hangs in the water in VR and lies on the page on a desktop.
-import { TRIAL } from './mermaids.js';
 import * as THREE from 'three';
 import { U } from './shaders.js';
 
@@ -22,10 +21,8 @@ export const CREATURES = [
   { id: 'crab', name: 'Tide pool crab', fact: 'It walks sideways because that is how its knees bend.', hint: 'Lift your head out at the Tide Garden', reach: 4 },
   { id: 'jelly', name: 'Jellyfish', fact: 'It has no brain, no heart and no bones.', hint: 'Turn your torch off in the Living Dark', reach: 8 },
   { id: 'anem', name: 'Anemone', fact: 'It looks like a flower, but it is an animal.', hint: 'Reach out and touch one', reach: 2.6 },
-  { id: 'koi', name: 'Koi mermaid', fact: 'Her tail carries the colours of a garden pond.', hint: 'Listen for singing, then look down', reach: 9 },
-  { id: 'red', name: 'Red mermaid', fact: 'Her hair is the first thing you see in the blue.', hint: TRIAL ? 'Listen for a siren song, then look down' : 'Listen for singing, then look down', reach: 9 },
-  { id: 'silver', name: 'Silver mermaid', fact: 'She shines most where the water is darkest.', hint: 'Listen for singing, then look down', reach: 9 },
-  { id: 'teal', name: 'Teal mermaid', fact: 'She matches the sea so well that she is easy to miss.', hint: TRIAL ? 'Listen for a siren song, then look down' : 'Listen for singing, then look down', reach: 9 },
+  { id: 'red', name: 'Coral mermaid', fact: 'Her hair is the first thing you see in the blue.', hint: 'Listen for a siren song, then look down', reach: 9 },
+  { id: 'teal', name: 'Teal mermaid', fact: 'Her tail holds every blue of the sea, from the shallows to the deep.', hint: 'Listen for a siren song, then look down', reach: 9 },
 ];
 export const TREASURES = [
   { id: 'torch', pearls: 3, name: 'Torch colours', line: 'Choose the colour of your light' },
@@ -89,7 +86,7 @@ export function buildBook(state, { count, use }) {
 export function buildSpotter({ sdf, swim, fish, jellies, scenery, mermaid }) {
   const P = new THREE.Vector3(), D = new THREE.Vector3(), held = {}, find = {}; const list = (id, fn) => (find[id] ??= []).push(fn);
   for (const s of swim.list) list(s.m.userData.model, f => s.m.visible && f(s.m.position));
-  // A school counts by its fish, not by its middle: they circle metres away from it. The same sums as in the shader (src/fauna.js). Only the kinds with a page: the plain 'silver' fish share a name with the silver mermaid.
+  // A school counts by its fish, not by its middle: they circle metres away from it. The same sums as in the shader (src/fauna.js). Only the kinds with a page.
   const shoal = (m, head, reach, f) => { const { c, r } = m.userData.cull; if (!m.visible || c.distanceTo(head) > r+reach) return; const { iA, iB } = m.geometry.attributes, { uSpeed, uTight, uMany } = m.material.uniforms, t = U.uTime.value;
     for (let i = 0; i < m.geometry.instanceCount; i++) { if ((uMany.value-i)/uMany.value*4 < .9) continue; const x = iA.getX(i), z = iA.getZ(i), ph = iB.getX(i), a = t*uSpeed.value/iA.getW(i)+ph, R = iA.getW(i)*(.72+.22*Math.sin(a*2+x))+iB.getZ(i); f(P.set(x+Math.cos(a)*R, iA.getY(i)+iB.getY(i)+Math.sin(a*1.7+z)*1.3*uTight.value+.15*Math.sin(t*.9+ph*50), z+Math.sin(a)*R*.85)); } };
   for (const m of fish.children) if (SCHOOLS.includes(m.userData.school)) list(m.userData.school, (f, head, reach) => shoal(m,head,reach,f));

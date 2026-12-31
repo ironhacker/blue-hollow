@@ -49,7 +49,7 @@ export function buildManner(u) {
     update(dt, mesh, head, beat) { t += dt; dt = Math.min(dt,.05); since += dt; q.copy(mesh.quaternion).invert();
       face.set(0,.31,.72).applyQuaternion(mesh.quaternion).add(mesh.position); const far = face.distanceTo(head); local(head,d);
       if (glance > 0) { if ((glance -= dt) <= 0 || d.z < -.2) { glance = 0; since = 0; choose(mesh); } }
-      else if (d.z > .1 && since > 12 && (glances === 0 ? far < 7 : glances === 1 && far < 3)) { glances++; glance = 1.5+Math.random()*.6; smile = glance+.5; blink = Math.min(blink,.1); }
+      else if (d.z > .1 && since > 12 && (glances === 0 ? far < 5 : glances === 1 && far < 3)) { glances++; glance = 1.5+Math.random()*.6; smile = glance+.5; blink = Math.min(blink,.1); }
       else { local(spot,o); if ((keep -= dt) < 0 || o.z < .25 || o.dot(d) > .95) choose(mesh); }
       const to = glance > 0 ? d : local(spot,o), yaw = Math.atan2(to.x,to.z), pitch = -Math.asin(C(to.y,-1,1)), share = glance > 0 ? .8 : .72;      // her eyes go first, her head does most of the way
       const wy = C(yaw*share,-.8,.8) + .05*Math.sin(t*.5), wx = C(pitch*share,-.5,.34) + .035*Math.sin(beat-1.), wz = -C(yaw,-.8,.8)*.14 + .03*Math.sin(t*.37+1.);

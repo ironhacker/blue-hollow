@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 
 const W = 880, H = 900, INK = '#f2fbff', SOFT = '#a9dbe6', PEARL = '#ffd48a';
+const CREDIT = 'Includes Rain Rig \u00a9 Blender Foundation | studio.blender.org (CC BY 4.0, changed)';
 const HELP = [['Trigger or pinch','Glide where you point'],['Grip and pull','Swim with your arms'],['Left stick','Swim where you look'],['Right stick','Turn, rise and sink'],['Right stick click','Smooth or snap turning'],['A','Drift with the current'],['B','Torch'],['Left stick click','Creature book'],['X','Sound on or off'],['Y','Back to the start']];
 
 // state(): { met, of, sound, snap, code }; use(id) is called for a pressed row. six: leave room for a sixth row, the buyer's own code (website only)
@@ -28,7 +29,7 @@ export function buildMenu({ state, use, six }) {
     x.clearRect(0,0,W,H); box(4,4,W-8,H-8,44,'rgba(3,26,37,.95)','#e8a33d',5); text({ help: 'Controls', code: 'Your code', main: 'Blue Hollow' }[page],52,92,'400 58px Georgia, serif',INK);
     box(W-100,38,60,60,30,'#0b3a4b',SOFT); text('\u00d7',W-70,84,'400 50px system-ui, sans-serif',INK,'center');
     if (page === 'code') { text(spaced(state().code),W/2,290,'600 104px ui-monospace, Menlo, Consolas, monospace',PEARL,'center'); ['Write it down, or take a picture.','It opens the game on your phone, computer','or another headset, and here again if this','browser is ever cleared.'].forEach((s,i) => text(s,W/2,400+i*54,'400 38px system-ui, sans-serif',INK,'center')); text('Find it any time in this menu: My code.',W/2,650,'400 34px system-ui, sans-serif',SOFT,'center'); box(W/2-200,H-181,400,110,55,PEARL); text('Got it',W/2,H-111,'600 44px system-ui, sans-serif','#2a1a00','center'); }
-    else if (page === 'help') { HELP.forEach(([k,does],i) => { const y = 180+i*62; text(k,350,y,'600 34px system-ui, sans-serif',PEARL,'right'); text(does,384,y,'400 34px system-ui, sans-serif',INK); }); box(48,H-106,200,70,35,'#0b3a4b',SOFT); text('Back',148,H-59,'600 34px system-ui, sans-serif',INK,'center'); text(`Version ${window.gameVersion}`,W-52,H-59,'400 28px system-ui, sans-serif',SOFT,'right'); }
+    else if (page === 'help') { HELP.forEach(([k,does],i) => { const y = 176+i*60; text(k,350,y,'600 34px system-ui, sans-serif',PEARL,'right'); text(does,384,y,'400 34px system-ui, sans-serif',INK); }); text(CREDIT,W/2,H-132,'400 20px system-ui, sans-serif',SOFT,'center'); box(48,H-106,200,70,35,'#0b3a4b',SOFT); text('Back',148,H-59,'600 34px system-ui, sans-serif',INK,'center'); text(`Version ${window.gameVersion}`,W-52,H-59,'400 28px system-ui, sans-serif',SOFT,'right'); }
     else rows().forEach(([,name,value],i) => { const y = ROW.y+i*ROW.step; box(ROW.x,y,ROW.w,ROW.h,26,'#0c4256'); text(name,ROW.x+36,y+ROW.h/2+15,'600 42px system-ui, sans-serif',INK); text(value,ROW.x+ROW.w-36,y+ROW.h/2+15,'400 40px system-ui, sans-serif',PEARL,'right'); });
     tex.needsUpdate = true;
   }
