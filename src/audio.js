@@ -43,7 +43,7 @@ export function mermaidMusic(near, side, chord) {
   if (!ac || (!song && near <= 0)) return; const now = ac.currentTime;
   if (!song) { const g = ac.createGain(), f = ac.createBiquadFilter(), p = ac.createStereoPanner(), s = ac.createGain(), d = ac.createDelay(1), b = ac.createGain(); g.gain.value = 0; f.type = 'lowpass'; f.frequency.value = 1300; s.gain.value = .48; d.delayTime.value = .72; b.gain.value = .38; g.connect(f).connect(p).connect(s).connect(wet); p.connect(d).connect(b).connect(d); b.connect(s);
     const air = ac.createBuffer(1,ac.sampleRate*3,ac.sampleRate), a = air.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random()*2-1; song = { g, p, air, voices: null, at: 0, k: 0, low: 0 }; }
-  song.g.gain.setTargetAtTime(near**1.4,now,.5); song.p.pan.setTargetAtTime(side*.7,now,.3); if (near <= .02 && !song.voices) return;
+  song.g.gain.setTargetAtTime(near*1.6,now,.5); song.p.pan.setTargetAtTime(side*.7,now,.3); if (near <= .02 && !song.voices) return;
   if (song.voices && now > song.at+25) song.voices = null; if (near <= .02) return;
   if (!song.voices) { const end = now+21; song.at = now+.1; song.k = song.low = 0; const vib = ac.createOscillator(); vib.frequency.value = 3.6; vib.start(now); vib.stop(end);
     song.voices = [[2,.055,0],[2.006,.040,.02],[4,.008,.05]].map(([m,a,late]) => { const o = ac.createOscillator(), g = ac.createGain(), v = ac.createGain(); o.frequency.value = chord[0]*2*m*LINE[0][1]; v.gain.value = chord[0]*m*.009; vib.connect(v).connect(o.frequency); g.gain.value = 0; o.connect(g).connect(song.g); o.start(now); o.stop(end); return { m, a, late, g, pitch: o.frequency }; });

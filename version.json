@@ -1,8 +1,8 @@
 {
- "news": "Updated Dec 31, 2026",
+ "news": "Updated Dec 31, 2026: someone who used to slip by unseen now swims past in front of you",
  "files": {
   "src/app.js": "c84d4dcc99",
-  "src/audio.js": "dc0de1c2ef",
+  "src/audio.js": "1051a37201",
   "src/book.js": "9e5eaed991",
   "src/cave.js": "c915c3200f",
   "src/caves.js": "4d3e493db0",
@@ -13,9 +13,9 @@
   "src/friends.js": "714695ad8d",
   "src/lobby.js": "13bd03b541",
   "src/log.js": "a3823ca6c6",
-  "src/main.js": "81ac64a15f",
+  "src/main.js": "2b6c3a25ed",
   "src/menu.js": "c0cfa59eb3",
-  "src/mermaids.js": "84d93f99a1",
+  "src/mermaids.js": "df9b56ba7e",
   "src/meta.js": "402409d4a4",
   "src/models.js": "5448c049e0",
   "src/player.js": "2b5dcd47ca",
