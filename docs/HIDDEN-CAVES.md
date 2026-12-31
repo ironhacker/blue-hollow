@@ -10,7 +10,7 @@ Written Dec 27, 2026. Read [GAME.md](../GAME.md) first, then this. **Everything 
 - **Around the ship**: silver fish, two small families of reef fish, and seven jellyfish. The grotto's water lights up where a hand stirs it.
 - **The slide's way out** at Ocean's Edge stays visible, with a stream of bubbles. Its current is stronger than a diver, so it is no way in.
 - Saved in `life` (`src/main.js`): `pool`, `gold`, `lantern`, `carry`, `octopus`. The released game keeps them if it finds them. *Start completely over* clears them.
-- Checks: `pool`, `treasure`, `caves`, `caves-view`, `ship`, `animals caves`, each also with `lite`.
+- Checks: `pool`, `treasure`, `caves`, `caves-view`, `ship`, each also with `lite`, and `animals caves`.
 - Quest 2 has a finer table of what can be seen from where, `caves-lite-see.dat`. **After any change to the planting run `see-lite.cjs caves`** (about 15 minutes), or the game falls back to the coarse one.
 
 ## Where it stands
@@ -73,7 +73,7 @@ That is 240, leaving 80 for two do-overs. Broken planks, sand and coral can hide
 - Inside, the drift and the manta refuse to start, new mermaids do not come, and the dolphin friend waits outside.
 - The slide's current is `SLIDE` in `src/player.js`: speed 3.6 m/s, easing in and out over 5 m. The ride takes about 25 seconds.
 - The grotto has its own water surface, in `src/cave.js`, which reflects the glow-worms.
-- Checks: `tools/dev/caves.cjs` (add `lite`) swims through, back, and down the slide, and looks for leaks; `tools/dev/caves-view.cjs` checks nothing in view is skipped.
+- Checks: `pool`, `treasure`, `caves`, `caves-view`, `ship`, each also with `lite`, and `animals caves`.
 
 Measured: 1 MB more to download (15.4 MB instead of 14.4). The caves draw less than the Tide Garden does. The squeeze is about 28 m long and takes 11 to 13 seconds.
 
