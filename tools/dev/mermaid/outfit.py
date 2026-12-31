@@ -1,7 +1,7 @@
 exec(open('/tmp/mw/common_sheet.py').read().replace(',m=fin)',',m=None)').replace('m,colr','m or fin,colr')); fin=mat('fin',rough=.32,coat=.3,attr='c',alpha=.99)
 exec(open('/tmp/mw/common2.py').read()); pearl=mat('pearl',(.88,.84,.78),.18,coat=1,sss=.2); gold=mat('gold',(.90,.58,.22),.26,metal=1); NA=241
 # neckline height by angle round the body (0 front)
-line={'tide':lambda a:1.236+.030*math.sin(a),'coral':lambda a:1.232+.012*math.cos(2*a),'sun':lambda a:1.232+.034*math.sin(a),'moon':lambda a:1.240+.004*math.cos(2*a)}[WHO]
+line={'tide':lambda a:1.232+.012*math.cos(2*a),'coral':lambda a:1.232+.012*math.cos(2*a),'sun':lambda a:1.232+.034*math.sin(a),'moon':lambda a:1.240+.004*math.cos(2*a)}[WHO]
 o=O['top']; keep(o,lambda c:c.z>.985 and c.z<line(math.atan2(c.x,-c.y))); p=get(o.data.vertices); a=np.arctan2(p[:,0],-p[:,1]); z=p[:,2]
 sl={'tide':(150,0),'coral':(95,7),'sun':(150,-26*0-9),'moon':(0,34)}[WHO]; fold=np.sin(z*sl[0]+a*sl[1]+.6*np.sin(a*3)*(WHO!='moon')+(p[:,0]*120 if WHO in('sun','tide') else 0))*.5+.5; nn=np.empty(len(p)*3,np.float32); o.data.vertices.foreach_get('normal',nn); put(o.data.vertices,p+nn.reshape(-1,3)*((fold-.5)*.0035)[:,None])
 C0,C1,P0,P1,P2,P3=[np.array(q) for q in {'tide':((.60,.50,.38),(.93,.86,.74),(.02,.20,.26),(.10,.55,.58),(.78,.66,.50),(1.,.95,.86)),'coral':((.42,.075,.055),(.60,.13,.09),(.52,.085,.065),(.93,.32,.23),(.60,.11,.085),(1.,.42,.31)),'sun':((.62,.17,.02),(.95,.48,.06),(.75,.24,.03),(1.,.62,.16),(.02,.22,.24),(.12,.55,.52)),'moon':((.20,.12,.34),(.50,.38,.66),(.34,.24,.52),(.82,.74,.92),(.58,.48,.74),(.96,.93,.97))}[WHO]]
@@ -32,21 +32,40 @@ if WHO=='coral':      # overlapping coral petals from her waist up to a high col
             k_=(2*u-1)*(1-.55*w**2.2); a=a0+k_*.46; z=1.306+.012*math.cos(a)*-1+.040*w*(1-.16*abs(k_)); dv=np.array([math.sin(a),-math.cos(a),0]); c=np.array([0,.012,1.318]); q=nb.ray_cast(Vector(c+dv*.12),Vector(-dv)); r=np.linalg.norm(np.array(q[0])-c) if q[0] else .05; return np.array([0,.012,z])+dv*(min(r,.066)+.005+.010*w+.003*(i%2))
         sheet(f'pt{i}',col_,17,16,lambda u,w:(*np.clip(mixc(P2,P3,w**1.2)*(.78+.26*(.5+.5*math.cos((2*u-1)*math.pi*7)))+abs(2*u-1)**6*.14,0,1),1))
     B=B0
-if WHO=='tide':      # wrapped ivory silk rising to one shoulder, a turquoise sash of leaves, gold beads
-    B0=B; B=bvh(['top']); ln=line
-    def around(a,z_,lift):
-        zq=min(z_,ln(a)-.006); dv=np.array([math.sin(a),-math.cos(a),0]); q=B.ray_cast(Vector(np.array([0,-.02,zq])+dv*.6),Vector(-dv)); r=np.linalg.norm(np.array(q[0])-[0,-.02,zq]) if q[0] else .12; return np.array([0,-.02,z_])+dv*(r+lift)
-    TB=bvh(['top','body_nomask'])
-    for i in range(12): a_=2*math.pi*i/12; petal(f'pb{i}',a_,.34,ln(a_)-.012-.010*math.cos(2*a_),.070,.010,.16,(P0,P1),.007)
-    for off,r in((.004,.0046),(-.010,.0028)): balls(f'trim{off}',[q for q in [around(a,ln(a)+off,.0125) for a in np.linspace(-math.pi,math.pi,170 if off>0 else 220,endpoint=False)] if TB.find_nearest(Vector(q))[3]<.0165],r,gold)
-    bp=get(O['body_nomask'].data.vertices); cx=[]
-    for xa in(.165,.215): w_=np.abs(bp[:,0]+xa)<.012; cx.append(bp[w_].mean(0))      # a gold bangle high on the bare arm
-    for g in(-1,1):
-        m_=np.array([g*-1,1,1]); c0=cx[0]*m_; d_=(cx[1]-cx[0])*m_; d_/=np.linalg.norm(d_); e1=np.cross(d_,[0,1,0]); e1/=np.linalg.norm(e1); e2=np.cross(d_,e1)
-        def ring(a,s_,lift): dv=e1*math.cos(a)+e2*math.sin(a); c=c0+d_*s_; q=B0.ray_cast(Vector(c),Vector(dv)); return c+dv*((min(q[3],.062) if q[0] else .045)+lift)
-        for k_ in range(3 if g<0 else 0): balls(f'cufftrim{g}{k_}',[ring(a,.030+.009*k_,.003) for a in np.linspace(0,2*math.pi,44,endpoint=False)],.0036 if k_!=1 else .0048,gold)
-    B=B0
-    for k_,(z_,dp,r) in enumerate(((1.300,.028,.0040),(1.288,.046,.0032))): nk=[onto((.058+.009*k_)*math.sin(a),z_-dp*math.cos(a)) for a in np.linspace(-1.4,1.4,33+8*k_)]; balls(f'neck{k_}',[q for q in nk if q is not None],r,gold if k_ else pearl)
+if WHO=='tide':      # wrapped ivory cloth from her waist up, crossed over her chest and tied round her neck; turquoise leaves, gold beads, a gold band on one arm
+    B0=B; IV0,IV1=np.array([.62,.54,.43]),np.array([.95,.90,.80])
+    cloth=lambda u,w:(*np.clip((IV0+(IV1-IV0)*(.5+.5*math.sin(u*19+1.4*math.sin(w*5)))**.7)*(.90+.10*math.sin(u*47))*(1-.35*abs(2*u-1)**8),0,1),1)
+    hw=lambda z:np.interp(z,[1.215,1.24,1.27,1.29],[.130,.118,.078,.050])
+    def bib(u,w): z=1.215+.065*w; q=B0.ray_cast(Vector(((2*u-1)*hw(z),-.6,z)),Vector((0,1,0))); return np.array(q[0])+np.array(q[1])*.0045
+    sheet('bib',bib,9,7,cloth)
+    BT=bvh(['body_nomask','top','head']); from scipy.ndimage import gaussian_filter as gf_
+    def band(name,g,lift):      # a strip of cloth from one side of her chest, across the middle, up and round to the back of her neck: places as (angle round her, height)
+        K=np.array([(-74,1.180),(-46,1.208),(-16,1.240),(16,1.266),(48,1.289),(86,1.308),(135,1.322),(184,1.326)],float); s=np.linspace(0,1,len(K)); W=np.linspace(0,1,49); pa=np.stack([gf_(np.interp(W,s,K[:,k]),2.,mode='nearest') for k in(0,1)],1); wd=np.interp(W,[0,.3,.6,1],[.034,.031,.021,.017]); U_=np.linspace(-1,1,17); G=np.zeros((49,17,2)); R=np.zeros((49,17))
+        for i_ in range(49):
+            r0=np.interp(pa[i_,1],[1.20,1.27,1.31],[.115,.085,.055]); d=np.gradient(pa,axis=0)[i_]*[math.radians(1)*r0,1]; d/=np.linalg.norm(d)
+            for j_,u_ in enumerate(U_):
+                a=math.radians(pa[i_,0])-d[1]*u_*wd[i_]/r0; z=pa[i_,1]+d[0]*u_*wd[i_]; G[i_,j_]=a,z; dv=np.array([math.sin(a),-math.cos(a),0]); cy=np.interp(z,[1.22,1.30],[-.02,.012]); q=BT.ray_cast(Vector(np.array([0,cy,z])+dv*np.interp(z,[1.24,1.30],[.30,.10])),Vector(-dv)); R[i_,j_]=min(np.linalg.norm(np.array(q[0])-[0,cy,z]) if q[0] else .06,np.interp(z,[1.24,1.30],[.16,.068]))
+        from scipy.ndimage import maximum_filter; R=gf_(maximum_filter(R,(5,5),mode='nearest'),(1.6,1.6),mode='nearest')
+        def fn(u,w): i_=int(round(w*48)); j_=int(round(u*16)); a,z=G[i_,j_]; dv=np.array([g*math.sin(a),-math.cos(a),0]); return np.array([0,np.interp(z,[1.22,1.30],[-.02,.012]),z])+dv*(R[i_,j_]+lift+.004*(1-(2*u-1)**2))
+        sheet(name,fn,17,49,cloth)
+    for g in(1,-1): band(f'pt{g}',g,.0075 if g>0 else .0115)
+    def leafat(name,at,ang,wd,L,lift):      # a turquoise leaf lying flat on her, pointing `ang` round from straight up
+        dx,dz=math.sin(ang),math.cos(ang)
+        def fn(u,w): k_=(2*u-1)*math.sin(math.pi*min(1,.08+.92*w))**.8; x=at[0]+dx*L*w+dz*k_*wd; z=at[1]+dz*L*w-dx*k_*wd; q=B1.ray_cast(Vector((x,-.6,z)),Vector((0,1,0))); y=q[0][1] if q[0] else -.10; return np.array([x,y-lift-.010*w*(1-w)-.004*(1-k_*k_),z])
+        def cf(u,w): r_=abs(math.sin((abs(2*u-1)*3.2+w*5)*math.pi))**8; m_=max(0,1-abs(2*u-1)/.10); return (*np.clip(mixc((.012,.20,.21),(.05,.50,.46),w*.8+.2)*(1-.20*r_)+m_*np.array([.40,.30,.10]),0,1),1)
+        sheet(name,fn,17,16,cf)
+    B1=bvh(['top','bib']+[f'pt{g}' for g in(1,-1)])
+    for i,(an,L) in enumerate(((10,.062),(68,.050),(125,.060),(178,.064),(232,.058),(300,.046))): leafat(f'pb{i}',(.016,1.236),math.radians(an),.013,L,.006)
+    q=B1.ray_cast(Vector((.016,-.6,1.236)),Vector((0,1,0)))[0]; balls('trim9',[np.array(q)+[0,-.010,0]],.0125,gold)
+    TB_=bvh(['top'])
+    for i,(a_,an) in enumerate(((.55,160),(.72,200),(.40,215),(-.62,165),(-.80,205),(-.45,150))):      # leaves hang from her belt at both hips
+        dv=np.array([math.sin(a_),-math.cos(a_),0]); sd=np.array([math.cos(a_),math.sin(a_),0]); an=math.radians(an)
+        def fn(u,w,dv=dv,sd=sd,an=an): k_=(2*u-1)*math.sin(math.pi*min(1,.08+.92*w))**.8; return np.array([0,-.02,1.030])+dv*(np.array([.112+.026*w,.094+.018*w,0])+.004*(1-k_*k_))+sd*(math.sin(an)*.075*w+math.cos(an)*k_*.016)+np.array([0,0,1])*(math.cos(an)*.080*w-math.sin(an)*k_*.016)
+        sheet(f'pb8{i}',fn,17,16,lambda u,w:(0,0,0,1))
+    bp=get(O['body_nomask'].data.vertices); cx=[bp[np.abs(bp[:,0]-xa)<.012].mean(0) for xa in(.165,.215)]; d_=(cx[1]-cx[0])/np.linalg.norm(cx[1]-cx[0]); e1=np.cross(d_,[0,1,0]); e1/=np.linalg.norm(e1); e2=np.cross(d_,e1); v=[]      # a gold band high on her left arm
+    for s_,lf in((.026,.001),(.028,.005),(.046,.005),(.048,.001)):
+        for a in np.linspace(0,2*math.pi,15): dv=e1*math.cos(a)+e2*math.sin(a); c=cx[0]+d_*s_; q=B0.ray_cast(Vector(c),Vector(dv)); v.append(c+dv*((min(q[3],.062) if q[0] else .045)+lf))
+    mesh('cufftrim0',v,grid(4,15,False),gold)
 if WHO=='sun':       # wrapped silk rising to one shoulder, gold beads, a shell at the shoulder
     for off,r in((0,.0046),(-.012,.0030)): balls(f'trim{off}',run([around(a,line(a)+off,.006) for a in A]),r,gold)
     for i in range(5): petal(f'sh{i}',.95+.23*i,.22,line(.95+.23*i)+.004,.085,.030,.03,(P2,P3),.010)

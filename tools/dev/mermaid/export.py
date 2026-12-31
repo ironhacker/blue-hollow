@@ -23,12 +23,12 @@ w_=sm(1.412,1.440,hb0[:,2])[:,None]; HP['awe']=HP['calm']+(HP['awe']-HP['calm'])
 _z=HP['smile']; _l0=1.393-c_['long']*.68
 if SM!='small':      # wide rather than deep: the corners go out more than up
     _m=np.exp(-(_z[:,0]/.062)**4-((_z[:,2]-_l0)/.026)**2)*sm(-.06,-.10,_z[:,1]); _ax=np.abs(_z[:,0]); _z[:,0]*=1+WIDE[SM]*_m; _z[:,2]-=(FLAT[SM]*_m*np.clip(_ax/.035,0,1.3)**2)
-_c=np.exp(-((_z[:,0]-.024)/.012)**2-((_z[:,2]-1.392)/.012)**2)*sm(-.09,-.115,_z[:,1]); _z[:,2]+=.0016*_c      # one corner a touch higher
+_c=np.exp(-((_z[:,0]-.024)/.012)**2-((_z[:,2]-1.392)/.012)**2)*sm(-.09,-.115,_z[:,1]); _z[:,2]+=(0 if WHO=='tide' else .0016)*_c      # one corner a touch higher
 e0,ek=parts(O['eyes']); r_=.5*(e0[e0[:,0]>0][:,0].max()-e0[e0[:,0]>0][:,0].min()); s_=np.where(e0[:,0]>0)[0]; fv=s_[np.argsort(e0[s_,1])[:20]]; mL=ek['lookL'][fv].mean(0)[0]/r_; mR=ek['lookR'][fv].mean(0)[0]/r_; mU=ek['lookU'][fv].mean(0)[2]/r_; mD=ek['lookD'][fv].mean(0)[2]/r_; print('gaze',mL,mR,mU,mD)
 G_=.42; LX=.5*(ek['lookL']/mL+ek['lookR']/mR)*G_; LY=.5*(ek['lookU']/mU+ek['lookD']/mD)*G_      # +1: about 25 degrees to her left (+x), or up
-FIT=WHO=='coral' and os.environ.get('FIT','1')=='1'
+FIT=WHO in('coral','tide') and os.environ.get('FIT','1')=='1'
 if FIT:      # toward the front picture the owner liked
-    import fit; ey_c=[]
+    import fit; H0=HP['calm'].copy(); ey_c=[]; MX=fit.CX
     for s in(1,-1): q=e0[e0[:,0]*s>0]; ey_c.append(((q.min(0)+q.max(0))/2,(q[:,0].max()-q[:,0].min())/2))
     A=fit.Fit(HP['smile'].copy(),HP['calm'].copy(),ey_c); SMF=A.ease(A.move(HP['smile']),HF)
     for s in list(HP): HP[s]=SMF if s=='smile' else A.move(HP[s],None,.9)
@@ -36,7 +36,7 @@ if FIT:      # toward the front picture the owner liked
     bw=sm(1.440,1.446,HP['calm'][:,2])[:,None]; HP['blink']=HP['calm']+(HP['blink']-HP['calm'])*bw; TRV=fit.travel(HP['blink'],CU)
     dz=(HP['calm']-CU)[:,2]; ax=np.abs(CU[:,0]); lowr=(CU[:,2]<1.468)&(CU[:,2]>1.450)&(ax>.022)&(ax<.092)&(CU[:,1]<-.05); lift=np.array([dz[lowr&(np.abs(ax-a_)<.004)].max(initial=0) for a_ in ax]); up_=sm(.0,.12,TRV)[:,None]      # only the upper lid comes down, to where the lower one rests
     HP['blink']=HP['calm']*(1-up_)+(HP['blink']+np.stack([0*lift,0*lift,(lift+.0008)*TRV],1))*up_; print('raise',lift.max()); HP['blink'][:,1]-=.0016*sm(.3,.8,TRV); print('lid corners',(TRV>.5).sum())
-    DS=fit.soften(HP['calm'],HF,SMF); HP={s:v+DS for s,v in HP.items()}
+    DS=fit.soften(HP['calm'],HF,SMF); DC,DM=fit.corners(HP['calm'],HF,SMF),fit.corners(HP['smile'],HF,SMF); HP={s:v+DS+(DM if s=='smile' else DC) for s,v in HP.items()}
 # thin pieces: Blender collapses edges on the resting face, then every corner looks up its offsets on the full one
 def thin(o,verts,target,weight=None):
     me=o.data.copy(); q=bpy.data.objects.new('t_'+o.name,me); col.objects.link(q)
@@ -96,6 +96,9 @@ def moved(n_,target,tile,**k):
     if FIT and n_=='gums_upper':
         tk=np.array([1.,1,1]); r=A.move(expr(n_,b0,K,CALM,0),None,.9,clear=False)*tk; piece(n_,target,tile,rest=r,morph=[A.move(expr(n_,b0,K,e,ev,HP[s]),None,1. if s=='smile' else .9,clear=False)*tk-r if s in('smile',) else r*0 for s,e,ev in STATES],**k); return
     r=expr(n_,b0,K,CALM,0); piece(n_,target,tile,rest=r,morph=[expr(n_,b0,K,e,ev,HP[s])-r+(np.array([0,-.0055,-.0012]) if n_=='eyelashes' and s=='blink' else np.array([0,-.0028,.0004]) if n_=='eyelashes' and s=='smile' else 0) for s,e,ev in STATES],**k)
+if FIT and WHO=='tide':      # her own lashes, each held by the skin of the upper lid next to it
+    b0,K=parts(O['eyelashes']); q=expr('eyelashes',b0,K,CALM,0); from scipy.spatial import cKDTree; front=np.where((H0[:,1]<-.05)&(H0[:,2]>1.44))[0]; dd,ii=cKDTree(H0[front]).query(q,8); ii=front[ii]; w=1/(dd+.0005)**2; w/=w.sum(1)[:,None]; hold=lambda D:(D[ii]*w[...,None]).sum(1)
+    r=q+hold(HP['calm']-H0)+[0,-.0004,0]; e_=HP['blink'][TRV>.80]; ex=np.abs(e_[:,0]); cz,cy=np.polyfit(ex,e_[:,2],3),np.polyfit(ex,e_[:,1],3); rx=np.abs(r[:,0]).clip(ex.min(),ex.max()+.004); o_=(q-hold(H0))[:,2]; shut=np.stack([r[:,0],np.polyval(cy,rx)-.0066,np.polyval(cz,rx)+.0020+.75*(o_-o_.mean()).clip(-.004,.006)],1); print('shut',ex.min(),ex.max(),np.ptp(o_)); piece('eyelashes',230,'lash',rest=r,morph=[shut-r if s=='blink' else hold(HP[s]-HP['calm']) for s,_,_ in STATES])
 if not FIT: moved('eyebrows',190,'brow'); moved('eyelashes',230,'lash')
 if SM.startswith('grin'):      # her own teeth, one by one: shaded at their sides and darker toward the corners of the mouth
     moved('gums_upper',620,'teeth'); q=PIECES[-1]; src,_=parts(O['gums_upper']); tid=np.empty(len(src),int); O['gums_upper'].data.attributes['tooth'].data.foreach_get('value',tid); from mathutils.kdtree import KDTree
@@ -131,17 +134,17 @@ def bake(o,size,shift=0):
 hs_=PIECES[0]['uv'][...,0].min()//1; hd_=bake(O['head'],1024,hs_); ey_=bake(O['eyes'],512)
 lin_=lambda a:np.where(a<=.04045,a/12.92,((a+.055)/1.055)**2.4)
 if FIT:
-    pic=fit.rims(np.asarray(Image.open('/tmp/mw/front.png').convert('RGB'))/255.); me=O['head'].data; lu=np.empty(len(me.loops)*2,np.float32); me.uv_layers[0].data.foreach_get('uv',lu); lu=lu.reshape(-1,2).astype(float); lu[:,0]-=hs_; t3=[];u3=[]
+    pic=fit.rims(np.asarray(Image.open(fit.PICTURE).convert('RGB'))/255.); me=O['head'].data; lu=np.empty(len(me.loops)*2,np.float32); me.uv_layers[0].data.foreach_get('uv',lu); lu=lu.reshape(-1,2).astype(float); lu[:,0]-=hs_; t3=[];u3=[]
     for q in me.polygons:
         l_=list(q.loop_indices); v_=list(q.vertices)
         for k in range(1,len(v_)-1): t3.append((v_[0],v_[k],v_[k+1])); u3.append((lu[l_[0]],lu[l_[k]],lu[l_[k+1]]))
     t3=np.array(t3); vn=np.zeros_like(SMF); fn=np.cross(SMF[t3[:,1]]-SMF[t3[:,0]],SMF[t3[:,2]]-SMF[t3[:,0]]); [np.add.at(vn,t3[:,k],fn) for k in range(3)]; vn/=np.maximum(np.linalg.norm(vn,axis=1),1e-12)[:,None]
     hd_,tone=fit.shade(np.array(u3),SMF,t3,vn,1024,pic,TRV,fit.hairline(sm,C)); hd_=lin_(hd_)
-    g=ey_.sum(2)<1.5; yy_,xx_=np.where(g&(np.hypot(*(np.mgrid[0:512,0:512]-np.array([[[278]],[[232]]])))<90)); cy,cx=(yy_.min()+yy_.max())/2,(xx_.min()+xx_.max())/2; n_i=int(max(np.ptp(yy_),np.ptp(xx_)))+2; ic_,ia_=fit.iris(n_i); y0_,x0_=int(round(cy-n_i/2)),int(round(cx-n_i/2)); q=ey_[y0_:y0_+n_i,x0_:x0_+n_i]; q[:]=q*(1-ia_[...,None])+lin_(ic_)*ia_[...,None]; print('iris',cx,cy,n_i,'tone',tone); print('baked',round(time.time()-T0_,1))
+    g=ey_.sum(2)<1.5; yy_,xx_=np.where(g&(np.hypot(*(np.mgrid[0:512,0:512]-np.array([[[278]],[[232]]])))<90)); cy,cx=(yy_.min()+yy_.max())/2,(xx_.min()+xx_.max())/2; n_i=int(max(np.ptp(yy_),np.ptp(xx_)))+2; ic_,ia_=fit.iris(n_i); y0_,x0_=int(round(cy-n_i/2)),int(round(cx-n_i/2)); q=ey_[y0_:y0_+n_i,x0_:x0_+n_i]; q[:]=q*(1-ia_[...,None])+lin_(ic_)*ia_[...,None]; EC,ER=((cx+.5)/512,1-(cy+.5)/512),n_i*1.1/512; EYE0=ey_.copy(); q=np.tile(np.median(ey_[(ey_.sum(2)>1.5)],0),(384,384,1)); ic_,ia_=fit.iris(175); q[105:280,105:280]=q[105:280,105:280]*(1-ia_[...,None])+lin_(ic_)*ia_[...,None]; ey_=q; print('iris',cx,cy,n_i,'tone',tone); print('baked',round(time.time()-T0_,1))
 W_=1024; A_=np.zeros((W_,W_,3)); BOX={}
 def fit(a,w,h): a=np.clip(srgb(np.clip(a,0,1)),0,1); return np.asarray(Image.fromarray((a*255).astype('uint8')).resize((w,h),Image.LANCZOS))/255.
 def putt(name,a,x,y,w,h,pad=3): A_[y:y+h,x:x+w]=fit(np.pad(a,((0,0),(0,0),(0,0))),w,h); BOX[name]=(x+pad,y+pad,w-2*pad,h-2*pad)
-putt('head',hd_,0,0,640,640,0); lin=ht[::-1] if 0 else ht; putt('hair',lin_(np.asarray(Image.open('/tmp/mw/hairpic.png'))/255.) if FIT else lin,640,0,128,640); putt('tail',tex,768,0,256,640); putt('eyes',ey_,0,640,384,384,0)
+putt('head',hd_,0,0,640,640,0); lin=ht[::-1] if 0 else ht; putt('hair',lin_(np.asarray(Image.open('/tmp/mw/hairpic.png'))/255.) if WHO=='coral' else lin,640,0,128,640); putt('tail',tex,768,0,256,640); putt('eyes',ey_,0,640,384,384,0)
 TILE.setdefault('petal1',TILE['petal0'])
 if 'fluke' in TILE: TILE.setdefault('fin',TILE['fluke'][:,::3]); putt('fluke',TILE['fluke'],384,896,384,128)
 for i,k in enumerate(('petal0','petal1','fin')): putt(k,TILE[k],384+128*i,640,128,128)
@@ -162,11 +165,12 @@ for p in PIECES:
         for i in np.where((np.abs(hv_[:,0])<.045)&(np.abs(hv_[:,2]-1.392)<.024)&(hv_[:,1]<0))[0]: h_=TB_.ray_cast(Vector(hv_[i]+[0,-.0025,0]),Vector((0,-1,0)),.15); inn[i]=SM.startswith('grin') and h_[0] is not None and hv_[i,1]>-.130 and hv_[i,1]<-.075 and abs(hv_[i,0])<.040
         
         if FIT:
-            M1=p['M'][1]; sv=hv_+M1; TS=BVHTree.FromPolygons([tuple(q) for q in sv],[tuple(int(i) for i in q) for q in p['f']]); n2=np.zeros_like(sv); fa=np.cross(sv[p['f'][:,1]]-sv[p['f'][:,0]],sv[p['f'][:,2]]-sv[p['f'][:,0]]); fc_=sv[p['f']].mean(1); fa/=np.maximum(np.linalg.norm(fa,axis=1),1e-12)[:,None]; box_=(np.abs(fc_[:,0])<.0550)&(np.abs(fc_[:,2]-1.379)<.0265)&(fc_[:,1]<-.03); fd=np.zeros(len(fc_),bool); sgn=np.sign(np.median(fa[(np.abs(fc_[:,0])<.03)&(fc_[:,2]>1.52)&(fc_[:,1]<-.05)][:,1]))
+            M1=p['M'][1]; sv=hv_+M1; TS=BVHTree.FromPolygons([tuple(q) for q in sv],[tuple(int(i) for i in q) for q in p['f']]); n2=np.zeros_like(sv); fa=np.cross(sv[p['f'][:,1]]-sv[p['f'][:,0]],sv[p['f'][:,2]]-sv[p['f'][:,0]]); fc_=sv[p['f']].mean(1); fa/=np.maximum(np.linalg.norm(fa,axis=1),1e-12)[:,None]; box_=(np.abs(fc_[:,0])<MX+(.003 if WHO=='tide' else -.002))&(np.abs(fc_[:,2]-1.379)<.0265)&(fc_[:,1]<-.03); fd=np.zeros(len(fc_),bool); sgn=np.sign(np.median(fa[(np.abs(fc_[:,0])<.03)&(fc_[:,2]>1.52)&(fc_[:,1]<-.05)][:,1]))
             for i in np.where(box_)[0]: h_=TS.ray_cast(Vector(fc_[i]+[0,-.0006,0]),Vector((0,-1,0)),.2); fd[i]=h_[0] is not None or fa[i,1]*sgn<.05
             ff=np.where(fd)[0]
         dark_=(inn[p['f']].sum(1)>=2) if not FIT else fd; tile=np.where(np.repeat(dark_,3),'mouth',tile); uv[np.repeat(dark_,3)]=.5; print('mouth triangles',dark_.sum(),'front y',hv_[np.abs(hv_[:,2]-1.392)<.01][:,1].min())
     if p['tile'] in SW: uv[:]=.5
+    if p['tile']=='eyes' and FIT: d_=np.hypot(*((uv-EC)/ER).T); far=(d_>1.5)&(EYE0[((1-uv[:,1])*512).astype(int).clip(0,511),(uv[:,0]*512).astype(int).clip(0,511)].sum(1)<.3); print('pupil corners',far.sum(),'edge',np.sort(d_)[:5].round(2)); uv=np.clip((uv-EC)/(2*ER)+.5,.01,.99); uv[far]=.5      # the picture of her eye holds the iris, large and sharp; the white goes on to its edges
     raw=uv.copy()
     if p['tile'] in TILE: uv[:,1]=1-uv[:,1]
     bx=np.array([BOX[k] for k in tile],float); U2=np.stack([(bx[:,0]+uv[:,0]*bx[:,2])/W_,(bx[:,1]+(1-uv[:,1])*bx[:,3])/W_],1)
@@ -192,6 +196,7 @@ for i in range(len(V_)):
 ao=np.where(EX[:,1]>0,.95,ao)
 for nm_,a_,b_ in RNG:
     if nm_=='head': L__=LIDS['w'][HV]; ao[a_:b_]=np.maximum(ao[a_:b_],.72*L__)
+    if nm_=='head' and FIT: q=V_[a_:b_]; ao[a_:b_]=np.maximum(ao[a_:b_],.86*np.exp(-((np.abs(q[:,0])-MX-.007)/.022)**4-((q[:,2]-1.402)/.022)**4)*(q[:,1]<-.06))      # no dark fold beside her mouth
     if nm_=='band': ao[a_:b_]=1.
     if nm_=='gums_upper': ao[a_:b_]=.80 if FIT else .95
     if nm_=='tongue': ao[a_:b_]=.45; EX[:,0]=ao; [print('ao',nm_,round(float(ao[a_:b_].mean()),2)) for nm_,a_,b_ in RNG]; print('hollows',round(time.time()-T0_,1),ao.min(),ao.mean())

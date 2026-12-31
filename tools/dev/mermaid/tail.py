@@ -1,6 +1,6 @@
 FC=([.20,.055,.10],[.78,.27,.07],[.98,.80,.50]) if WHO=='coral' else ([.03,.09,.20],[.05,.42,.48],[.92,.94,.86])
 # tail
-NEW=WHO=='coral'; n,k=90,48; t=np.linspace(0,1,n); path=bez([[0,-.012,1.035],[0,-.015,.90],[0,-.02,.74],[0,.0,.56],[0,.06,.39],[0,.16,.26],[0,.29,.19]],t)
+NEW=WHO in('coral','tide'); n,k=90,48; t=np.linspace(0,1,n); path=bez([[0,-.012,1.035],[0,-.015,.90],[0,-.02,.74],[0,.0,.56],[0,.06,.39],[0,.16,.26],[0,.29,.19]],t)
 rx=np.interp(t,[0,.06,.16,.26,.45,.7,.9,.97,1],[.102,.116,.146,.146,.112,.070,.040,.034,.002]); ry=np.interp(t,[0,.06,.16,.26,.45,.7,.9,.97,1],[.082,.090,.112,.112,.092,.058,.032,.022,.002])
 if NEW:      # longer and slimmer, down to a narrow wrist before the fin
     path=bez([[0,-.012,1.035],[0,-.018,.89],[0,-.022,.70],[0,-.004,.50],[0,.040,.31],[0,.095,.14],[0,.150,-.01]],t)
@@ -22,9 +22,9 @@ for dr in(2,1,0):            # overlapping round scales, each row over the next
     r=np.floor(gv)-dr; cu=gu-.5*(r%2); ci=np.floor(cu)+.5; du=(cu-ci)*1.0; dv=gv-r-.35; rad=np.sqrt((du/.60)**2+(dv/1.05)**2); inn=(rad<1)&(dv>-.6); val=1-.0*rad
     if dr==2: hgt[:]=0
     sel=inn; hgt[sel]=(.35+.65*np.clip(dv,0,1.05)/1.05)[sel]*np.sqrt(np.clip(1-rad**4,0,1))[sel]; edge[sel]=sm(.72,.98,rad)[sel]; idn[sel]=(np.sin(ci*12.9898+r*78.233)*43758.5453%1)[sel]
-vv=yy/H; stops=[0,.15,.42,.66,.86] if NEW else [0,.12,.38,.68,1]; cols=np.array([[.022,.040,.13],[.020,.048,.17],[.030,.055,.19],[.16,.075,.16],[.80,.34,.10]]) if False else np.array([[.030,.045,.17],[.040,.062,.24],[.075,.070,.27],[.42,.13,.20],[.74,.21,.13]]) if NEW else np.array([[.03,.34,.38],[.02,.28,.36],[.015,.17,.29],[.02,.10,.22],[.05,.10,.20]])
+vv=yy/H; stops=[0,.15,.42,.66,.86] if NEW else [0,.12,.38,.68,1]; cols=np.array([[.022,.040,.13],[.020,.048,.17],[.030,.055,.19],[.16,.075,.16],[.80,.34,.10]]) if False else np.array([[.030,.045,.17],[.040,.062,.24],[.075,.070,.27],[.42,.13,.20],[.74,.21,.13]]) if WHO=='coral' else np.array([[.62,.68,.52],[.20,.56,.50],[.035,.33,.50],[.025,.13,.46],[.028,.075,.38]]) if NEW else np.array([[.03,.34,.38],[.02,.28,.36],[.015,.17,.29],[.02,.10,.22],[.05,.10,.20]])
 base=np.stack([np.interp(vv+(.012 if NEW else .05)*(idn-.5),stops,cols[:,c]) for c in range(3)],-1); belly=np.exp(-(((xx/W+.5)%1-.5)/.10)**2)[...,None]*0
-tex=base*((.22+1.02*hgt[...,None]**1.3) if NEW else (.45+.75*hgt[...,None]))*((.94+.12*idn[...,None]) if NEW else (.85+.3*idn[...,None]))+edge[...,None]*(np.array([.17,.13,.24])*(1-sm(.3,.7,vv))[...,None]+np.array([.34,.16,.10])*sm(.3,.7,vv)[...,None] if NEW else np.array([.16,.085,.045]))*(.4+hgt[...,None]*.6)
+tex=base*((.22+1.02*hgt[...,None]**1.3) if WHO=='coral' else (.46+.68*hgt[...,None]) if NEW else (.45+.75*hgt[...,None]))*((.94+.12*idn[...,None]) if NEW else (.85+.3*idn[...,None]))+edge[...,None]*(np.array([.17,.13,.24])*(1-sm(.3,.7,vv))[...,None]+np.array([.34,.16,.10])*sm(.3,.7,vv)[...,None] if WHO=='coral' else np.array([.10,.22,.26]) if NEW else np.array([.16,.085,.045]))*(.4+hgt[...,None]*.6)
 tm=mat('tail',rough=.26,coat=.5,img=image('tailcol',np.clip(srgb(tex),0,1)),bump=image('tailbump',hgt),metal=.15)
 fc=[(i*(k+1)+j,i*(k+1)+j+1,(i+1)*(k+1)+j+1,(i+1)*(k+1)+j) for i in range(n-1) for j in range(k)]
 mesh('tail',v,fc,tm,uv=uv)
@@ -33,8 +33,11 @@ mixc=lambda a,b,t:np.array(a)*(1-t)+np.array(b)*t
 end=path[-3]; dr=d[-1]; up=np.cross(X,dr)
 if NEW:      # one wide thin fan, open like a veil, with a soft torn edge
     IND,COR,LIL,PAL=[np.array(q) for q in((.050,.055,.22),(.80,.23,.16),(.42,.30,.52),(.98,.50,.38))]
+    if WHO=='tide': IND,COR,LIL,PAL=[np.array(q) for q in((.025,.075,.38),(.06,.38,.62),(.16,.58,.68),(.60,.88,.86))]
     def fan(u,w):
-        j=u*40; tri=abs((j%4)/2-1); c=2*u-1; L=.60*(.86+.20*abs(c)**1.5-.16*math.exp(-(c/.16)**2))*(1-.15*(1-tri)*w**2); an=math.radians(80)*c*(.50+.50*w**.8); r=w*L
+        j=u*40; tri=abs((j%4)/2-1); c=2*u-1; L=.60*(.86+.20*abs(c)**1.5-.16*math.exp(-(c/.16)**2))*(1-.15*(1-tri)*w**2)
+        if WHO=='tide': ac=abs(c); L=.62*(.30+.70*math.sin(math.pi*min(1,.12+ac*.86))**.8)*(1-.05*(1-tri)*w**2)+.46*math.exp(-((ac-.76)/.070)**2)*w*w      # two broad lobes that end in long trailing tips
+        an=math.radians(80)*c*(.50+.50*w**.8); r=w*L
         return end-dr*.02+X*(math.sin(an)*r+c*.018)+dr*math.cos(an)*r+up*(.012*math.sin(u*31)*w+.035*math.sin(w*2.4+c*2)*w)
     def fanc(u,w):
         ray=abs(math.sin(u*math.pi*20))**14; st_=.5+.5*math.sin(u*23+1.3*math.sin(u*9)); c=mixc(COR,LIL,st_*.85*min(1,w*2.2)*(1-.55*w)); c=mixc(c,PAL,max(0,w-.45)*1.1); c=mixc(IND,c,float(sm(.02,.30,np.array(w)))); edge=max(0,1-abs(c.sum()*0+min(u,1-u))/.02)
@@ -54,5 +57,5 @@ else:
       def hip(u,w,g=g):         # veil fins at the hips
           ang=math.radians(-20+70*u); L=.30*(1-.40*(2*u-1)**2); st=np.array([g*.140,.0+.05*(u-.5),.875-.06*u]); dir=np.array([g*math.cos(ang)*.75,.35+.3*u,-math.sin(ang)-.45]); dir/=np.linalg.norm(dir); return st+dir*L*w+np.array([0,.012*math.sin(u*26)*w,.012*math.sin(w*5+u*3)*w])
       sheet(f'hip{g}',hip,40,16,fcol)
-T=np.linspace(0,2*math.pi,60,endpoint=False); balls('belt',[waist(a,1.030,.007) for a in T[::2 if NEW else 1]],.0095 if NEW else .0056,pearl if WHO=='coral' else gold)
+T=np.linspace(0,2*math.pi,60,endpoint=False); balls('belt',[waist(a,1.030,.007) for a in T[::2 if WHO=='coral' else 3 if NEW else 1]],.0095 if NEW else .0056,pearl if WHO=='coral' else gold)
 o=O['top']; p=get(o.data.vertices); w_=1-sm(1.018,1.034,p[:,2]); p[:,0]*=1-.09*w_; p[:,1]=-.02+(p[:,1]+.02)*(1-.09*w_); put(o.data.vertices,p)      # her top tucks into the tail

@@ -110,16 +110,19 @@ if c_['style']=='sleek':      # the same mane, long and straight from a middle p
             o=c-(C+[0,.03,0]); o[:,1]*=.25; o/=np.linalg.norm(o,axis=1)[:,None]; am=sm(.45,1,t); c=c+o*(am*.007*np.sin(t*7+f*2.2*s+sd))[:,None]+np.array([1.,0,0])*(am*.006*np.sin(t*6+1.2+g*1.5+sd))[:,None]+o*((.0035+.010*am)*(tu-.5)*sm(.0,.25,t))[:,None]
             q.append(c); tri=abs((j/tuft*1.0)%2-1); uv.append(np.stack([np.full(nt,.06+.88*tri),.02+.96*(1-t)],1)); tt.append(t)
         q=np.array(q)      # tufts draw together toward their tips
-        k=np.arange(nb); mid=(np.round((k/tuft*2*math.pi+sd)/(2*math.pi))*2*math.pi-sd)/(2*math.pi)*tuft; mid=np.clip(mid,0,nb-1); i0=np.floor(mid).astype(int); i1=np.minimum(i0+1,nb-1); w_=(mid-i0)[:,None,None]; cen=q[i0]*(1-w_)+q[i1]*w_; pull=(.96*sm(.70,1.,t)**1.6)[None,:,None]; q=q*(1-pull)+cen*pull
-        V.append(q.reshape(-1,3)); UV.extend(map(tuple,np.array(uv).reshape(-1,2))); LK.append(np.array(tt).ravel()); tf=np.round((k/tuft*2*math.pi+sd)/(2*math.pi)); F.extend([tuple(cnt+i for i in g) for g in grid(nb,nt,False) if not(tf[g[0]//nt]!=tf[g[2]//nt] and t[max(i%nt for i in g)]>.60+.10*math.sin(g[0]//nt*1.7))]); cnt+=nb*nt
-    mane(.010,.56,65,22,8,1.,0.); mane(.002,.62,41,16,6,.96,2.)
+        k=np.arange(nb); mid=(np.round((k/tuft*2*math.pi+sd)/(2*math.pi))*2*math.pi-sd)/(2*math.pi)*tuft; mid=np.clip(mid,0,nb-1); i0=np.floor(mid).astype(int); i1=np.minimum(i0+1,nb-1); w_=(mid-i0)[:,None,None]; cen=q[i0]*(1-w_)+q[i1]*w_; pull=(.96*sm(.80,1.,t)**1.6)[None,:,None]; q=q*(1-pull)+cen*pull
+        V.append(q.reshape(-1,3)); UV.extend(map(tuple,np.array(uv).reshape(-1,2))); LK.append(np.array(tt).ravel()); tf=np.round((k/tuft*2*math.pi+sd)/(2*math.pi)); F.extend([tuple(cnt+i for i in g) for g in grid(nb,nt,False) if not(tf[g[0]//nt]!=tf[g[2]//nt] and t[max(i%nt for i in g)]>.74+.10*math.sin(g[0]//nt*1.7))]); cnt+=nb*nt
+    mane(.010,.56,65,22,8,1.,0.); mane(.002,.62,41,16,6,.96,2.); mane(.024,.50,49,14,8,.92,1.1)
     for i in(0,1,5,6):      # a few loose locks, so the outline is not one solid shape
         g=-1+2*(i+.5)/7; P=path(1 if g>0 else -1,abs(g)*.95,.018,.56*U(.9,1.1)); P=[p_+np.array([0,0,U(-.01,.02)]) if k_>5 else p_ for k_,p_ in enumerate(P)]; lock(P[3:],.020,.008,1.+g*1.5,n=60,wave=.003,turns=1.5,start=.2)
     for s in(1,-1):      # hair that frames her cheeks, then slips back behind her
-        for k_,w in((0,.032),(1,.026)):
+        for k_,w in((0,.024),(1,.017)):
             if s>0: A0=[skull([px+.02,-.52+.1*k_,.86],.010),skull([.58,-.66+.1*k_,.62],.022),skull([.90,-.36+.1*k_,.34],.026)]
             else: A0=[skull([px-.02,-.52+.1*k_,.86],.010),skull([-.58,-.66+.1*k_,.62],.022),skull([-.90,-.36+.1*k_,.34],.026)]
-            A0+=[[s*(.134-.004*k_),-.020+.03*k_,1.475],[s*(.138-.006*k_),.004+.03*k_,1.425],[s*(.136-.008*k_),.070+.03*k_,1.392+.01*k_],[s*(.132-.01*k_),.17+.03*k_,1.395+.02*k_],[s*(.145-.01*k_),.29+.05*k_,1.42+.02*k_]]; lock(A0,w,.010,1.+k_,n=70,wave=.002,turns=1.0)
+            A0+=[[s*(.134-.004*k_),-.020+.03*k_,1.475],[s*(.138-.006*k_),.004+.03*k_,1.425],[s*(.136-.008*k_),.070+.03*k_,1.392+.01*k_],[s*(.132-.01*k_),.17+.03*k_,1.395+.02*k_],[s*(.145-.01*k_),.29+.05*k_,1.42+.02*k_]]; lock(A0,w,.0065,1.+k_,n=70,wave=.002,turns=1.0)
+        for k_ in range(2):      # and a lock that falls over her ear
+            P=[skull([s*.80,-.46+.12*k_,.46],.020),skull([s*.93,-.46+.16*k_,.16],.017),[s*(.126+.004*k_),-.052+.022*k_,1.462],[s*(.129+.004*k_),-.034+.022*k_,1.418],[s*(.131+.004*k_),.010+.02*k_,1.378],[s*(.142+.004*k_),.090+.02*k_,1.372],[s*(.150+.01*k_),.20,1.385],[s*(.155+.01*k_),.32,1.40]]
+            lock(P,.014,.006,1.3*k_+s*2,n=74,k=12,wave=.002,turns=1.,start=.7)
 if c_['style']=='straight':      # long and sleek from a middle parting, to her waist
     cap(34)
     for s in(1,-1):

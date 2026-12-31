@@ -5,8 +5,8 @@ WHO=sys.argv[1]; RES=int(sys.argv[2]); WHAT=sys.argv[3].split(',')
 CH=dict(
  coral=dict(jaw=.075,chin=-.001,chinw=-.10,long=-.002,nose=.30,tip=.004,lips=.34,mouth=.22,eye=.20,tilt=.04,round=.0,skin=(1.46,1.09,.99),lip=(.12,.52,.44),blush=.95,freck=.34,hue=.38,esat=.85,eval=.95,iris=.93,browh=.46,
    hair=((.062,.013,.006),(.37,.082,.026),(.82,.33,.13)),brow=(.27,.095,.04),style=os.environ.get('HAIR','wavy')),
- tide=dict(jaw=.09,chin=.001,chinw=-.06,long=.002,nose=.44,tip=.005,lips=.42,mouth=.18,eye=.23,tilt=.07,round=.0,skin=(1.08,.735,.555),lip=(.02,.36,.27),blush=.70,freck=.0,hue=.53,esat=.95,eval=1.12,iris=1.36,browh=.52,browup=.005,
-   hair=((.004,.004,.006),(.022,.017,.020),(.13,.10,.115)),brow=(.040,.022,.016),style='sleek'),
+ tide=dict(jaw=.075,chin=-.001,chinw=-.10,long=-.002,nose=.30,tip=.004,lips=.34,mouth=.22,eye=.20,tilt=.04,round=.0,skin=(1.08,.735,.555),lip=(.02,.36,.27),blush=.70,freck=.0,hue=.53,esat=.95,eval=1.12,iris=.93,browh=.46,
+   hair=((.006,.004,.004),(.036,.024,.021),(.20,.135,.11)),brow=(.040,.022,.016),style='sleek'),
  sun=dict(jaw=-.02,chin=-.003,long=-.012,nose=.16,tip=.004,lips=.10,mouth=.02,eye=.22,tilt=.0,round=.05,skin=(.62,.365,.255),lip=(.02,.38,.30),blush=.7,freck=.0,hue=.035,esat=.95,eval=.92,
    hair=((.007,.004,.004),(.038,.019,.014),(.22,.105,.060)),brow=(.012,.008,.008),style='curls'),
  moon=dict(jaw=.15,chin=.005,long=.010,nose=.42,tip=.003,lips=.46,mouth=.02,eye=.17,tilt=.16,round=-.03,skin=(1.02,.80,.66),lip=(.05,.45,.28),blush=.8,freck=.0,hue=.70,esat=.8,
