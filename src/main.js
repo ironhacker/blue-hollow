@@ -10,6 +10,7 @@ import { buildFish, buildJellies, buildSwimmers } from './fauna.js';
 import { buildShafts, buildDust, buildBubbles, buildPearls, buildBeam, buildVignette } from './effects.js';
 import { Player } from './player.js';
 import { buildHiddenCaves } from './caves.js';
+import { loadPool, plant, buildPool } from './pool.js';
 import { buildBook, buildSpotter, CREATURES, TREASURES, TORCHES } from './book.js';
 import { buildTrail, buildDolphinFriend, buildRide } from './friends.js';
 import { APP, openApp, draw, doubled } from './app.js';
@@ -55,13 +56,13 @@ function panel(w, h, px) {                            // a canvas you can hang i
 }
 
 async function main() {
-  let lobby = null; const cave = loadCave(p => { $('bar').style.transform = `scaleX(${p})`; lobby?.progress(p*.7); }, (CAVES ? 'caves' : 'cave') + (older ? '-lite.dat' : '.dat')); cave.catch(() => {});     // on its way before anything else; a failure is reported where it is awaited
+  let lobby = null; const cave = loadCave(p => { $('bar').style.transform = `scaleX(${p})`; lobby?.progress(p*.7); }, (CAVES ? 'caves' : 'cave') + (older ? '-lite.dat' : '.dat')); cave.catch(() => {}); const lid = CAVES && loadPool(older); if (lid) lid.catch(() => {});     // on its way before anything else; a failure is reported where it is awaited
   if (APP) lobby = await openApp(renderer);      // the Quest store app is in VR from the first moment, and loads there
   U.uCaust.value = causticTexture(); U.uDetail.value = detailTexture();
-  const data = await cave, { group, sdf } = buildCave(data); scene.add(group);
+  const data = await cave; if (lid) plant(data,await lid); const { group, sdf } = buildCave(data); scene.add(group);
   const scenery = buildScenery(data, older), fish = buildFish(sdf, data, older), jellies = buildJellies(sdf), swim = buildSwimmers(sdf, older), shafts = buildShafts(sdf), dust = buildDust(), bubbles = buildBubbles(), pearls = buildPearls(data.head.pearls, sdf), beam = buildBeam(), vig = buildVignette();
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
-  const lair = CAVES && buildHiddenCaves(sdf, older); if (lair) scene.add(lair);
+  const lair = CAVES && buildHiddenCaves(sdf, older), pool = !CAVES ? null : buildPool({ lid: await lid, sdf, scenery, bubbles, audio, found() { buzz(.7); life.pool = true; jot(); jotDown('the secret pool opened'); } }); if (lair) scene.add(lair,pool.group);
   const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); });  const look = makeVisibility(data,cullable,older && !CAVES && !params.has('coarse') && 'cave-lite-see.dat');
   const player = new Player(renderer, scene, camera, lair ? lair.userData.solid : sdf); if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
   const mermaid = buildMermaids(sdf, player.curve, p => bubbles.emit(p,3,.12)); scene.add(mermaid.mesh); mermaid.next();      // the first one comes along with the rest, before the dive
@@ -98,8 +99,10 @@ async function main() {
   if (found === pearls.items.length) finale = 1; tally();
 
   // the creature book: who has been met, the most pearls ever held (hiding them again keeps the treasures), and what is switched on
-  const life = { met: [], best: 0, torch: 0, trail: true, dolphin: true }; try { const o = JSON.parse(localStorage.getItem('book')) ?? {}; if (Array.isArray(o.met)) life.met = CREATURES.map(c => c.id).filter(i => o.met.includes(i)); for (const k of ['best','torch']) if (Number.isInteger(o[k]) && o[k] >= 0) life[k] = o[k]; for (const k of ['trail','dolphin']) if (typeof o[k] === 'boolean') life[k] = o[k]; } catch { /* unreadable: start a new book */ }
+  const life = { met: [], best: 0, torch: 0, trail: true, dolphin: true, pool: false };      // pool: the way down to the hidden caves is open
+  try { const o = JSON.parse(localStorage.getItem('book')) ?? {}; if (Array.isArray(o.met)) life.met = CREATURES.map(c => c.id).filter(i => o.met.includes(i)); for (const k of ['best','torch']) if (Number.isInteger(o[k]) && o[k] >= 0) life[k] = o[k]; for (const k of ['trail','dolphin','pool']) if (typeof o[k] === 'boolean') life[k] = o[k]; } catch { /* unreadable: start a new book */ }
   life.best = Math.min(pearls.items.length, Math.max(life.best,found)); if (life.torch >= TORCHES.length) life.torch = 0;
+  if (params.get('caves') === 'pool') life.pool = false; pool?.set(life.pool);      // ?caves=pool, for trying it: hidden again each time
   const jot = () => { try { localStorage.setItem('book', JSON.stringify(life)); } catch { /* not saved */ } };
   const book = buildBook(life, { use(what, i) { if (what === 'torch') life.torch = i; else if (what === 'ride') { showBook(false); if (noDrift()) return; player.setDrift(true,true); hud(); audio.sparkle(); } else life[what] = !life[what]; jot(); } }); player.rig.add(book.mesh);
   const menu = buildMenu({ state: () => ({ met: life.met.length, of: CREATURES.length, sound: !audio.isMuted(), snap: player.snap, found, pearls: pearls.items.length, best: life.best, owns: !!gate?.unlocked, code: gate?.code, strokes: player.strokes && NAMES[player.strokes.way] }), seven: PREVIEW && !APP, use(what) {
@@ -166,7 +169,7 @@ async function main() {
   // A pearl whose hiding place is right beside you stays away until you have swum off, or it would be found again at once.
   function hidePearls() { for (const p of pearls.items) { p.found = false; p.away = p.home.distanceTo(player.head) < 3; p.u.uK.value = 1; } found = finale = 0; keep(); tally(); hud(); jotDown('pearls hidden again'); }
   // As on the first dive: no pearls, an empty book, no treasures, and back to the start. What was bought, a code, early access (src/preview.js) and the turning style are kept elsewhere, and stay.
-  function startOver() { player.setDrift(false); life.met.length = life.best = life.torch = 0; life.trail = life.dolphin = true; jot(); showMenu(false); hidePearls(); player.on.recentre();      // in this order: the hands are still at the old place for a moment, and may not pick up a pearl there
+  function startOver() { player.setDrift(false); life.met.length = life.best = life.torch = 0; life.trail = life.dolphin = true; life.pool = false; pool?.set(false); jot(); showMenu(false); hidePearls(); player.on.recentre();      // in this order: the hands are still at the old place for a moment, and may not pick up a pearl there
     buzz(.6); say('Blue Hollow','A new beginning. Everything is waiting to be found'); jotDown('started completely over'); }
   const buzz = s => player.hands.forEach(h => h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(s,120));
   function collect(p) {
@@ -251,7 +254,7 @@ async function main() {
 
     const range = cullTo(level,w[5]); scenery.userData.touch(dt, started ? player.hands.map(h => h.world) : [], i => { player.hands[i].src?.gamepad?.hapticActuators?.[0]?.pulse?.(.25,60); meet('anem'); }); swim.update(t,player.head,range+10); if (started && player.strokes) coach(dt,xr); if (started && (hint -= dt) < 0) { howTo(); hint = 45; } if (started && (cave < .3 || mermaid.mesh.visible || mermaid.called)) mermaid.update(dt,player.head,Vt.set(0,0,-1).applyQuaternion(player.quat));
     { Vt.subVectors(mermaid.mesh.position,player.head); const d = Vt.length(); audio.mermaidMusic(started && mermaid.mesh.visible ? (1-THREE.MathUtils.smoothstep(d,5,26))*mermaid.face.uShow.value : 0, Vt.applyQuaternion(Qm.copy(player.quat).invert()).x/Math.max(d,.1), ZONES[Math.max(0,zone)].chord); }
-    if (cave > 0) lair.userData.update(dt,player.head);
+    if (cave > 0) lair.userData.update(dt,player.head); if (pool && started) pool.update(dt,player.head,xr ? player.hands.filter(h => h.src).map(h => h.world) : []);
     if (started) { spotter.update(dt,player.head,player.fwd,life.met,meet,reading() || !!gate?.open); if (xr) readPages(dt); } showNotes(dt,xr); treasures(dt,xr); if (started) gate?.update(dt,reading());
     for (const p of pearls.items) { if (p.found) { const u = p.u.uK; if (u.value > 0) { u.value -= dt*.9; p.u.uC.value.lerp(player.head,dt*2.5); } else p.o.visible = false; continue; } p.pos.y = p.home.y+Math.sin(t*.8+p.i)*.12; p.u.uC.value.copy(p.pos); const d = p.pos.distanceTo(player.head), waits = p.away; if (waits && !(p.away = d < 4)) p.u.uK.value = 0; if (!p.away && p.u.uK.value < 1) p.u.uK.value = Math.min(1,p.u.uK.value+dt); p.o.visible = d < 55 && !p.away; if (started && !waits && (d < 1.25 || player.hands.some(h => h.src && h.world.distanceTo(p.pos) < .4))) collect(p); }
     if (started) { breathT -= dt; if (breathT < 0) { breathIn = !breathIn; if (breathIn) { audio.inhale(); breathT = 2.6; } else { audio.exhale(); if (!wasAir) bubbles.emit(Vt.set(0,-.22,-.22).applyQuaternion(player.quat).add(player.head),9,.05); breathT = 3.6; } } if ((whaleT -= dt) < 0) { whaleT = 50+Math.random()*50; if (w[5] > .2 || finale) audio.whale(); } if ((wristT -= dt) < 0) { wristT = .25; if (xr && t-wristAt > 1 && inView(wrist.m)) drawWrist(); hud(); } }
@@ -287,7 +290,7 @@ async function main() {
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
   }
   vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',kit); dive(s); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) await s.updateTargetFrameRate(72).catch(() => {}); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };
-  window.__game = { gate, step: frame, cullable, get prepared() { return !painting.length && !!prep && !prep.length; }, signs, lobby, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, menu, showMenu, rest, meet, showBook, friend, ride, trail, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
+  window.__game = { gate, step: frame, cullable, get prepared() { return !painting.length && !!prep && !prep.length; }, signs, lobby, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, menu, showMenu, rest, meet, showBook, friend, ride, trail, pool, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
   if (lobby) { jotDown('cave built'); while (painting.length) { paintSign(painting.shift()); await new Promise(r => setTimeout(r,40)); } await lobby.fill(scene,loads); jotDown('ready to begin'); const s = await lobby.ready(); if (s) { player.adopt(); dive(s); } draw(renderer,frame); }
 }
 main().catch(e => { console.error(e); $('error').textContent = e.message; document.body.classList.add('failed'); });

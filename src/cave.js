@@ -26,21 +26,18 @@ export function makeVisibility({ head, view }, objects, file) {
     for (const m of chunks) { const k = m.userData.cull.chunk; m.userData.seen = all || !!(row[k>>3] & 1<<(k&7)); }
     for (const { m, u, by } of loose) m.userData.seen = all || u.c.distanceTo(p) < u.r || by.some(q => q.userData.seen); };
 }
-export function buildCave({ head, view }) {
-  const group = new THREE.Group(), { n, h, at } = head.vol;
-  const t = new THREE.Data3DTexture(view(Uint8Array, at, n[0]*n[1]*n[2]*4), ...n); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
-  U.uVol.value = t; U.uVolMin.value.set(GRID.min[0]-h/2, GRID.min[1]-h/2, GRID.min[2]-h/2); U.uVolInv.value.set(1/(n[0]*h), 1/(n[1]*h), 1/(n[2]*h));
-
-  const mat = material({
-    uniforms: {},
-    vertex: /* glsl */`
+// The rock. more: extra lines for the pool's floor (src/pool.js), at three places
+export function rock({ uniforms = {}, defs = '', move = '', cut = '', shine = '' } = {}) {
+  return material({
+    uniforms,
+    vertex: defs + /* glsl */`
       attribute vec4 aNrm, aAlb, aLit; attribute vec4 aPos;
       varying vec3 vW, vN, vA, vL; varying vec4 vX;     // vX = ao, sun visibility, glow, zone
-      void main() { vec4 w = modelMatrix * vec4(aPos.xyz, 1.); vW = w.xyz; vN = aNrm.xyz; vA = aAlb.rgb; vL = aLit.rgb;
+      void main() { vec4 w = modelMatrix * vec4(aPos.xyz, 1.); ${move} vW = w.xyz; vN = aNrm.xyz; vA = aAlb.rgb; vL = aLit.rgb;
         vX = vec4(aNrm.w, aAlb.w, aPos.w, aLit.w*255.); gl_Position = projectionMatrix * viewMatrix * w; }`,
-    fragment: /* glsl */`
+    fragment: defs + /* glsl */`
       varying vec3 vW, vN, vA, vL; varying vec4 vX;
-      void main() {
+      void main() { ${cut}
         vec3 N = normalize(vN), b = pow(abs(N), vec3(5.)); b /= b.x + b.y + b.z;
         float dist = distance(vW, cameraPosition);
         vec3 p = vW*.29;
@@ -64,20 +61,28 @@ export function buildCave({ head, view }) {
         // living veins breathe slowly through the rock
         float pulse = .55 + .45*sin(uTime*.7 + vW.x*.35 + vW.z*.27 + vW.y*.5), g = vX.z*smoothstep(.35,.75,height + vX.z*.35);
         vec3 gc = vX.w < 2.5 ? vec3(.40,.16,1.) : mix(vec3(.02,.85,.72), vec3(.75,.10,.95), smoothstep(-.3,.6, sin(vW.x*.13 + 1.)*sin(vW.z*.11)));
-        col += gc*g*pulse*1.1*uGlow;
+        col += gc*g*pulse*1.1*uGlow; ${shine}
         col = applyWater(col, vW);
         gl_FragColor = vec4(finish(col), 1.);
       }`,
   });
-  for (const c of head.chunks) {
-    const g = new THREE.BufferGeometry(), at = (name, T, off, norm) => g.setAttribute(name, new THREE.BufferAttribute(view(T, off, c.nv*4), 4, norm));
-    at('aPos', Uint16Array, c.pos, true); at('aNrm', Int8Array, c.nrm, true); at('aAlb', Uint8Array, c.alb, true); at('aLit', Uint8Array, c.lit, true);
-    g.setIndex(new THREE.BufferAttribute(view(Uint16Array, c.idx, c.ni), 1));
-    const lo = new THREE.Vector3(...c.lo), hi = new THREE.Vector3(...c.hi), mid = lo.clone().add(hi).multiplyScalar(.5);
-    g.boundingSphere = new THREE.Sphere(mid.clone().sub(lo).divideScalar(c.sz), hi.distanceTo(lo)/2/c.sz);
-    const m = new THREE.Mesh(g, mat); m.position.copy(lo); m.scale.setScalar(c.sz); m.updateMatrixWorld(); m.matrixAutoUpdate = false;
-    m.userData.cull = { c: mid, r: hi.distanceTo(lo)/2, chunk: group.children.length }; group.add(m);
-  }
+}
+export function chunk(c, view, mat) {
+  const g = new THREE.BufferGeometry(), at = (name, T, off, norm) => g.setAttribute(name, new THREE.BufferAttribute(view(T, off, c.nv*4), 4, norm));
+  at('aPos', Uint16Array, c.pos, true); at('aNrm', Int8Array, c.nrm, true); at('aAlb', Uint8Array, c.alb, true); at('aLit', Uint8Array, c.lit, true);
+  g.setIndex(new THREE.BufferAttribute(view(Uint16Array, c.idx, c.ni), 1));
+  const lo = new THREE.Vector3(...c.lo), hi = new THREE.Vector3(...c.hi), mid = lo.clone().add(hi).multiplyScalar(.5);
+  g.boundingSphere = new THREE.Sphere(mid.clone().sub(lo).divideScalar(c.sz), hi.distanceTo(lo)/2/c.sz);
+  const m = new THREE.Mesh(g, mat); m.position.copy(lo); m.scale.setScalar(c.sz); m.updateMatrixWorld(); m.matrixAutoUpdate = false;
+  m.userData.cull = { c: mid, r: hi.distanceTo(lo)/2 }; return m;
+}
+
+export function buildCave({ head, view }) {
+  const group = new THREE.Group(), { n, h, at } = head.vol;
+  const t = new THREE.Data3DTexture(view(Uint8Array, at, n[0]*n[1]*n[2]*4), ...n); t.format = THREE.RGBAFormat; t.minFilter = t.magFilter = THREE.LinearFilter; t.unpackAlignment = 1; t.needsUpdate = true;
+  U.uVol.value = t; U.uVolMin.value.set(GRID.min[0]-h/2, GRID.min[1]-h/2, GRID.min[2]-h/2); U.uVolInv.value.set(1/(n[0]*h), 1/(n[1]*h), 1/(n[2]*h));
+
+  const mat = rock(); for (const c of head.chunks) { const m = chunk(c,view,mat); m.userData.cull.chunk = group.children.length; group.add(m); }
 
   // open water behind everything
   const sea = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 20), material({ side: THREE.BackSide, depthWrite: false,
@@ -125,7 +130,7 @@ export function buildCave({ head, view }) {
           vec3 o = refract(v,n,1.333), mirror = vol(vW+h*4.).rgb*vec3(.3,.62,.75), c = dot(o,o) > .1 ? mix(vol(vW+vec3(0.,2.,0.)).rgb*.6 + worms(normalize(o))*2.2*uGlow, mirror, pow(1.-clamp(dot(normalize(o),-n),0.,1.),4.)) : mirror;
           gl_FragColor = vec4(finish(applyWater(c,vW)),1.); }` })); m.position.set(c[0],0,c[2]); m.renderOrder = 10; m.userData.cull = { c: new THREE.Vector3(...c), r: r[0]+2.5 }; group.add(m); }
   for (const s of SHAFTS) { const p = surfacePoint(s), m = new THREE.Mesh(new THREE.CircleGeometry(s.r + (s.zone ? 2 : 7), 40).rotateX(Math.PI/2), surf); m.position.set(p[0], 0, p[2]); m.renderOrder = 10; group.add(m); }
-  return { group, sdf: makeSDF(head.sdf.n, view(Int8Array, head.sdf.at, head.sdf.n[0]*head.sdf.n[1]*head.sdf.n[2])) };
+  const sdf = makeSDF(head.sdf.n, view(Int8Array, head.sdf.at, head.sdf.n[0]*head.sdf.n[1]*head.sdf.n[2])); return { group, sdf };
 }
 
 // Distance-to-rock lookup (metres, positive in water): used for collision, fauna and shafts.
@@ -135,5 +140,6 @@ function makeSDF([nx, ny, nz], D) {
     const i = x|0, j = y|0, k = z|0, o = i+j*nx+k*nx*ny, s = nx*ny; x -= i; y -= j; z -= k; const L = (a,b,t) => a+(b-a)*t;
     return L(L(L(D[o],D[o+1],x), L(D[o+nx],D[o+nx+1],x), y), L(L(D[o+s],D[o+s+1],x), L(D[o+s+nx],D[o+s+nx+1],x), y), z)/12; };
   const grad = (p, out) => out.set(f(p.x+.5,p.y,p.z)-f(p.x-.5,p.y,p.z), f(p.x,p.y+.5,p.z)-f(p.x,p.y-.5,p.z), f(p.x,p.y,p.z+.5)-f(p.x,p.y,p.z-.5));
-  return { at: p => f(p.x, p.y, p.z), f, grad, push(p, r) { const g = new THREE.Vector3(); for (let i = 0; i < 24; i++) { const d = f(p.x,p.y,p.z); if (d >= r) break; grad(p,g); if (g.lengthSq() < 1e-6) break; p.addScaledVector(g.normalize(), Math.min(.5, r-d+.02)); } return p; } };
+  const at = (x, y, z) => x-GRID.min[0]+(y-GRID.min[1])*nx+(z-GRID.min[2])*nx*ny;
+  return { D, cell: at, at: p => f(p.x, p.y, p.z), f, grad, push(p, r) { const g = new THREE.Vector3(); for (let i = 0; i < 24; i++) { const d = f(p.x,p.y,p.z); if (d >= r) break; grad(p,g); if (g.lengthSq() < 1e-6) break; p.addScaledVector(g.normalize(), Math.min(.5, r-d+.02)); } return p; } };
 }

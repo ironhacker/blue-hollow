@@ -1,6 +1,6 @@
 // The hidden caves (?caves): can a diver get all the way through, back out, and never stick? Add lite for the Quest 2 version.
 const {chromium}=require('playwright');(async()=>{const b=await chromium.launch({args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:160,height:100}}),errs=[];p.on('pageerror',e=>errs.push(e.message));p.on('console',m=>{if(m.type()==='error')errs.push(m.text().slice(0,300))});
-await p.goto('http://localhost:8080/?caves'+(process.argv[2]==='lite'?'&lite':''));await p.waitForFunction('window.__game',null,{timeout:60000});await p.click('#swim');
+await p.goto('http://localhost:8080/?caves'+(process.argv[2]==='lite'?'&lite':''));await p.waitForFunction('window.__game',null,{timeout:60000});await p.click('#swim');await p.evaluate(()=>__game.pool.set(true));
 console.log(JSON.stringify(await p.evaluate(async()=>{const T=await import('three'),{SECRET:S,ROUTE,secretness}=await import('./src/world.js'),g=__game,P=g.player,s=P.sdf,out={};g.renderer.setAnimationLoop(null);P.setDrift(false);const r1=v=>v.toArray().map(x=>+x.toFixed(1));let t=0;
  const V=a=>new T.Vector3(a[0],a[1],a[2]),lines={squeeze:S.squeeze,drop:S.drop,slide:S.slide};
  // room along each passage: the diver needs .75 m

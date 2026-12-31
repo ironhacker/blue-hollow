@@ -184,11 +184,11 @@ function blocks(all, n, size = 18) {                // split instances into bloc
 // Puts the largest first, so a block far away can draw only those still in sight. Returns how far each one is seen.
 function bySize(data, k) { const n = data.length/14, old = data.slice(), ids = [...Array(n).keys()].sort((a,b) => old[b*14+8]-old[a*14+8]); ids.forEach((i,j) => data.set(old.subarray(i*14,i*14+14),j*14)); return Float32Array.from(ids,i => old[i*14+8]*k); }
 // Touch an anemone and it shuts, stays shut while you are there, then slowly opens again. hands: positions; felt(i): hand i has just touched one.
-function anemoneTouch(inst, view) {
+function anemoneTouch(inst, view, group) {
   const all = [], slots = U.uTouch.value.map(u => ({ u, a: null, shut: 0, hold: 0 })), REST = 1.2;
-  for (const [key, { n, at }] of Object.entries(inst)) if (key.startsWith('anem:')) { const d = view(Float32Array, at, n*14); for (let i = 0; i < n; i++) { const o = i*14, s = d[o+8]; all.push({ p: V(d[o],d[o+1],d[o+2]), mid: V(0,s*.5,0).applyQuaternion(new THREE.Quaternion(d[o+3],d[o+4],d[o+5],d[o+6])).add(V(d[o],d[o+1],d[o+2])), r: .12+s*.62 }); } }
+  for (const [key, { n, at }] of Object.entries(inst)) if (key.startsWith('anem:')) { const d = view(Float32Array, at, n*14); for (let i = 0; i < n; i++) { const o = i*14, s = d[o+8]; all.push({ p: V(d[o],d[o+1],d[o+2]), mid: V(0,s*.5,0).applyQuaternion(new THREE.Quaternion(d[o+3],d[o+4],d[o+5],d[o+6])).add(V(d[o],d[o+1],d[o+2])), r: .12+s*.62, lid: key === 'anem:lid' }); } }
   return (dt, hands, felt) => {
-    hands.forEach((h, i) => { for (const a of all) if (Math.abs(a.mid.x-h.x) < a.r && a.mid.distanceTo(h) < a.r) {
+    hands.forEach((h, i) => { for (const a of all) if (!(a.lid && group.userData.lidGone) && Math.abs(a.mid.x-h.x) < a.r && a.mid.distanceTo(h) < a.r) {
       let s = slots.find(q => q.a === a); if (!s) { s = slots.reduce((m, q) => q.shut < m.shut ? q : m); s.a = a; s.shut = 0; s.hold = 0; } if (s.hold <= 0) felt?.(i); s.hold = REST; } });
     for (const s of slots) if (s.a) { s.hold -= dt; s.shut = s.hold > 0 ? Math.min(1, s.shut+dt*3) : Math.max(0, s.shut-dt/4.5); s.u.set(s.a.p.x, s.a.p.y, s.a.p.z, s.shut*s.shut*(3-2*s.shut)); if (!s.shut && s.hold <= 0) s.a = null; }
   };
@@ -204,11 +204,11 @@ export function buildScenery({ head, view }, lite = false) {
     else { const ib = new THREE.InstancedInterleavedBuffer(data, 14, 1), make = src => { const g = new THREE.InstancedBufferGeometry(); g.index = src.index; Object.assign(g.attributes, src.attributes); g.instanceCount = n; [['iPos',3,0],['iQuat',4,3],['iScl',3,7],['iCol',3,10],['iSeed',1,13]].forEach(([a,s,o]) => g.setAttribute(a, new THREE.InterleavedBufferAttribute(ib, s, o))); g.boundingSphere = ball; return g; };
       const g = make(geo[kind] ??= GEO[kind](lite)); m = new THREE.Mesh(g, mat[kind] ??= MAT[kind]()); if (kind === 'strand') m.renderOrder = 20;
       if (!lite && GEO[kind].length) m.userData.lod = [g, make(far[kind] ??= GEO[kind](true))]; }   // simpler shapes in the distance
-    m.geometry.boundingSphere = ball; m.userData.kind = kind; m.userData.cull = { c: ball.center.clone(), r: ball.radius, goes, sky: ['palm','fern','vine'].includes(kind) && ball.center.y > -1 }; group.add(m); if (kind === 'crab') { m.userData.first = first; crabs.push(m); } if (kind in REEF && key !== 'anem:3') (reef[kind] ??= []).push(m);
+    m.geometry.boundingSphere = ball; m.userData.kind = kind; m.userData.key = key; m.userData.cull = { c: ball.center.clone(), r: ball.radius, goes, sky: ['palm','fern','vine'].includes(kind) && ball.center.y > -1 }; group.add(m); if (kind === 'crab') { m.userData.first = first; crabs.push(m); } if (kind in REEF && key !== 'anem:3') (reef[kind] ??= []).push(m);
   } }
   if (CORAL !== 'classic') sculptReef(reef, lite);
   if (CRABS !== 'classic') sculptCrabs(crabs, lite).catch(e => console.warn(e));
-  group.add(temple()); group.userData.touch = anemoneTouch(head.inst, view); return group;
+  group.add(temple()); group.userData.touch = anemoneTouch(head.inst, view, group); return group;
 }
 
 function stars(data, n) {                            // glow-worm constellations on the ceilings
