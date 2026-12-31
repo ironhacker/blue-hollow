@@ -151,7 +151,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 4. Update this document and the README.
 5. `npm run stamp -- "Updated <date>: what changed"`, commit, push to `main`.
 6. After a minute or two, check the test site: `live`.
-7. Only when the owner says "release": follow the release steps in [CLAUDE.md](CLAUDE.md) to publish to foxhollow.games.
+7. Only when the owner says "release": follow the release steps in [CLAUDE.md](CLAUDE.md) to publish to foxhollow.games. If only part of `main` may go out: put just those commits on top of `release` (a branch from it, `cherry-pick`, stamp, checks, push without force), then merge `release` back into `main` keeping main's files, so the next full release can move forward.
 
 **The Quest store app**
 
@@ -260,9 +260,9 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 |---|---|
 | Dec 31, 2026 | Hidden caves (test site only, now always there): five golden pearls light the captain's lantern, which can then be carried and shines all round; the octopus changes colour when touched and has a place in the book; fish and jellyfish around the ship; the grotto's water glows where a hand stirs it |
 | Dec 31, 2026 | Hidden caves (test site only): the pool that leads down is hidden. It looks like any other pool, with light in its cracks, bubbles, a low note and crabs looking in; a touch opens it, for good |
-| Dec 31, 2026 | Crystals and the temple's stones are solid: the diver slides along them, as along rock. Animals are not, on purpose |
 | Dec 31, 2026 | Crystals have depth: milky inside, clear at the edges, glowing gold from the root, with blunter points. NOT released |
-| Dec 31, 2026 | Crystals and the temple's stones are solid: the diver slides along them, as along rock. Animals are not, on purpose. NOT released |
+| Dec 31, 2026 | Released as version i97v: solid crystals and temple stones, and nothing else. Their new look is not in it |
+| Dec 31, 2026 | Crystals and the temple's stones are solid: the diver slides along them, as along rock. Animals are not, on purpose. |
 | Dec 31, 2026 | The test site is open: no gate, no code, and a list of new things to try with a button for each (hidden caves, pirate ship, calling a mermaid, testing the buying). foxhollow.games and the Meta app keep their gate. NOT released |
 | Dec 31, 2026 | Released as version oi1u: Reset in the menu inside the game, and nothing else |
 | Dec 31, 2026 | Reset in the menu inside the game, in the browser and in the Meta app: hide the pearls again, or start completely over (pearls, creature book and treasures). What was bought always stays |
