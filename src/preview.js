@@ -42,6 +42,7 @@ const STORE = {
 };
 const PAGES = APP ? STORE : WEB;
 if (META.on) { STORE.offer.tag = 'Test: only with a Meta test user'; STORE.missing = { title: 'Not for sale just yet', lines: ['Nothing was paid.','Please try again another day.'], keys: one(450,{ id: 'back', label: 'Back' }) }; STORE.outside = { title: 'Just outside VR', lines: ['Meta\u2019s payment page opens there.','You will come back to this very spot.'], keys: [] }; }
+PAGES.asked = { ...PAGES.offer, title: 'The full game' };      // the same sign, asked for in the menu: then it is not the end of anything
 
 // The headset's letters are wider than a computer's, so a line that would come too near the edge is drawn smaller
 function paint({ title, lines, keys, tag, hint, address }) {
@@ -88,11 +89,11 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   const rims = new Map(); for (const { keys } of Object.values(PAGES)) for (const { w, h } of keys) { if (rims.has(w+'x'+h)) continue; const r = 44, s = round(new THREE.Shape(),(w+14)*K,(h+14)*K,(r+7)*K); s.holes.push(round(new THREE.Path(),w*K,h*K,r*K)); rims.set(w+'x'+h,add(new THREE.ShapeGeometry(s,8),lit,59,.002)); }
   const beads = Array.from({ length: LONG },(_,i) => { const m = add(new THREE.CircleGeometry(.017,24),hollow,59,.002); put(m,W/2+(i-(LONG-1)/2)*60,238); return m; });
 
-  let page = 'offer', hover = null, typed = '', at = null, alpha = 0, sent = false, calm = false, left = 0, gliding = false, hung = false, spin = 0; const run = V(), goal = V(); const inks = [sheet.material,dot.material,lit,full,hollow];
+  let called = null, page = 'offer', hover = null, typed = '', at = null, alpha = 0, sent = false, calm = false, left = 0, gliding = false, hung = false, spin = 0; const run = V(), goal = V(); const inks = [sheet.material,dot.material,lit,full,hollow];
   const ready = () => alpha > .5 && page !== 'done';
   const rim = () => { for (const m of rims.values()) m.visible = false; const k = PAGES[page].keys.find(k => k.id === hover); if (k) { const m = rims.get(k.w+'x'+k.h); put(m,k.x+k.w/2,k.y+k.h/2); m.visible = true; } };
   const count = () => beads.forEach((m,i) => { m.visible = PAGES[page].keys === KEYS; m.material = i < typed.length ? full : hollow; });
-  function turnTo(name, held = '') { if (name === 'offer' && PAGES.screen && !renderer.xr.isPresenting) name = 'screen'; page = name; hover = null; typed = held; sheet.material.map = maps[name]; rim(); count(); }
+  function turnTo(name, held = '') { if (name === 'offer' && PAGES.screen && !renderer.xr.isPresenting) name = 'screen'; if (name === 'offer' && called) name = 'asked'; page = name; hover = null; typed = held; sheet.material.map = maps[name]; rim(); count(); }
   // Ask the browser not to clear the unlock when space runs low. It can still be cleared by hand; then the code opens it again.
   const hold = () => { navigator.storage?.persist?.().then(yes => note('preview: saved data '+(yes ? 'is kept' : 'may be cleared')),() => {}); };
   const keep = what => { kept = what; if (what) hold(); try { what ? localStorage.setItem(SAVE,JSON.stringify(what)) : localStorage.removeItem(SAVE); } catch { /* not remembered */ } };
@@ -104,33 +105,35 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   // Meta's payment page is asked for over VR first. If it doesn't open there, or VR ended on the way, the page behind takes over (desk) and the next dive begins at the same way out.
   let paying = false; const desk = APP && META.on ? buildDesk({ css: CSS, buy: () => pay(null) }) : null, bought = () => { if (!open) unlock('Meta\u2019s purchase',{ meta: true }); };
   async function pay(session) { paying = true; const now = await purchase(session).catch(e => { note(`meta: something went wrong, ${e}`); return 'failed'; }); paying = false; note(`meta: purchase ${now}`); keepLog(); if (now === 'done') bought(); return now; }
-  async function buyFromMeta() { if (paying) return; turnTo('busy'); const s = renderer.xr.getSession(), from = at; s?.addEventListener('end',() => { if (paying) desk.show('busy'); },{ once: true }); const now = await pay(s), inVR = renderer.xr.isPresenting; if (inVR && now !== 'shut') { if (page === 'busy') turnTo(now === 'cancelled' ? 'offer' : now === 'missing' ? 'missing' : now === 'done' ? 'done' : 'later'); return; }
+  async function buyFromMeta() { if (paying) return; turnTo('busy'); const s = renderer.xr.getSession(), from = called ?? at; s?.addEventListener('end',() => { if (paying) desk.show('busy'); },{ once: true }); const now = await pay(s), inVR = renderer.xr.isPresenting; if (inVR && now !== 'shut') { if (page === 'busy') turnTo(now === 'cancelled' ? 'offer' : now === 'missing' ? 'missing' : now === 'done' ? 'done' : 'later'); return; }
     resume = from; if (inVR) { note('meta: leaving VR to pay on the page'); turnTo('outside'); const gone = new Promise(r => s.addEventListener('end',r,{ once: true })); await new Promise(r => setTimeout(r,1500)); s.end().catch(() => {}); await gone; await new Promise(r => setTimeout(r,100)); }
     desk.show(now === 'shut' ? 'offer' : now); turnTo(open ? 'done' : 'offer'); }
-  const HERE = 'preview-gate', shop = APP ? null : buildShop({ redeem, player, code: () => kept?.code, mark: () => { try { sessionStorage.setItem(HERE,at ? gates.indexOf(at) : -1); } catch { /* back at the start, then */ } } });
+  const HERE = 'preview-gate', shop = APP ? null : buildShop({ redeem, player, code: () => kept?.code, mark: () => { try { sessionStorage.setItem(HERE,called ? [...called.head.toArray(),called.yaw].join() : at ? gates.indexOf(at) : -1); } catch { /* back at the start, then */ } } });
   // One press: out of VR and on to the payment page. Coming back, the next dive begins at the same way out (place).
   function leave() { turnTo('leaving'); note('preview: leaving to pay'); if (!renderer.xr.isPresenting) { shop.pay(); return; } const s = renderer.xr.getSession(); shop.leaveToPay(new Promise(r => s.addEventListener('end',r,{ once: true }))); setTimeout(() => s.end().catch(() => {}),600); }
   addEventListener('pageshow',e => { if (e.persisted) turnTo('offer'); });
   // The headset's browser keeps pages open for days. Coming back to the start screen, look for a newer version and load it.
   const mine = JSON.stringify(window.gameFiles); document.addEventListener('visibilitychange',async () => { const idle = () => !document.hidden && !document.body.classList.contains('playing') && !renderer.xr.isPresenting && !paying && !document.querySelector('dialog[open]'); if (!idle()) return;
     const v = await fetch('version.json?'+Date.now(),{ cache: 'no-store' }).then(r => r.ok ? r.json() : null).catch(() => null); if (v?.files && JSON.stringify(v.files) !== mine && idle()) location.reload(); });
-  let resume = null; try { const i = sessionStorage.getItem(HERE); if (back && i !== null) resume = gates[+i] ?? null; sessionStorage.removeItem(HERE); } catch { /* the usual start */ }
-  const place = () => { if (!resume) return null; const g = resume; resume = null; if (!open) sent = calm = true; return { head: player.sdf.push(g.c.clone().addScaledVector(g.n,-2.4),.8), yaw: Math.atan2(-g.n.x,-g.n.z) }; };
+  let resume = null; try { const i = sessionStorage.getItem(HERE); if (back && i !== null) { const n = i.split(',').map(Number); resume = n.length === 4 && n.every(Number.isFinite) ? { head: V().set(n[0],n[1],n[2]), yaw: n[3] } : gates[+i] ?? null; } sessionStorage.removeItem(HERE); } catch { /* the usual start */ }
+  const place = () => { if (!resume) return null; const g = resume; resume = null; if (!open) sent = calm = true; if (g.head) return { head: g.head.clone(), yaw: g.yaw }; return { head: player.sdf.push(g.c.clone().addScaledVector(g.n,-2.4),.8), yaw: Math.atan2(-g.n.x,-g.n.z) }; };
   // Shows the pass once per visit, while everything loads, and waits for nothing. Only a clear "blocked" ends it, and never during a dive: then it counts from the next visit.
   if (!APP && kept?.pass) ask('pass',{ pass: kept.pass, where: SITE }).then(a => { if (a.pass !== 'blocked') return; note('preview: this pass was blocked'); keep(null); if (!diving()) set(false); });
   // In the app: whoever already bought it, on this headset or another, finds the caves open. A "no" is never used to close them, because it also comes when Meta can't be reached.
   if (APP && META.on) { note('meta: real purchases are on'); if (!open) owned().then(yes => { if (yes && !open) { keep({ meta: true }); set(true); note('meta: bought earlier, all open'); } });
-    price().then(cost => { if (!cost || cost === PRICE || diving()) return; STORE.offer.keys[0].label = `Buy for ${cost}`; const t = paint(STORE.offer); renderer.initTexture(t); maps.offer = t; if (page === 'offer') sheet.material.map = t; }); }
+    price().then(cost => { if (!cost || cost === PRICE || diving()) return; STORE.offer.keys[0].label = `Buy for ${cost}`; for (const k of ['offer','asked']) { const t = paint(STORE[k]); renderer.initTexture(t); maps[k] = t; if (page === k) sheet.material.map = t; } }); }
   function point(px, py) { const h = px === null || !ready() ? null : PAGES[page].keys.find(k => px >= k.x && px <= k.x+k.w && py >= k.y && py <= k.y+k.h)?.id ?? null; if (h !== hover) { hover = h; rim(); } return h; }
   function press(what) {                             // as in the menu: returns 'close' when the sign should be put away
     if (!what || !ready()) return null; if (what === 'close') return what;
     if (shop && !renderer.xr.isPresenting && what === 'code') shop.open(what);      // on a screen, a proper panel with a box to type in
     else if (what === 'buy' && APP) META.on ? buyFromMeta() : turnTo('pretend'); else if (what === 'buy') leave(); else if (what === 'phone' || what === 'code') turnTo(what); else if (what === 'back') turnTo('offer'); else if (what === 'paid') unlock('the pretend payment',{ paid: true });
     else if (what === 'rub') { typed = typed.slice(0,-1); count(); } else if (what === 'enter') typed.length === SIX ? tryCode(typed) : turnTo('short',typed); else if (typed.length < LONG) { typed += what; count(); if (typed.length === LONG) tryCode(typed); } return what; }
-  const dismiss = () => { sent = calm = true; hover = null; rim(); note('preview: not now'); };
+  // Asked for in the menu: the same sign, right in front of you, wherever you are. It goes when it is put away or when you swim off.
+  function offer() { if (open) return; const f = V().copy(player.fwd).setY(0); if (f.lengthSq() < .01) f.set(0,0,-1); f.normalize(); called = { head: player.head.clone(), yaw: Math.atan2(-f.x,-f.z), spot: player.head.clone().addScaledVector(f,1.35) }; called.spot.y -= .06; at = null; alpha = 0; gliding = hung = false; turnTo('offer'); note('preview: sign asked for in the menu'); }
+  const dismiss = () => { if (called) called.over = true; sent = calm = true; hover = null; rim(); note('preview: not now'); };
 
   // The sign shows only near a way out, while you face it. "Not now" keeps it away until you have swum well clear, and for the rest of the visit it then comes only if you swim right up to where you are stopped, to say why.
-  const hide = () => { alpha = 0; at = null; hover = null; mesh.visible = false; };
+  const hide = () => { alpha = 0; at = called = null; hover = null; mesh.visible = false; };
   function update(dt, busy) {
     if (!document.body.classList.contains('playing')) { if (mesh.visible || at) hide(); return; }      // behind the start page there is no sign
     if (greet) { greet = false; keep({ early: true }); tell('Thank you for playing early. It is all yours, free'); }
@@ -138,11 +141,11 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
     measure(player.head); const near = gates.reduce((a,b) => a.r < WIDE && (b.r >= WIDE || Math.abs(a.s) < Math.abs(b.s)) ? a : b), here = near.r < WIDE, facing = player.fwd.dot(near.flat);
     for (const g of gates) { const want = open ? 0 : 1; g.k.value += Math.max(-dt*.4,Math.min(dt*.4,want-g.k.value)); g.mesh.visible = g.k.value > 0 && g.c.distanceTo(player.head) < 45; }
     if (!here || near.s < -11) sent = false; if (left > 0) left -= dt;
-    const show = !busy && here && (open ? left > 0 : !sent && near.s > (at ? -6.5 : calm ? STOP-.5 : -5) && near.s < 2 && facing > (at ? -.35 : .2));
-    if (show && !at) { if (page !== 'done') turnTo('offer'); at = near; gliding = true; hung = false; note(`preview: sign shown on the way to ${near.to}`); }
-    alpha = Math.max(0,Math.min(1,alpha+(show ? dt : -dt)*1.5)); if (!show && alpha === 0 && at) { at = null; turnTo('offer'); }
+    const show = called ? !busy && !called.over && (!open || left > 0) && called.head.distanceTo(player.head) < 2.5 : !busy && here && (open ? left > 0 : !sent && near.s > (at ? -6.5 : calm ? STOP-.5 : -5) && near.s < 2 && facing > (at ? -.35 : .2));
+    if (show && !at && !called) { if (page !== 'done') turnTo('offer'); at = near; gliding = true; hung = false; note(`preview: sign shown on the way to ${near.to}`); }
+    alpha = Math.max(0,Math.min(1,alpha+(show ? dt : -dt)*1.5)); if (!show && alpha === 0 && (at || called)) { at = called = null; turnTo('offer'); }
     mesh.scale.setScalar(renderer.xr.isPresenting ? 1 : Math.min(1,2*1.3*Math.tan(camera.fov/2*Math.PI/180)*camera.aspect*.94/SIZE[0]));      // on a phone held upright, narrow enough to see whole
-    mesh.visible = alpha > 0; for (const m of inks) m.opacity = alpha; if (!ready()) dot.visible = false; if (!at) return;
+    mesh.visible = alpha > 0; for (const m of inks) m.opacity = alpha; if (!ready()) dot.visible = false; if (called) { mesh.position.copy(called.spot); mesh.rotation.y = called.yaw; } if (!at) return;
     // hangs in the way out, level with your eyes and across from where you are. It stays put while you move a little; once you are well aside it comes after you on a soft spring, so it never starts or stops with a jolt. It comes to rest while you point at it
     const { c, flat } = at, side = V().set(-flat.z,0,flat.x), lateral = V().subVectors(player.head,c).dot(side), across = Math.max(-2.2,Math.min(2.2,lateral)), to = player.head.clone().addScaledVector(flat,Math.max(1.2,(SIGN-at.s)/at.n.dot(flat))).addScaledVector(side,across-lateral); to.y -= .06;
     const yaw = Math.atan2(player.head.x-to.x,player.head.z-to.z), off = Math.atan2(Math.sin(yaw-mesh.rotation.y),Math.cos(yaw-mesh.rotation.y));
@@ -161,5 +164,5 @@ export function buildPreview({ scene, camera, renderer, player, note, cheer, div
   set(open); turnTo('offer'); if (open && navigator.userAgentData) hold();      // again at later visits, as browsers may say yes only to a familiar page; not in Firefox, which asks the person
   // Back from the payment page. An open device sends nothing, because every send counts as a new device, but still shows the code.
   let fresh = 0; if (shop && handed) { const c = handed.replace(/\D/g,''); if (open && !kept.code && c.length === LONG) { keep({ ...kept, code: c }); set(true); } if (open) { shop.show(c); fresh = 1.2; } else shop.arrive(c).then(yes => { if (yes) fresh = 1.2; }); }
-  return { hide, place, shop, maps, mesh, dot, W, H, size: SIZE, point, press, dismiss, update, limit, gates, get open() { return ready(); }, get unlocked() { return open; }, get code() { return open && kept?.code; }, get page() { return page; }, get alpha() { return alpha; }, PAGES };
+  return { hide, offer, place, shop, maps, mesh, dot, W, H, size: SIZE, point, press, dismiss, update, limit, gates, get open() { return ready(); }, get unlocked() { return open; }, get code() { return open && kept?.code; }, get page() { return page; }, get alpha() { return alpha; }, PAGES };
 }
