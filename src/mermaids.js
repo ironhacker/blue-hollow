@@ -35,7 +35,7 @@ export function buildMermaids(sdf, curve, onNear, bubble, lite) {
       gl_FragColor = vec4(finish(applyWater(alb*L + emi + S + v.rgb*.10*f, vW)),1.); }` }));
   const plain = mesh.material, lively = faceMaterial(u), manner = buildManner(u);
   mesh.rotation.order = 'YXZ'; mesh.visible = false; mesh.frustumCulled = false;
-  const a = V(), b = V(), c = V(), g = V(); let wait = TRIAL ? 8 : 60+Math.random()*60, trail = 0, s = 0, dir = 1, gone = 0, roll = 0, rollAt = 0, sang = false, look = TRIAL ? 1 : Math.floor(Math.random()*LOOKS.length), ready = -1, busy = null, fresh = false;
+  const a = V(), b = V(), c = V(), g = V(); let wait = TRIAL ? 8 : 180+Math.random()*120, trail = 0, s = 0, dir = 1, gone = 0, roll = 0, rollAt = 0, sang = false, look = TRIAL ? 1 : Math.floor(Math.random()*LOOKS.length), ready = -1, busy = null, fresh = false;
   const nearest = head => { let k = 0, m = 1e9; for (let i = 0; i < n; i++) { const d = P[i].distanceToSquared(head); if (d < m) { m = d; k = i; } } return k/n*len; };
   const at = (x, o) => road.getPointAt((((x/len)%1)+1)%1, o);
   // Only one mermaid is in memory at a time; the next is fetched while nobody is about.
@@ -56,7 +56,7 @@ export function buildMermaids(sdf, curve, onNear, bubble, lite) {
     if ((trail -= dt) < 0) { trail = .35+Math.random()*.5; bubble?.(mesh.position); }
     if (!sang && d < 22) { sang = true; onNear?.(); }
     if (mesh.material === lively) manner.update(dt, mesh, head, u.uBeat.value);
-    const leaving = gone > 70 || (gone > 34 && d > 30); u.uShow.value = Math.min(1, Math.max(0, u.uShow.value + (leaving ? -dt : dt)*.4)); if (leaving && u.uShow.value <= 0) { mesh.visible = false; ready = -1; wait = TRIAL ? 15 : 150+Math.random()*150;   // rare enough to be special
+    const leaving = gone > 70 || (gone > 34 && d > 30); u.uShow.value = Math.min(1, Math.max(0, u.uShow.value + (leaving ? -dt : dt)*.4)); if (leaving && u.uShow.value <= 0) { mesh.visible = false; ready = -1; wait = TRIAL ? 15 : 600+Math.random()*300;   // rare enough to be special
       }
   } };
 }

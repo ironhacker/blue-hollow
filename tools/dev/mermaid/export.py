@@ -109,7 +109,7 @@ if SM.startswith('grin'):      # her own teeth, one by one: shaded at their side
 re=e0.copy()
 for s in(1,-1): i=e0[:,0]*s>0; kk,mm=('lookL',mL) if mL*s>0 else('lookR',mR); re[i]+=ek[kk][i]*abs((.080 if FIT else .034)/mm)
 keep_=lambda c:c.y<-.095
-piece('eyes',620,'eyes',rest=re,morph=[LX,LY,np.tile([0,.0075,0],(len(re),1))],eye=1,gloss=1)
+piece('eyes',620,'eyes',rest=re,morph=[LX*0,LY*0,np.tile([0,.0075,0],(len(re),1))],eye=1,gloss=1)
 if FIT: bp_=get(O['body_nomask'].data.vertices); i_=(bp_[:,2]>1.24)&(np.abs(bp_[:,0])<.09); bp_[i_]=A.move(bp_[i_],None,.9,clear=False); put(O['body_nomask'].data.vertices,bp_)      # her neck follows her jaw
 piece('body_nomask',2700,'skin'); 
 def topuv(v): return np.stack([np.abs(np.arctan2(v[:,0],-v[:,1]))/math.pi,np.clip((v[:,2]-.98)/.27,0,1)],1)
@@ -170,10 +170,16 @@ for p in PIECES:
             ff=np.where(fd)[0]
         dark_=(inn[p['f']].sum(1)>=2) if not FIT else fd; tile=np.where(np.repeat(dark_,3),'mouth',tile); uv[np.repeat(dark_,3)]=.5; print('mouth triangles',dark_.sum(),'front y',hv_[np.abs(hv_[:,2]-1.392)<.01][:,1].min())
     if p['tile'] in SW: uv[:]=.5
-    if p['tile']=='eyes' and FIT: d_=np.hypot(*((uv-EC)/ER).T); far=(d_>1.5)&(EYE0[((1-uv[:,1])*512).astype(int).clip(0,511),(uv[:,0]*512).astype(int).clip(0,511)].sum(1)<.3); print('pupil corners',far.sum(),'edge',np.sort(d_)[:5].round(2)); uv=np.clip((uv-EC)/(2*ER)+.5,.01,.99); uv[far]=.5      # the picture of her eye holds the iris, large and sharp; the white goes on to its edges
+    if p['tile']=='eyes' and FIT:
+        d_=np.hypot(*((uv-EC)/ER).T); far=(d_>1.5)&(EYE0[((1-uv[:,1])*512).astype(int).clip(0,511),(uv[:,0]*512).astype(int).clip(0,511)].sum(1)<.3); print('pupil corners',far.sum(),'edge',np.sort(d_)[:5].round(2)); far|=d_<.2      # her eyeballs never move, so they can't push through her lids: each corner stores where it lies on the ball, and the game paints the iris where she looks
+        ev=p['v'][f]; EU=np.zeros_like(uv)
+        for s in(1,-1):
+            i_=ev[:,0]*s>0; q=ev[i_]; k_=np.linalg.lstsq(np.c_[2*q,np.ones(len(q))],(q**2).sum(1),rcond=None)[0]; cc=k_[:3]; dn=q-cc; R_=np.linalg.norm(dn,axis=1); dn/=R_[:,None]; ring=(~far[i_])&(d_[i_]<1.0); ax_=dn[ring].mean(0); ax_/=np.linalg.norm(ax_); an=np.arccos(np.clip(dn@ax_,-1,1)); print('eye',s,'centre',cc.round(4),'radius',R_.min().round(4),R_.max().round(4),'axis',ax_.round(3),'iris angle',np.median(an[ring]/d_[i_][ring])*.456)
+            rt=np.cross([0,0,1.],ax_)*1.; rt/=np.linalg.norm(rt); rt*=np.sign(rt[0]); up=np.cross(ax_,rt); up*=np.sign(up[2]); EU[i_]=np.c_[dn@rt,dn@up]*.5+.5
     raw=uv.copy()
     if p['tile'] in TILE: uv[:,1]=1-uv[:,1]
     bx=np.array([BOX[k] for k in tile],float); U2=np.stack([(bx[:,0]+uv[:,0]*bx[:,2])/W_,(bx[:,1]+(1-uv[:,1])*bx[:,3])/W_],1)
+    if p['tile']=='eyes' and FIT: U2=EU
     key=np.c_[f,np.round(U2*8192)].astype(int); u,first,inv=np.unique(key,axis=0,return_index=True,return_inverse=True); vi=f[first]; v=p['v'][vi]; nm=p['name']
     tg=np.zeros((len(vi),4)); ax=np.abs(v[:,0])
     if nm=='body_nomask' or nm.startswith('cuff'): tg[:,0]=np.sign(v[:,0])*np.clip((ax-.13)/.45,0,1)
