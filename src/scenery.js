@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { modelGeo, modelMap, BUMP } from './models.js';
 import { TEMPLE, rng } from './world.js';
 import { INSTANCE, U, material } from './shaders.js';
-import { block, crystalShapes, hoop, post } from './solid.js';
+import { block, crystalShapes, hoop, post, TIP } from './solid.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export function merge(list) {                        // [{g, attrs:{name:[size, fn(x,y,z,i)]}}] -> one indexed geometry
@@ -82,16 +82,30 @@ const MAT = {
   coral: () => material({ vertex: VERT(FADE('coral')), fragment: lit(`alb = alb*alb*(.55 + .5*vT) + .3*vC*smoothstep(.75,1.2,vT); emi = alb*v.rgb*.9;`) }),
   fan: () => material({ ...two, vertex: VERT(SWAY(.05)), fragment: lit(`float a = atan(vP.x,vP.y)*24., r = length(vP.xy); float h = min(abs(fract(a + sin(r*9.)*.4)-.5), abs(fract(r*17. + sin(a)*.3)-.5)); if (h > .19 && r > .12) discard; if (r > 1.02 + .08*sin(a*1.7)) discard; alb *= alb*(1.-h*1.6)*1.3; emi = alb*v.rgb*.9;`, '.6') }),
   root: () => material({ ...two, vertex: VERT(SWAY(.006,.4)), fragment: lit(`alb *= .6 + .6*texture2D(uDetail, vW.xy*vec2(2.,.6)).b;`) }),
-  crystal: () => material({ vertex: VERT(''), fragment: HEADF + /* glsl */`
-    // selenite: milky, striated along its length, lit by whatever light reaches it
-    float ang = atan(vP.x,vP.z), f = pow(1. - abs(dot(N,V)), 2.5); vec3 rr = refract(-V, N, .66);
-    float str = texture2D(uDetail, vec2(ang*1.9 + vS*3., vP.y*.35 + vS)).b, cloud = texture2D(uDetail, vW.xy*.35 + vW.z*.3 + rr.xy*.5).b;
-    float milk = clamp(.35 + .8*cloud - .25*str, 0., 1.);
-    vec3 inside = vol(vW + rr*2.5).rgb*1.3 + vol(vW - N*.8).rgb*.6, mirror = vol(vW + reflect(-V,N)*4.).rgb;
-    vec3 c = vC*inside*(.45 + .75*milk) + mirror*f*1.6 + vC*vec3(1.45,1.02,.54)*(.09 + .20*pow(1.-vT,2.) + .11*milk)*(.9 + .1*sin(uTime*.4 + vS*6.28))*uGlow;
-    c += vC*sunLight(vW,v.a,.5)*(.35 + .4*milk); vec3 t = torch(vW,N); c += t*vC*(.6 + .8*milk) + t*9.*pow(max(dot(N, normalize(V + normalize(uTorchPos.xyz - vW))),0.), 70.);
-    float ea = abs(fract(ang/1.0472)-.5)*2.; c *= 1. + .35*smoothstep(.86,1.,ea);
-    c += mirror*pow(max(reflect(-V,N).y,0.),16.)*1.2; gl_FragColor = vec4(finish(applyWater(c, vW)), 1.); }` }),
+  crystal: () => material({
+    // The point is as long as the beam is wide, not a share of its length, and leans a little to one side, each its own way.
+    vertex: 'varying vec3 vL, vE, vF; varying vec4 vB;' + INSTANCE + /* glsl */`attribute float aTag; varying vec3 vW, vN, vC; varying float vT, vS;
+      void main() { float tip = min(.18*iScl.y, ${TIP.toFixed(2)}*iScl.x), k = clamp((position.y-.82)/.18,0.,1.), on = step(.0001,normal.y);
+        vec2 lean = vec2(cos(iSeed*39.),sin(iSeed*39.))*iScl.xz*.45; vec3 p = vec3(position.x*iScl.x, position.y < .82 ? position.y/.82*(iScl.y-tip) : iScl.y-tip+k*tip, position.z*iScl.z); p.xz += lean*k;
+        vec3 n = normal/vec3(iScl.x,mix(iScl.y,tip/.18,on),iScl.z); n.y -= on*dot(n.xz,lean)/tip; n = normalize(n+1e-5); vec4 back = vec4(-iQuat.xyz,iQuat.w);
+        vT = p.y/iScl.y; vS = iSeed; vC = iCol; vF = n; vN = qrot(iQuat,n); vW = qrot(iQuat,p)+iPos; vE = qrot(back,cameraPosition-vW); vL = vec3(p.xz-lean*k,p.y); vB = vec4(iScl.xz,1.-k,iScl.y);
+        gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`,
+    fragment: 'varying vec3 vL, vE, vF; varying vec4 vB;' + HEADF + /* glsl */`
+    // Selenite: clear at the thin edges, milky and lit from within where it is thick. The way through the six-sided beam is worked out exactly, so its far walls and the veils inside shift as you move.
+    vec3 n = normalize(vF), R = refract(-normalize(vE), n, .72), rr = refract(-V, N, .72); vec2 size = vB.xy*max(vB.z,.06), q = vL.xy/size, r = R.xz/size;
+    const vec3 mx = vec3(.5,1.,.5), mz = vec3(.866,0.,-.866); vec3 o = q.x*mx + q.y*mz, w = r.x*mx + r.y*mz, t3 = (.866 - o*sign(w))/max(abs(w),.0001); float t = min(min(t3.x,min(t3.y,t3.z)), vB.x*5.);
+    vec3 out3 = abs(o + w*t), in3 = abs(o); float second = out3.x+out3.y+out3.z-max(out3.x,max(out3.y,out3.z))-min(out3.x,min(out3.y,out3.z)), wall = .866-second, edge = .866-(in3.x+in3.y+in3.z-max(in3.x,max(in3.y,in3.z))-min(in3.x,min(in3.y,in3.z)));
+    float side = t3.x < min(t3.y,t3.z) ? sign(w.x) : t3.y < t3.z ? 2.*sign(w.y) : 3.*sign(w.z), facet = fract(side*.381+.5+vS);
+    vec2 a = (q + r*t*.25)*vec2(.17,.13), b = (q + r*t*.7)*vec2(.27,-.33); float y1 = (vL.z + R.y*t*.25)/vB.x, y2 = (vL.z + R.y*t*.7)/vB.x;
+    float veil = texture2D(uDetail, vec2(a.x+a.y+vS*3., y1*.012+vS)).b, deep = texture2D(uDetail, vec2((b.x+b.y)*.45+vS*7., y2*.030+(b.x-b.y)*.9), 1.5).b;
+    float thick = 1.-exp(-t/vB.x*(.22+.9*veil*(.5+vS))), core = exp(-4.5*pow(q.x*r.y-q.y*r.x,2.)/max(dot(r,r),.0001)), sheet = smoothstep(.45,.75,deep), f = .04+.96*pow(1.-max(dot(N,V),0.),4.);
+    vec3 behind = vol(vW + rr*(t+1.5)).rgb, mirror = uLite > .5 ? v.rgb : vol(vW + reflect(-V,N)*4.).rgb, light = v.rgb*.55 + behind*.75;
+    float root = smoothstep(.75,0.,vT), glow = (.85+.15*sin(uTime*.4+vS*6.28))*uGlow; vec3 own = mix(vC, vec3(1.), smoothstep(.3,.6,vC.b)), milk = own*(vec3(.92,.98,1.02)*dot(light,vec3(.30,.40,.30)) + light*.35);
+    vec3 c = behind*own*own*vec3(.30,.66,.90)*(1.-thick)*.8 + thick*milk*(.17+.36*veil+.40*sheet)*(.66+.6*facet)
+      + own*mix(vC,vec3(1.),.5)*core*thick*(mix(vec3(.92,.96,.98), vec3(1.85,.84,.27), smoothstep(.05,.8,root))*(.30+1.05*root*root)*(.75+.5*sheet))*glow*(1.+.8*(1.-own.b));
+    float fw = fwidth(wall)+.012, fe = fwidth(edge)+.010; c += light*own*(.30*smoothstep(fw*1.5,0.,wall)*(1.-.6*thick) + .55*smoothstep(fe*1.5,0.,edge));
+    c += mirror*f*1.3 + vC*sunLight(vW,v.a,.5)*(.2+.5*thick*veil); vec3 T = torch(vW,N); c += T*vC*(.12+.55*thick*(.3+veil)) + T*(2.+3.*veil)*pow(max(dot(N, normalize(V + normalize(uTorchPos.xyz - vW))),0.), 110.);
+    gl_FragColor = vec4(finish(applyWater(c, vW)), 1.); }` }),
   anem: () => material({ vertex: VERT(ANEMONE + FADE('anem')), fragment: lit(/* glsl */`
       float near = exp(-.6*dot(vW-uHandA.xyz,vW-uHandA.xyz)) + exp(-.6*dot(vW-uHandB.xyz,vW-uHandB.xyz)), tip = smoothstep(1.05,1.4,vT), rim = pow(1.-abs(dot(N,V)),1.5), deep = smoothstep(-38.,-46.,vW.y);
       float pulse = .65 + .35*sin(uTime*.8 + vS*6.28 + vW.x*.4); vec3 body = mix(vC*.75, vC*vec3(.95,1.,1.) + .15, smoothstep(.4,1.2,vT)); alb = mix(body*body, vC*.12, deep);

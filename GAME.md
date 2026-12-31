@@ -96,7 +96,7 @@ Mermaid rules: no scales on the upper body, cloth tops, and a fish-like swim.
 | Reef coral: staghorn, table, brain, tube sponge, anemone | Sculpted model, tinted by the game | New, Dec 2026. Table coral smoothed with `soften.py`; its original sculpt is not kept here. Brain coral rounded with `round-brain.py`. Quest 2 draws one shape of each at every distance (`reef-*-one.dat`), so none changes as you swim past; Quest 3 and computers use the full one near and `-far` beyond. Both copies: `coral-far.mjs`, `brain-far.mjs` |
 | Sea fans | Cut-out picture on a curved sheet | New, Dec 2026 |
 | Stalactites | Code | Good shapes; the surface looks like wood grain |
-| Crystals | Code | Flat and papery; needs depth and glow |
+| Crystals | Code | New look, Dec 31, 2026, after the selenite of Naica: clear edges, a milky middle, a golden glow from the root. The way through each beam is worked out, so its far walls and inner veils shift as you move. One look at every distance, on every headset |
 | Plants, ruins, glowing life | Code | Fine |
 
 ## 5. How things are made
@@ -221,7 +221,6 @@ Decided Dec 29 and 30, 2026, released Dec 30, 2026 (version f7s8): The Sunwell i
 **Suggested**
 
 - Stalactites: a wet, glistening stone surface
-- Crystals: depth and inner glow
 - New characters: an octopus first, then seahorses and a sea otter
 
 **Pick up here (written Dec 27, 2026)**
@@ -258,7 +257,8 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
-| Dec 31, 2026 | Crystals and the temple's stones are solid: the diver slides along them, as along rock. Animals are not, on purpose |
+| Dec 31, 2026 | Crystals have depth: milky inside, clear at the edges, glowing gold from the root, with blunter points. NOT released |
+| Dec 31, 2026 | Crystals and the temple's stones are solid: the diver slides along them, as along rock. Animals are not, on purpose. NOT released |
 | Dec 31, 2026 | The test site is open: no gate, no code, and a list of new things to try with a button for each (hidden caves, pirate ship, calling a mermaid, testing the buying). foxhollow.games and the Meta app keep their gate. NOT released |
 | Dec 31, 2026 | Released as version oi1u: Reset in the menu inside the game, and nothing else |
 | Dec 31, 2026 | Reset in the menu inside the game, in the browser and in the Meta app: hide the pearls again, or start completely over (pearls, creature book and treasures). What was bought always stays |
