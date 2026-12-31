@@ -1,10 +1,10 @@
-import sys
+import sys,os
 exec(open('/tmp/mw/common.py').read())
 from mathutils.bvhtree import BVHTree
 WHO=sys.argv[1]; RES=int(sys.argv[2]); WHAT=sys.argv[3].split(',')
 CH=dict(
- coral=dict(jaw=.075,chin=-.001,chinw=-.10,long=-.002,nose=.48,tip=.006,lips=.50,mouth=.22,eye=.24,tilt=.04,round=.0,skin=(1.42,1.15,1.07),lip=(.03,.38,.29),blush=.95,freck=.20,hue=.38,esat=.85,eval=.95,iris=1.40,browh=.46,
-   hair=((.075,.016,.006),(.40,.095,.022),(.86,.36,.10)),brow=(.27,.095,.04),style='flow'),
+ coral=dict(jaw=.075,chin=-.001,chinw=-.10,long=-.002,nose=.30,tip=.004,lips=.34,mouth=.22,eye=.20,tilt=.04,round=.0,skin=(1.46,1.09,.99),lip=(.12,.52,.44),blush=.95,freck=.34,hue=.38,esat=.85,eval=.95,iris=.93,browh=.46,
+   hair=((.062,.013,.006),(.37,.082,.026),(.82,.33,.13)),brow=(.27,.095,.04),style=os.environ.get('HAIR','wavy')),
  tide=dict(jaw=.09,chin=.001,chinw=-.06,long=.002,nose=.44,tip=.005,lips=.42,mouth=.18,eye=.23,tilt=.07,round=.0,skin=(1.08,.735,.555),lip=(.02,.36,.27),blush=.70,freck=.0,hue=.53,esat=.95,eval=1.12,iris=1.36,browh=.52,browup=.005,
    hair=((.004,.004,.006),(.022,.017,.020),(.13,.10,.115)),brow=(.040,.022,.016),style='sleek'),
  sun=dict(jaw=-.02,chin=-.003,long=-.012,nose=.16,tip=.004,lips=.10,mouth=.02,eye=.22,tilt=.0,round=.05,skin=(.62,.365,.255),lip=(.02,.38,.30),blush=.7,freck=.0,hue=.035,esat=.95,eval=.92,
@@ -13,7 +13,7 @@ CH=dict(
    hair=((.018,.05,.085),(.10,.27,.36),(.62,.86,.86)),brow=(.045,.075,.10),style='pony'))[WHO]
 rng=np.random.default_rng(7); LITE=WHAT==['export']; TILE={}
 bpy.ops.wm.read_factory_settings(use_empty=True)
-with bpy.data.libraries.load('/tmp/mw/base2.blend') as (a,b): b.objects=a.objects
+with bpy.data.libraries.load('/tmp/mw/base3.blend') as (a,b): b.objects=a.objects
 O={o.name:o for o in b.objects if o.type=='MESH' and not o.name.startswith(('GEO','WGT'))}
 col=bpy.context.scene.collection
 for o in O.values(): col.objects.link(o)
@@ -44,12 +44,12 @@ for n in FACE:
         p=p.copy()
         if n=='eyebrows':   # a finer brow that tapers at both ends and arches
             for s in(1,-1):
-                i=base[:,0]*s>0; ax=np.abs(base[i,0]); c=np.polyfit(ax,base[i,2],2); r=(ax-.0245)/(ax.max()-.0245); r=np.clip(r,0,1); pr=c_.get('browh',.80)*np.clip(r/.22,0.05,1)**.6*np.clip((1-r)/.75,.03,1)**.7; off=base[i,2]-np.polyval(c,ax); q=p[i]; q[:,1]-=.0012; q[:,2]+=-off*(1-pr)+.004*np.sin(math.pi*np.clip(r*.85,0,1))+(.006 if WHO=='coral' else c_.get('browup',.002)); p[i]=q
+                i=base[:,0]*s>0; ax=np.abs(base[i,0]); c=np.polyfit(ax,base[i,2],2); r=(ax-.0245)/(ax.max()-.0245); r=np.clip(r,0,1); pr=c_.get('browh',.80)*np.clip(r/.22,0.05,1)**.6*np.clip((1-r)/.75,.03,1)**.7; off=base[i,2]-np.polyval(c,ax); q=p[i]; q[:,1]-=.0012; q[:,2]+=-off*(1-pr)+.004*np.sin(math.pi*np.clip(r*.85,0,1))+c_.get('browup',.003); p[i]=q
         if n=='eyelashes' and name=='blink':
             for s in(1,-1):
                 i=base[:,0]*s>0; q=p[i]; ax=np.abs(q[:,0]); c=np.polyfit(ax,q[:,2],3); m=np.polyval(c,ax); q[:,2]=m+(q[:,2]-m)*.4-.002; q[:,1]-=.005; p[i]=q
         p=eyes(p+D)
-        if n in('gums_upper','tongue'): p[:,0]*=.90; p[:,1]+=.003; p[:,2]+=(.0010 if name in('joy','laugh') else -.001)*(n=='gums_upper')
+        if n in('gums_upper','tongue'): p[:,0]*=.90 if not name.startswith('grin') else 1.; p[:,1]+=.003; p[:,2]+=(.0010 if name in('joy','laugh') else -.001)*(n=='gums_upper')
         return p
     K={k.name:f(get(k.data),k.name) for k in ks}; B0=f(base)
     if n=='head':     # smooth the pouch under the eye in every expression
@@ -66,7 +66,7 @@ SK=np.array(c_['skin']); h=O['head']; p=get(h.data.vertices); x,y,z=p.T; t=np.on
 bl=np.exp(-((np.abs(x)-.066)/.026)**2-((z-1.424)/.021)**2)*fr*c_['blush']; t*=1-bl[:,None]*np.array([-.06,.20,.14])
 no=np.exp(-(x/.020)**2-((z-1.432)/.016)**2)*fr*c_['blush']; t*=1-no[:,None]*np.array([-.03,.10,.07])
 b0=get(b.objects[0].data.vertices) if 0 else None
-zl=1.393-Lz; li=np.exp(-(x/(.034*(1-c_['mouth'])))**4-((z-zl)/(.0125*(1-c_['lips']*.8)))**4)*sm(-.110,-.122,y); t*=1-li[:,None]*np.array(c_['lip'])
+zl=1.393-Lz; li=np.exp(-(x/(.034*(1-c_['mouth']*.6)))**8-((z-zl)/np.where(z>zl,.0088*(1-c_['lips']*.6),.0122*(1-c_['lips']*.5)))**8)*sm(-.110,-.122,y); t*=1-li[:,None]*np.array(c_['lip'])
 sh=np.exp(-((np.abs(x)-.046)/.034)**2-((z-1.503)/.017)**2)*fr; t*=1+sh[:,None]*np.array([.16,.24,.26])
 color(h,'tint',t*SK,alpha=1-np.clip(np.exp(-((np.abs(x)-.048)/.034)**2-((z-1.432)/.018)**2)+no*.8,0,1)*fr*(c_['freck']>0)); color(O['body_nomask'],'tint',np.ones((len(O['body_nomask'].data.vertices),3))*SK)
 for n in('head','body_nomask'):
@@ -77,12 +77,23 @@ def setmat(o,m): o.data.materials.clear(); o.data.materials.append(m)
 em=mat('eye',rough=.7,img=bpy.data.images.load('/tmp/mw/maps/TEX-rain_eyes_diffuse.png')); q=em.node_tree; bs=q.nodes['Principled BSDF']; im=[n for n in q.nodes if n.type=='TEX_IMAGE'][0]; hs=q.nodes.new('ShaderNodeHueSaturation'); hs.inputs['Hue'].default_value=c_['hue']; hs.inputs['Saturation'].default_value=c_['esat']; hs.inputs['Value'].default_value=c_.get('eval',1.12); q.links.new(im.outputs[0],hs.inputs['Color']); ml=q.nodes.new('ShaderNodeMix'); ml.data_type='RGBA'; ml.blend_type='DARKEN'; ml.inputs[0].default_value=1; ml.inputs[7].default_value=(.80,.79,.78,1); q.links.new(hs.outputs[0],ml.inputs[6]); q.links.new(ml.outputs[2],bs.inputs['Base Color']); q.links.new(ml.outputs[2],bs.inputs['Emission Color']); bs.inputs['Emission Strength'].default_value=.20
 setmat(O['eyes'],em); setmat(O['eyebrows'],mat('brow',c_['brow'],.7)); setmat(O['eyelashes'],mat('lash',(.014,.008,.009),.6))
 ms=O['gums_upper'].data.materials; ms[0]=mat('gum',(.62,.22,.20),.35); ms[1]=mat('teeth',(.93,.90,.85),.2); bs=ms[1].node_tree.nodes['Principled BSDF']; bs.inputs['Emission Color'].default_value=(1,.97,.92,1); bs.inputs['Emission Strength'].default_value=.38
-keep(O['gums_upper'],lambda c:c.y<-.108)
+if LITE:      # her own separate teeth, without the gums
+    bm=bmesh.new(); bm.from_mesh(O['gums_upper'].data); bmesh.ops.delete(bm,geom=[f for f in bm.faces if f.material_index==0],context='FACES'); bm.verts.ensure_lookup_table(); lay=bm.verts.layers.int.new('tooth'); seen=set(); nt=0
+    for v0 in bm.verts:
+        if v0.index in seen: continue
+        st_=[v0]; seen.add(v0.index); nt+=1
+        while st_:
+            q=st_.pop(); q[lay]=nt
+            for e in q.link_edges:
+                w=e.other_vert(q)
+                if w.index not in seen: seen.add(w.index); st_.append(w)
+    bm.to_mesh(O['gums_upper'].data); bm.free(); print('TEETH',nt,len(O['gums_upper'].data.vertices),sum(len(q.vertices)-2 for q in O['gums_upper'].data.polygons))
+else: keep(O['gums_upper'],lambda c:c.y<-.108)
 # neck join
 hb=BVHTree.FromPolygons([tuple(q) for q in get(h.data.vertices)],[tuple(q.vertices) for q in h.data.polygons]); C=np.array([0,-.012,1.50])
 keep(O['body_nomask'],lambda c:c.z>.99 or abs(c.x)>.19)
 bm=bmesh.new(); bm.from_mesh(O['body_nomask'].data); ed_=[e for e in bm.edges if e.is_boundary and all(q.co.z>1.24 and abs(q.co.x)<.09 for q in e.verts)]
-for q in [q for q in bmesh.ops.extrude_edge_only(bm,edges=ed_)['geom'] if isinstance(q,bmesh.types.BMVert)]: q.co=q.co+Vector((0,0,.022 if LITE else .010)); n_=hb.find_nearest(q.co); q.co=n_[0]-n_[1]*.0005
+for q in [q for q in bmesh.ops.extrude_edge_only(bm,edges=ed_)['geom'] if isinstance(q,bmesh.types.BMVert)]: q.co=q.co+Vector((0,0,.034 if LITE else .010)); n_=hb.find_nearest(q.co); q.co=n_[0]-n_[1]*(.011 if LITE else .0005)
 bm.normal_update(); bm.to_mesh(O['body_nomask'].data); bm.free()
 exec(open('/tmp/mw/hair.py').read()); exec(open('/tmp/mw/outfit.py').read().replace('NA=241','NA=241\nif LITE: exec(open("/tmp/mw/coarse.py").read())'))
 if WHO in('coral','tide'): exec(open('/tmp/mw/tail.py').read().replace('n,k=90,48','n,k=(24,14) if LITE else (90,48)'))

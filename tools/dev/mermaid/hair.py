@@ -7,15 +7,15 @@ for i in range(16): f=rng.integers(25,90); fine+=np.sin(2*math.pi*f*xx[None]+rng
 nz=lambda a:(a-a.min())/(a.max()-a.min()); st=nz(st); fine=nz(fine); srgb=lambda a:np.where(a<.0031,a*12.92,1.055*np.clip(a,1e-6,1)**(1/2.4)-.055)
 ed=sm(0,.16,np.minimum(xx,1-xx))[None]; g=(.30+.30*st+.10*(fine-.5))*(.62+.38*ed)*(.78+.42*yy); g=np.clip(g*1.12,0,1)[...,None]; dk,md,lt=[np.array(q) for q in c_['hair']]
 ht=np.where(g<.5,dk+(md-dk)*g*2,md+(lt-md)*(g*2-1))
-if WHO=='coral': tp=(sm(.60,1,yy)*.15)[...,None]; ht=ht*(1-tp)+np.array([1.,.66,.34])*(.45+.6*g)*tp      # sun-bleached ends
+if WHO=='coral': tp=(sm(.60,1,yy)*.10)[...,None]; ht=ht*(1-tp)+np.array([1.,.66,.34])*(.45+.6*g)*tp      # sun-bleached ends
 hm=mat('hair',rough=.40,img=image('hairc',np.clip(srgb(ht),0,1)),bump=image('hairb',st*.6+fine*.4)); [setattr(q.inputs['Strength'],'default_value',.10) for q in hm.node_tree.nodes if q.type=='BUMP']; hm.node_tree.nodes['Principled BSDF'].inputs['Specular IOR Level'].default_value=.38
 V=[];F=[];UV=[];LK=[]; cnt=0
-def lock(P,w,th,seed,n=40,k=12,wave=0,turns=2.4,curl=0,cturn=6,start=.42,cs=.25,axis=None):
+def lock(P,w,th,seed,n=40,k=12,wave=0,turns=2.4,curl=0,cturn=6,start=.42,cs=.25,axis=None,ws=(.30,.75)):
     global cnt
-    if LITE: n,k=max(12,int(n*.34)),4
+    if LITE: n,k=max(12,int(n*.34)),(6 if c_['style']=='wavy' else 4)
     t=np.linspace(0,1,n); c=bez(P,t); d=np.gradient(c,axis=0); d/=np.linalg.norm(d,axis=1)[:,None]; o=c-(C+[0,.03,0]); o[:,2]*=np.clip(1-t*1.6,0,1)
     s_=np.cross(d,o); s_/=np.linalg.norm(s_,axis=1)[:,None]; u=np.cross(s_,d)
-    if wave: am=wave*sm(.30,.75,t); ph=t*turns*6.283+seed; c=c+s_*(am*np.sin(ph))[:,None]+u*(am*.7*np.sin(ph+1.3))[:,None]
+    if wave: am=wave*sm(*ws,t); ph=t*turns*6.283+seed; c=c+s_*(am*np.sin(ph))[:,None]+u*(am*.7*np.sin(ph+1.3))[:,None]
     if curl: am=curl*sm(cs*.3,cs+.15,t)*(1-.35*t); ph=t*cturn*6.283+seed; c=c+s_*(am*np.cos(ph))[:,None]+u*(am*np.sin(ph))[:,None]
     if wave or curl: d=np.gradient(c,axis=0); d/=np.linalg.norm(d,axis=1)[:,None]; s_=s_-d*(s_*d).sum(1)[:,None]; s_/=np.linalg.norm(s_,axis=1)[:,None]; u=np.cross(s_,d)
     pr=np.interp(t,[0,.10,.35,.62,.85,1],[start,.80,1,.94,.60,.03]); q=[]; uo=.27*(1+math.sin(seed*7))
@@ -44,8 +44,8 @@ if c_['style']=='waves':      # loose waves, parted at the side, swept off the f
         P=[skull([px,-.60+.06*a0,.86],.012),skull([.10-.03*a0,-.88,.86],.026),skull([-.30-.03*a0,-.88,.66],.026),skull([-.68,-.66,.40-.04*a0],.021),skull([-.93,-.34,.05-.05*a0],.018),[-.142,-.030,1.425-.01*a0],[-.150,-.036,1.350-.03*a0]]; lock(P,w,.010,1+a0,n=50,wave=.007,turns=1.6)
     lock([skull([px+.02,-.62,.84],.010),skull([.62,-.70,.55],.018),skull([.90,-.42,.20],.018),[.146,-.045,1.43],[.142,-.066,1.36],[.150,-.060,1.29]],.013,.008,2.,n=50,wave=.009,turns=1.8)
 if c_['style']=='flow':      # one smooth mane, swept off her face from a side parting and streaming out behind her in the water
-    cap(41); px=.30
-    def edge(b): bk_=.5+.5*math.sin(math.radians(b-90)); return 90-(41+73*float(sm(.05,.62,np.array(bk_))))      # the hairline, b degrees round from the front
+    cap(48); px=.30
+    def edge(b): bk_=.5+.5*math.sin(math.radians(b-90)); return 90-(48+66*float(sm(.05,.62,np.array(bk_))))      # the hairline, b degrees round from the front
     def path(s,f,lift,L):      # f: 0 at the front of the parting, 1 below the ear
         b=2+118*f; r0=sph(-90+s*b,min(86,edge(b)+2)); ex=sph(90-s*(8+72*f),52-70*f); P=[skull(r0,.003)]+[skull(slerp(r0,ex,q),lift+.030*math.sin(math.pi*min(1,.16+q*.8))) for q in(.18,.45,.75,1)]; a=P[-1]; x_=ex[0]
         return P+[a+[x_*.060,L*.24,.004-.040*f],a+[x_*.15+.005,L*.60,-.020-.055*f],a+[x_*.19+.015,L,-.035-.035*f+.012*math.cos(f*7)]]
@@ -67,6 +67,35 @@ if c_['style']=='flow':      # one smooth mane, swept off her face from a side p
             if s>0: A0=[skull([px+.02,-.52+.1*k_,.86],.010),skull([.62,-.66+.1*k_,.62],.022),skull([.90,-.36+.1*k_,.34],.026)]
             else: A0=[skull([px,-.52+.06*k_,.88],.014),skull([.04-.03*k_,-.86+.10*k_,.80+.12*k_],.026-.004*k_),skull([-.42-.03*k_,-.82+.12*k_,.60+.12*k_],.027-.004*k_),skull([-.80,-.50+.16*k_,.40],.026-.004*k_)]
             A0+=[[s*(.134-.004*k_),-.020+.03*k_,1.475],[s*(.138-.006*k_),.004+.03*k_,1.425],[s*(.136-.008*k_),.070+.03*k_,1.392+.01*k_],[s*(.132-.01*k_),.17+.03*k_,1.395+.02*k_],[s*(.145-.01*k_),.29+.05*k_,1.42+.02*k_]]; lock(A0,w,.010,1.+k_,n=70,wave=.006,turns=1.4)
+if c_['style']=='wavy':      # the same mane in full waves, swept off her face from a side parting and streaming out behind her in the water
+    cap(48); px=.30
+    def edge(b): bk_=.5+.5*math.sin(math.radians(b-90)); return 90-(48+66*float(sm(.05,.62,np.array(bk_))))      # the hairline, b degrees round from the front
+    def path(s,f,lift,L):      # f: 0 at the front of the parting, 1 below the ear
+        b=2+118*f; r0=sph(-90+s*b,min(86,edge(b)+2)); ex=sph(90-s*(8+72*f),52-70*f); P=[skull(r0,.003)]+[skull(slerp(r0,ex,q),lift+.040*math.sin(math.pi*min(1,.16+q*.8))) for q in(.18,.45,.75,1)]; a=P[-1]; x_=ex[0]
+        return P+[a+[x_*.085,L*.24,.010-.040*f],a+[x_*.20+.005,L*.60,-.010-.055*f],a+[x_*.26+.015,L,-.035-.035*f+.012*math.cos(f*7)]]
+    def mane(lift,L,nb,nt,tuft,f1,sd):
+        global cnt
+        t=np.linspace(0,1,nt); q=[]; uv=[]; tt=[]
+        for j in range(nb):
+            g=-1+2*j/(nb-1); f=abs(g)*f1; s=1 if g>=0 else -1; tu=.5+.5*math.cos(2*math.pi*(j/(tuft))+sd); c=bez(path(s,f,lift,L*(.70+.30*tu)*(1-.10*f)*(.90+.16*math.sin(round((j/tuft*2*math.pi+sd)/(2*math.pi))*2.4+sd))),t)
+            o=c-(C+[0,.03,0]); o[:,1]*=.25; o/=np.linalg.norm(o,axis=1)[:,None]; am=sm(.30,.72,t); c=c+o*(am*.017*np.sin(t*19+f*3.0*s+sd))[:,None]+np.array([1.,0,0])*(am*.024*np.sin(t*17+1.2+g*2.6+sd))[:,None]+o*((.0035+.010*am)*(tu-.5)*sm(.0,.25,t))[:,None]
+            q.append(c); tri=abs((j/tuft*1.0)%2-1); uv.append(np.stack([np.full(nt,.06+.88*tri),.02+.96*(1-t)],1)); tt.append(t)
+        q=np.array(q)      # tufts draw together toward their tips
+        k=np.arange(nb); mid=(np.round((k/tuft*2*math.pi+sd)/(2*math.pi))*2*math.pi-sd)/(2*math.pi)*tuft; mid=np.clip(mid,0,nb-1); i0=np.floor(mid).astype(int); i1=np.minimum(i0+1,nb-1); w_=(mid-i0)[:,None,None]; cen=q[i0]*(1-w_)+q[i1]*w_; pull=(.96*sm(.70,1.,t)**1.6)[None,:,None]; q=q*(1-pull)+cen*pull
+        V.append(q.reshape(-1,3)); UV.extend(map(tuple,np.array(uv).reshape(-1,2))); LK.append(np.array(tt).ravel()); tf=np.round((k/tuft*2*math.pi+sd)/(2*math.pi)); F.extend([tuple(cnt+i for i in g) for g in grid(nb,nt,False) if not(tf[g[0]//nt]!=tf[g[2]//nt] and t[max(i%nt for i in g)]>.60+.10*math.sin(g[0]//nt*1.7))]); cnt+=nb*nt
+    mane(.012,.46,57,28,8,1.,0.); mane(.002,.54,37,22,6,.96,2.)
+    for i in(0,1,5,6):      # a few loose locks, so the outline is not one solid shape
+        g=-1+2*(i+.5)/7; P=path(1 if g>0 else -1,abs(g)*.95,.018,.46*U(.9,1.15)); P=[p_+np.array([0,0,U(-.01,.02)]) if k_>5 else p_ for k_,p_ in enumerate(P)]; lock(P[3:],.020,.008,1.+g*1.5,n=60,wave=.018,turns=2.6,start=.2,ws=(.1,.5))
+    for s in(1,-1):      # the front sweeps up from the parting and over her temple, then waves back beside her neck
+        for k_ in range(4):
+            u=k_/3
+            if s>0: P=[skull([px+.02,-.52+.16*u,.86],.004),skull([.60+.03*u,-.70+.30*u,.55+.10*u],.026),skull([.87+.04*u,-.44+.28*u,.32+.06*u],.028),skull([.98,-.12+.22*u,.10],.022)]
+            else: P=[skull([px,-.56+.18*u,.82],.006),skull([-.04-.05*u,-.86+.28*u,.70+.12*u],.027),skull([-.50-.05*u,-.76+.30*u,.55+.10*u],.031),skull([-.86,-.46+.28*u,.32+.06*u],.029),skull([-.99,-.12+.22*u,.08],.022)]
+            P+=[[s*(.146+.004*u),.045+.030*u,1.425-.010*u],[s*(.155+.004*u),.135+.03*u,1.392],[s*(.165+.008*u),.245+.03*u,1.400+.012*u],[s*(.172+.014*u),.36+.04*u*(1-u),1.395+.018*u]]
+            lock(P,.024-.002*u,.0075,2.1*k_+s,n=74,k=12,wave=.013,turns=3.2,start=.45,ws=(.40,.66))
+        for k_ in range(2):      # and a lock that falls over her ear
+            P=[skull([s*.80,-.46+.12*k_,.46],.020),skull([s*.93,-.46+.16*k_,.16],.017),[s*(.126+.004*k_),-.052+.022*k_,1.462],[s*(.129+.004*k_),-.034+.022*k_,1.418],[s*(.131+.004*k_),.010+.02*k_,1.378],[s*(.142+.004*k_),.090+.02*k_,1.372],[s*(.155+.01*k_),.20,1.385],[s*(.165+.01*k_),.30,1.39]]
+            lock(P,.021,.0075,1.3*k_+s*2,n=74,k=12,wave=.009,turns=2.6,start=.7,ws=(.25,.6))
 if c_['style']=='sleek':      # the same mane, long and straight from a middle parting
     cap(41); px=.02
     def edge(b): bk_=.5+.5*math.sin(math.radians(b-90)); return 90-(41+73*float(sm(.05,.62,np.array(bk_))))      # the hairline, b degrees round from the front
