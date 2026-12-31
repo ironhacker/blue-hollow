@@ -1,5 +1,5 @@
 {
- "news": "Updated Dec 31, 2026: one button for any code, bought or given",
+ "news": "Updated Dec 31, 2026: Reset in the menu inside the game",
  "files": {
   "src/app.js": "c84d4dcc99",
   "src/audio.js": "2e0286d616",
@@ -13,8 +13,8 @@
   "src/friends.js": "714695ad8d",
   "src/lobby.js": "13bd03b541",
   "src/log.js": "a3823ca6c6",
-  "src/main.js": "04907a67ed",
-  "src/menu.js": "2c8dba534c",
+  "src/main.js": "e974aafc34",
+  "src/menu.js": "63c61529c5",
   "src/mermaids.js": "84d93f99a1",
   "src/meta.js": "402409d4a4",
   "src/models.js": "5448c049e0",
