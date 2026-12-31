@@ -7,6 +7,7 @@ const CREDIT = 'Includes Rain Rig \u00a9 Blender Foundation | studio.blender.org
 const HELP = [['Trigger or pinch','Glide where you point'],['Grip and pull','Swim with your arms'],['Left stick','Swim where you look'],['Right stick','Turn, rise and sink'],['Right stick click','Smooth or snap turning'],['A','Drift with the current'],['B','Torch'],['Left stick click','Creature book'],['X','Sound on or off'],['Y','Back to the start']];
 
 // state(): { met, of, sound, snap, found, pearls, best, owns, code }; use(id) is called for a pressed row, with 'hunt' to hide the pearls again, and with 'fresh' to start completely over. seven: leave room for a seventh row, the buyer's own code (website only)
+// strokes: only in the trial of swimming with bare hands, where its row takes the place of the turning style (the right stick still switches that)
 export function buildMenu({ state, use, seven }) {
   const ROW = { x: 48, y: 138, w: W-96, h: seven ? 90 : 104, step: seven ? 104 : 122 };
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
@@ -21,7 +22,7 @@ export function buildMenu({ state, use, seven }) {
   const rings = { row: outline(ROW.w,ROW.h,26), close: outline(66,66,33), back: outline(206,76,38), ok: outline(406,116,58), ask: outline(526,116,58) }, put = (m, X, Y) => { m.position.x = (X-W/2)*k; m.position.y = (H/2-Y)*k; m.visible = true; };
   function light() { for (const m of Object.values(rings)) m.visible = false; if (!hover) return; if (hover === 'close') put(rings.close,W-70,68); else if (hover === 'back') put(rings.back,148,H-71); else if (hover === 'ok') put(rings.ok,W/2,H-126); else if (KEYS[page]) { const b = KEYS[page][hover]; put(page === 'over' ? rings.ask : rings.row,b.x+b.w/2,b.y+b.h/2); } else put(rings.row,ROW.x+ROW.w/2,ROW.y+rows().findIndex(q => q[0] === hover)*ROW.step+ROW.h/2); }
   let hover = null, page = 'main'; const spaced = c => c.replace(/^(\d{3})(\d{3})(\d+)$/,'$1 $2 $3');
-  const rows = () => { const s = state(); return [...(s.code ? [['code','My code','\u203a']] : []),['book','Creature book',`${s.met} of ${s.of}`],['sound','Sound',s.sound ? 'On' : 'Off'],['turn','Turning',s.snap ? 'Snap' : 'Smooth'],['help','Controls','\u203a'],['reset','Reset','\u203a'],['start','Return to the start','']]; };
+  const rows = () => { const s = state(); return [...(s.code ? [['code','My code','\u203a']] : []),['book','Creature book',`${s.met} of ${s.of}`],['sound','Sound',s.sound ? 'On' : 'Off'],s.strokes ? ['strokes','Arm strokes',s.strokes] : ['turn','Turning',s.snap ? 'Snap' : 'Smooth'],['help','Controls','\u203a'],['reset','Reset','\u203a'],['start','Return to the start','']]; };
   const text = (s, X, Y, font, fill, align = 'left') => { x.font = font; x.fillStyle = fill; x.textAlign = align; x.fillText(s,X,Y); }, box = (X, Y, w, h, r, fill, line, lw = 2) => { x.beginPath(); x.roundRect(X,Y,w,h,r); if (fill) { x.fillStyle = fill; x.fill(); } if (line) { x.strokeStyle = line; x.lineWidth = lw; x.stroke(); } };
   const off = n => { const s = state(); return n === 'hunt' ? !s.found : n === 'over' && !s.found && !s.met && !s.best; };      // nothing to reset yet
   function at(px, py) {

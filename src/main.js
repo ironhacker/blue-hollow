@@ -16,6 +16,7 @@ import { APP, openApp, draw, doubled } from './app.js';
 import { buildMenu } from './menu.js';
 import { buildTouch } from './touch.js';
 import { note as jotDown, tick, keepLog } from './log.js';
+import { NAMES } from './strokes.js';
 import { beats as beatClock } from './clock.js';
 import * as audio from './audio.js';
 
@@ -98,8 +99,8 @@ async function main() {
   life.best = Math.min(pearls.items.length, Math.max(life.best,found)); if (life.torch >= TORCHES.length) life.torch = 0;
   const jot = () => { try { localStorage.setItem('book', JSON.stringify(life)); } catch { /* not saved */ } };
   const book = buildBook(life, { use(what, i) { if (what === 'torch') life.torch = i; else if (what === 'ride') { showBook(false); if (noDrift()) return; player.setDrift(true,true); hud(); audio.sparkle(); } else life[what] = !life[what]; jot(); } }); player.rig.add(book.mesh);
-  const menu = buildMenu({ state: () => ({ met: life.met.length, of: CREATURES.length, sound: !audio.isMuted(), snap: player.snap, found, pearls: pearls.items.length, best: life.best, owns: !!gate?.unlocked, code: gate?.code }), seven: PREVIEW && !APP, use(what) {
-    if (what === 'book') { showMenu(false); showBook(true); } else if (what === 'sound') audio.toggleMute(); else if (what === 'turn') turnStyle(); else if (what === 'hunt') { hidePearls(); buzz(.4); tell('The pearls are hidden again. A new hunt begins'); } else if (what === 'fresh') startOver(); else if (what === 'start') { showMenu(false); player.on.recentre(); } } }); player.rig.add(menu.mesh);
+  const menu = buildMenu({ state: () => ({ met: life.met.length, of: CREATURES.length, sound: !audio.isMuted(), snap: player.snap, found, pearls: pearls.items.length, best: life.best, owns: !!gate?.unlocked, code: gate?.code, strokes: player.strokes && NAMES[player.strokes.way] }), seven: PREVIEW && !APP, use(what) {
+    if (what === 'book') { showMenu(false); showBook(true); } else if (what === 'sound') audio.toggleMute(); else if (what === 'turn') turnStyle(); else if (what === 'strokes') { player.strokes.next(); jotDown(`arm strokes: ${player.strokes.way}`); } else if (what === 'hunt') { hidePearls(); buzz(.4); tell('The pearls are hidden again. A new hunt begins'); } else if (what === 'fresh') startOver(); else if (what === 'start') { showMenu(false); player.on.recentre(); } } }); player.rig.add(menu.mesh);
   const letGo = () => player.hands.forEach(h => { h.reading = h.select; h.pressed = h.select; });      // a trigger still held neither presses nor swims
   function showMenu(on, by = 'the page', to) { if (on && !renderer.xr.isPresenting) return; menu.point(null); menu.mesh.visible = on; if (on) jotDown(`menu opened with ${by}`); letGo(); if (on) { showBook(false); menu.open(to); rigPlace(menu.mesh,1.05,.14); } }
   player.on.menu = by => started && showMenu(!menu.mesh.visible,by);
@@ -135,6 +136,14 @@ async function main() {
   // and the diver can call the next one: a press of the right stick (which switches the turning style in the normal game; here that is in the menu), or N on a computer
   let hint = mermaid.trial ? 2 : Infinity; const howTo = () => tell(renderer.xr.isPresenting ? 'Press the right stick in to call a mermaid' : 'Press N to call a mermaid');
   if (mermaid.trial) player.on.turnStyle = player.on.summon = () => { if (!started || reading() || mermaid.called) return; hint = Infinity; mermaid.call(); buzz(.3); };
+  // Trial of swimming with bare hands: says how, in the headset, when it is of use
+  let step = 0, coachT = 3; function coach(dt, xr) {
+    if (!xr || reading() || (coachT -= dt) > 0) return; const bare = player.hands.some(h => h.src?.hand), S = player.strokes; coachT = 1;
+    if (step === 0 && !bare) { tell('Put both controllers down to swim with bare hands'); step = 1; }
+    else if (step < 2 && bare) { notes.splice(0,notes.length,...notes.filter(s => !s.startsWith('Put both'))); tell('Open your hands and push the water behind you'); step = 2; coachT = 20; }
+    else if (step === 2 && S.count > 11) { tell('Compare: pinch with your left palm facing you'); tell('Then choose Arm strokes in the menu'); step = 3; }
+    else if (step === 2 && bare && !S.count) { tell('Flat palms, facing back, like the breaststroke'); coachT = 40; }
+  }
   function report() { const s = `${whose}: ${mean(withHer)} fps, lowest ${Math.min(...withHer)}${alone.length ? `. Without her ${mean(alone)}` : ''}`; tell(s); jotDown(`new mermaid: ${s}, detail level ${level}`); withHer.length = 0; }
   function compare() { if (mermaid.mesh.visible) { const w = ['Copper-haired','Dark-haired','Pale gold','Dark curls'][mermaid.ready]; if (w !== whose && withHer.length) report(); whose = w; withHer.push(fps); return; } if (withHer.length) { report(); alone.length = 0; } alone.push(fps); }
   function meet(id) { if (life.met.includes(id)) return; const c = CREATURES.find(k => k.id === id); life.met.push(id); jot(); audio.sparkle(); buzz(.3); tell(`${c.name} added to your book: ${life.met.length} of ${CREATURES.length}`); if (book.all()) setTimeout(() => say('Friend of the Hollow','You have met everyone. Open your book for the rainbow torch'),4500); if (reading()) book.draw(); }
@@ -201,7 +210,7 @@ async function main() {
   // ---------- frame ----------
   const Vt = new THREE.Vector3(), Q = new THREE.Quaternion(), M4 = new THREE.Matrix4(), rs = new THREE.Vector2(); let last = 0, seen = 0, missed = 0, span = 0, fps = 0, warm = 0, wasXR = false, real = 0, shownWrist = '', wristAt = -9, calm = 0, rough = 0, need = 10, raised = -1e9; const beat = beatClock();
   const where = () => { const p = player.head, i = renderer.info.render; return `${ZONES[Math.max(0,zone)].name} (${p.toArray().map(v => v.toFixed(0)).join(', ')}) facing ${Math.round(Math.atan2(-player.fwd.x,-player.fwd.z)*57.3)}\u00b0, detail ${LEVELS.length-level}/${LEVELS.length}, ${Math.round(i.triangles/1000)}k triangles, ${i.calls} draws, ${crowd()}`; };
-  const doing = () => (menu.mesh.visible ? 'in the menu' : reading() ? 'reading the book' : player.ride ? 'on the manta' : player.drift ? 'drifting' : 'swimming')+(mermaid.mesh.visible ? ', mermaid near' : '')+company();
+  const doing = () => (menu.mesh.visible ? 'in the menu' : reading() ? 'reading the book' : player.ride ? 'on the manta' : player.drift ? 'drifting' : 'swimming')+(player.strokes ? `, ${player.strokes.count} hand strokes so far, ${player.strokes.way}` : '')+(mermaid.mesh.visible ? ', mermaid near' : '')+company();
   const company = () => { let name = '', d = 6; for (const s of swim.list) if (s.m.visible && s.m.position.distanceTo(player.head) < d) { d = s.m.position.distanceTo(player.head); name = `, ${s.m.userData.model} ${d.toFixed(1)} m away`; } return name; };
   const inView = m => m.parent && m.getWorldPosition(Vt).sub(player.head).normalize().dot(player.fwd) > .7;      // repainting costs a frame, so only while it can be seen
   const paints = () => wrist.t.version+title.t.version+slip.t.version+menu.mesh.material.map.version+book.mesh.material.map.version; let painted = 0; const repaints = () => { const now = paints(), n = now-painted; painted = now; return `${n} panel repaints`; };
@@ -222,7 +231,7 @@ async function main() {
     // Step by whole display refreshes on the headset's own clock. Timing from when this code happens to run
     // makes steps uneven, which shows up as judder when the whole view turns.
     const xr = renderer.xr.isPresenting, hz = xr ? renderer.xr.getSession()?.frameRate || 72 : 0; if (xr !== wasXR) { wasXR = xr; last = now; seen = missed = span = warm = real = 0; beat.reset(); }
-    let raw = Math.max(0, (now-last)/1000); last = now; const elapsed = raw, beats = xr ? beat.count(Math.min(raw,1),hz) : 1; if (xr) raw = beats/hz; const dt = Math.min(raw, .05); t += dt; player.update(dt,t); if (player.recentred && !player.place) { player.recentred = false; if (book.mesh.visible) rigPlace(book.mesh,1.15,.12); if (menu.mesh.visible) rigPlace(menu.mesh,1.05,.14); } U.uTime.value = t; U.uHead.value.copy(player.head);
+    let raw = Math.max(0, (now-last)/1000); last = now; const elapsed = raw, beats = xr ? beat.count(Math.min(raw,1),hz) : 1; if (xr) raw = beats/hz; const dt = Math.min(raw, .05); t += dt; if (player.strokes) player.strokes.busy = !started || reading(); player.update(dt,t); if (player.recentred && !player.place) { player.recentred = false; if (book.mesh.visible) rigPlace(book.mesh,1.15,.12); if (menu.mesh.visible) rigPlace(menu.mesh,1.05,.14); } U.uTime.value = t; U.uHead.value.copy(player.head);
     const w = zoneWeights(player.head.toArray()), k = U.uFogK.value.set(0,0,0); w.forEach((a,i) => { k.x += a*ZONES[i].fog[0]; k.y += a*ZONES[i].fog[1]; k.z += a*ZONES[i].fog[2]; });
     const cave = U.uCave.value = CAVES ? w.slice(7).reduce((s,a) => s+a,0) : 0, ex = w.reduce((s,a,i) => s+a*ZONES[i].exposure,0)*(player.head.y > 0 && cave < .5 ? .28 : 1), airy = player.head.y > 0; if (started && airy !== wasAir) { wasAir = airy; audio.setAir(airy, cave > .5); if (!airy) bubbles.emit(player.head,14,.05); } if (airy && cave < .5 && (birdT -= dt) < 0) { birdT = 1.5+Math.random()*4; audio.bird(); } U.uExp.value += (ex-U.uExp.value)*(t < 1 || !started || !adapted ? 1 : Math.min(1, dt*(airy || U.uExp.value < ex*.6 ? 3 : .9)));  // eyes adapt slowly, faster across the surface
     adapted = started;
@@ -230,13 +239,14 @@ async function main() {
     let best = 0; w.forEach((a,i) => { if (a > w[best]) best = i; }); const z = ZONES[best], inside = Math.hypot((player.head.x-z.c[0])/z.r[0],(player.head.y-z.c[1])/z.r[1],(player.head.z-z.c[2])/z.r[2]) < .95;
     if (started && best !== zone && inside) { zone = best; audio.setZone(zone); say(z.name, zone === 3 && !xr ? 'Turn off your torch (F). Let your eyes adjust' : z.line); hud(); }
 
-    const S = player.source, R = xr && S.right, T = U.uTorchPos.value; if (R) { R.ray.getWorldPosition(Vt); R.ray.getWorldQuaternion(Q); U.uTorchDir.value.set(0,0,-1).applyQuaternion(Q); T.x = Vt.x; T.y = Vt.y; T.z = Vt.z; beam.position.copy(Vt); beam.quaternion.copy(Q); }
+    const S = player.source, R = xr && S.right, T = U.uTorchPos.value; if (R) { R.ray.getWorldPosition(Vt); R.ray.getWorldQuaternion(Q); U.uTorchDir.value.set(0,0,-1).applyQuaternion(Q); T.x = Vt.x; T.y = Vt.y; T.z = Vt.z; beam.position.copy(Vt); beam.quaternion.copy(Q);
+      const k = R.src.hand ? player.strokes?.lead ?? 0 : 0; if (k > .01) { beam.quaternion.slerp(player.quat,k); beam.position.lerp(Vt.set(.28,-.25,.1).applyQuaternion(player.quat).add(player.head),k); U.uTorchDir.value.set(0,0,-1).applyQuaternion(beam.quaternion); T.x = beam.position.x; T.y = beam.position.y; T.z = beam.position.z; } }      // while you swim with bare hands the light looks where you look, instead of swinging with your arm
     else { Vt.set(.28,-.25,.1).applyQuaternion(player.quat).add(player.head); T.x = Vt.x; T.y = Vt.y; T.z = Vt.z; U.uTorchDir.value.copy(player.fwd); beam.position.copy(Vt); beam.quaternion.copy(player.quat); }
     T.w += ((player.torch && started ? 2.6 : 0)-T.w)*Math.min(1,dt*7); if (T.w < .01) T.w = 0; beam.visible = T.w > 0 && !!R && player.head.y < 0; if (T.w > .1) lens.color.copy(LIGHT).lerp(WHITE,.35); else lens.color.setHex(0x20343c);
     player.hands.forEach((h,i) => { const u = [U.uHandA,U.uHandB][i].value; u.set(h.world.x,h.world.y,h.world.z,Math.min(1.4,h.speed)); const jm = joints[i], on = xr && !!h.src?.hand; jm.visible = on; if (on) { let n = 0; for (const j of Object.values(h.hand.joints)) { const r = j.jointRadius || .008; if (n < 25) jm.setMatrixAt(n++, M4.compose(j.position,j.quaternion,Vt.set(r,r,r*1.2))); } jm.count = n; jm.instanceMatrix.needsUpdate = true; } });
     glow += ((finale ? 2.1 : 1)*(player.torch ? .9 : 1.15)-glow)*Math.min(1,dt*.6); U.uGlow.value = glow; dust.userData.u.uBio.value = w[3]+w[2]*.25+finale*.6;
 
-    const range = cullTo(level,w[5]); scenery.userData.touch(dt, started ? player.hands.map(h => h.world) : [], i => { player.hands[i].src?.gamepad?.hapticActuators?.[0]?.pulse?.(.25,60); meet('anem'); }); swim.update(t,player.head,range+10); if (started && (hint -= dt) < 0) { howTo(); hint = 45; } if (started && (cave < .3 || mermaid.mesh.visible || mermaid.called)) mermaid.update(dt,player.head,Vt.set(0,0,-1).applyQuaternion(player.quat));
+    const range = cullTo(level,w[5]); scenery.userData.touch(dt, started ? player.hands.map(h => h.world) : [], i => { player.hands[i].src?.gamepad?.hapticActuators?.[0]?.pulse?.(.25,60); meet('anem'); }); swim.update(t,player.head,range+10); if (started && player.strokes) coach(dt,xr); if (started && (hint -= dt) < 0) { howTo(); hint = 45; } if (started && (cave < .3 || mermaid.mesh.visible || mermaid.called)) mermaid.update(dt,player.head,Vt.set(0,0,-1).applyQuaternion(player.quat));
     { Vt.subVectors(mermaid.mesh.position,player.head); const d = Vt.length(); audio.mermaidMusic(started && mermaid.mesh.visible ? (1-THREE.MathUtils.smoothstep(d,5,26))*mermaid.face.uShow.value : 0, Vt.applyQuaternion(Qm.copy(player.quat).invert()).x/Math.max(d,.1), ZONES[Math.max(0,zone)].chord); }
     if (cave > 0) lair.userData.update(dt,player.head);
     if (started) { spotter.update(dt,player.head,player.fwd,life.met,meet,reading() || !!gate?.open); if (xr) readPages(dt); } showNotes(dt,xr); treasures(dt,xr); if (started) gate?.update(dt,reading());
