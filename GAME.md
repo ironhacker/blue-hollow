@@ -237,6 +237,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 31, 2026 | Released as version oi1u: Reset in the menu inside the game, and nothing else |
 | Dec 31, 2026 | Reset in the menu inside the game, in the browser and in the Meta app: hide the pearls again, or start completely over (pearls, creature book and treasures). What was bought always stays |
 | Dec 31, 2026 | Released as version 29dg: the code button and the words around it fit a free code as well as a bought one |
 | Dec 31, 2026 | Released to foxhollow.games as version sgbw: the four new mermaids, with their siren song and an occasional wink. The release before it was jjd4 |
