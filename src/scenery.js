@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { modelGeo, modelMap, BUMP } from './models.js';
 import { TEMPLE, rng } from './world.js';
 import { INSTANCE, U, material } from './shaders.js';
+import { block, crystalShapes, hoop, post } from './solid.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 export function merge(list) {                        // [{g, attrs:{name:[size, fn(x,y,z,i)]}}] -> one indexed geometry
@@ -208,7 +209,7 @@ export function buildScenery({ head, view }, lite = false) {
   } }
   if (CORAL !== 'classic') sculptReef(reef, lite);
   if (CRABS !== 'classic') sculptCrabs(crabs, lite).catch(e => console.warn(e));
-  group.add(temple()); group.userData.touch = anemoneTouch(head.inst, view, group); return group;
+  const ruins = temple(); group.add(ruins); group.userData.solids = [...crystalShapes({ head, view }), ...ruins.userData.solids]; group.userData.touch = anemoneTouch(head.inst, view, group); return group;
 }
 
 function stars(data, n) {                            // glow-worm constellations on the ceilings
@@ -221,24 +222,26 @@ function stars(data, n) {                            // glow-worm constellations
 export const POINT_SCALE = { value: 900 };
 
 function temple() {
-  const { x: X, z: Z, floor: F, ringY } = TEMPLE, r = rng(12), g = new THREE.Group(), stone = [], glow = [];
+  const { x: X, z: Z, floor: F, ringY } = TEMPLE, r = rng(12), g = new THREE.Group(), stone = [], glow = [], solids = [];
   const put = (geo, x, y, z, tag = () => 1) => stone.push({ g: geo.translate(x,y,z), tag });
+  const turned = (x, y, z, order) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x,y,z,order)), slab = (w, h, d, x, y, z, turn = turned(0,0,0)) => solids.push(block(V(x,y,z),turn,w,h,d)), pole = (r, h, x, y, z, turn = turned(0,0,0)) => solids.push(post(V(x,y,z).sub(V(0,h/2,0).applyQuaternion(turn)),turn,r,r,h));      // the same stones, for stopping the diver
   const box = (w, h, d) => { const b = new THREE.BoxGeometry(w, h, d, Math.ceil(w/1.5), Math.ceil(h), Math.ceil(d/1.5)); return b; };
   const drum = (rad, h) => { const c = new THREE.CylinderGeometry(rad*.94, rad, h, 40, 2, false), p = c.attributes.position; for (let i = 0; i < p.count; i++) { const a = Math.atan2(p.getZ(i),p.getX(i)), R = Math.hypot(p.getX(i),p.getZ(i)); if (R > .01) { const k = 1 - .075*Math.abs(Math.sin(a*10)); p.setX(i,p.getX(i)*k); p.setZ(i,p.getZ(i)*k); } } c.computeVertexNormals(); return c; };
-  put(box(19,.7,34), X, F-.1, Z); put(box(16.5,.6,31.5), X, F+.5, Z); put(box(5,.12,30), X, F+.86, Z);
+  put(box(19,.7,34), X, F-.1, Z); put(box(16.5,.6,31.5), X, F+.5, Z); put(box(5,.12,30), X, F+.86, Z); slab(19,.7,34,X,F-.1,Z); slab(16.5,.6,31.5,X,F+.5,Z);
   const top = F+.8;
   for (const s of [-1,1]) for (let i = 0; i < 6; i++) { const x = X+s*6.3, z = Z-13+i*5.2, broken = (s > 0 && i === 1) || (s < 0 && i === 4), h = broken ? 2+r()*2.5 : 8.6;
+    const drums = Math.ceil((h-.42)/1.45); slab(2.2,.45,2.2,x,top+.2,z); pole(.8,drums*1.45,x,top+.42+drums*.725,z); if (!broken) { pole(1.05,.6,x,top+9.4,z); slab(2.5,.4,2.5,x,top+9.9,z); }
     put(box(2.2,.45,2.2), x, top+.2, z); for (let k = 0, y = top+.42; y < top+h; k++, y += 1.45) put(drum(.82-.014*k,1.42).rotateY(r()*.12), x+(r()-.5)*.05, y+.71, z+(r()-.5)*.05);
     if (!broken) { put(new THREE.CylinderGeometry(1.25,.72,.6,24), x, top+9.4, z); put(box(2.5,.4,2.5), x, top+9.9, z); }
-    else for (let k = 0; k < 3; k++) put(drum(.8,1.4).rotateZ(1.57+(r()-.5)*.3).rotateY(r()*3), x+s*(1.6+k*1.1)*(k%2?1:.4), top+.6-(k===2?.5:0), z+(k-1)*1.8);
-    if (i < 5 && !broken && !((s > 0 && i === 0) || (s < 0 && i === 3))) put(box(1.7,1.1,5.2).rotateX((r()-.5)*.015), x, top+10.6, z+2.6); }
-  put(box(1.6,1.0,5).rotateX(.42).rotateZ(.1), X+6.6, top+1.3, Z-5);
+    else for (let k = 0; k < 3; k++) { const a = 1.57+(r()-.5)*.3, b = r()*3, at = [x+s*(1.6+k*1.1)*(k%2?1:.4), top+.6-(k===2?.5:0), z+(k-1)*1.8]; put(drum(.8,1.4).rotateZ(a).rotateY(b), ...at); pole(.78,1.4,...at,turned(0,b,a,'YXZ')); }
+    if (i < 5 && !broken && !((s > 0 && i === 0) || (s < 0 && i === 3))) { put(box(1.7,1.1,5.2).rotateX((r()-.5)*.015), x, top+10.6, z+2.6); slab(1.7,1.1,5.2,x,top+10.6,z+2.6); } }
+  put(box(1.6,1.0,5).rotateX(.42).rotateZ(.1), X+6.6, top+1.3, Z-5); slab(1.6,1,5,X+6.6,top+1.3,Z-5,turned(.42,0,.1,'ZYX'));
   // the ring gate, cut with glyphs
-  const ring = new THREE.TorusGeometry(4.7,.62,8,72); put(ring, X, ringY, Z, (x,y,z) => 1); put(box(4.2,1.6,2.6), X, ringY-5.7, Z); put(box(2.6,1.2,2), X, ringY-4.9, Z);
+  const ring = new THREE.TorusGeometry(4.7,.62,8,72); put(ring, X, ringY, Z, (x,y,z) => 1); put(box(4.2,1.6,2.6), X, ringY-5.7, Z); put(box(2.6,1.2,2), X, ringY-4.9, Z); solids.push(hoop(V(X,ringY,Z),4.7,.62)); slab(4.2,1.6,2.6,X,ringY-5.7,Z); slab(2.6,1.2,2,X,ringY-4.9,Z);
   // each glyph lies on the ring, folded over its middle edge; flat ones stood off the stone and showed as loose triangles
   for (let i = 0; i < 24; i++) { const a = i/24*6.2832; for (const s of [-1,1]) { const q = new THREE.PlaneGeometry(.5,.5,4,4).toNonIndexed(), w = q.attributes.position; if (s < 0) q.rotateY(Math.PI);
     for (let j = 0; j < w.count; j++) w.setZ(j,s*(.635-.4155*Math.abs(w.getY(j)))); q.translate(0,4.7,0).rotateZ(a); q.translate(X,ringY,Z); glow.push({ g: q, tag: () => i/24 }); } }
-  for (let i = 0; i < 7; i++) { const pts = [[0,0],[.22,0],[.42,.3],[.45,.6],[.3,.95],[.14,1.1],[.14,1.3],[.22,1.38]].map(p => new THREE.Vector2(...p)), a = new THREE.LatheGeometry(pts,16).scale(1.2,1.2,1.2); if (i%2) a.rotateZ(1.45).rotateY(r()*6).translate(0,.4,0); put(a, X+(i%2?1:-1)*(3.6+r()*1.3), top+.02, Z-11+i*3.6); }
+  for (let i = 0; i < 7; i++) { const pts = [[0,0],[.22,0],[.42,.3],[.45,.6],[.3,.95],[.14,1.1],[.14,1.3],[.22,1.38]].map(p => new THREE.Vector2(...p)), a = new THREE.LatheGeometry(pts,16).scale(1.2,1.2,1.2); const b = i%2 ? r()*6 : 0; if (i%2) a.rotateZ(1.45).rotateY(b).translate(0,.4,0); const x = X+(i%2?1:-1)*(3.6+r()*1.3), y = top+.02, z = Z-11+i*3.6, turn = i%2 ? turned(0,b,1.45,'YXZ') : turned(0,0,0); put(a,x,y,z); solids.push(post(V(x,y+(i%2?.4:0),z),turn,.5,.5,1.6)); }
   const M = (list, mat) => { const geo = merge(list), m = new THREE.Mesh(geo, mat); geo.computeBoundingSphere(); m.userData.cull = { c: geo.boundingSphere.center.clone(), r: geo.boundingSphere.radius }; g.add(m); return m; };
   const vert = `attribute float aTag; varying vec3 vW, vN; varying float vT; void main() { vW = position; vN = normal; vT = aTag; gl_Position = projectionMatrix*viewMatrix*vec4(position,1.); }`;
   M(stone, material({ vertex: vert, fragment: /* glsl */`varying vec3 vW, vN; varying float vT; void main() { vec3 N = normalize(vN), b = abs(N); b /= b.x+b.y+b.z; vec3 p = vW*.37;
@@ -257,5 +260,5 @@ function temple() {
       else g = min(max(abs(abs(u.y)-.075*cos(clamp(u.x*11.,-1.7,1.7)))*.8, max(u.x-.15,-u.x-.19)), max(0.,length(u-vec2(.075,.012))-.010));      // a fish
       float line = smoothstep(.019,.008,g)*smoothstep(.225,.20,d);
       float run = .45 + .55*pow(.5+.5*sin(vT*6.2832*2. - uTime*.8), 4.); gl_FragColor = vec4(vec3(.45,1.5,1.6)*line*run*uGlow*exp(-distance(vW,cameraPosition)*.03), 1.); }` })); gl.renderOrder = 20;
-  return g;
+  g.userData.solids = solids; return g;
 }
