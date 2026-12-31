@@ -35,17 +35,20 @@ export const TREASURES = [
 export const TORCHES = [[1,.90,.74],[.42,1,.84],[.74,.56,1],[1,.52,.62],null];      // sunlight, sea green, violet, rose; the last is the rainbow, for meeting everyone
 
 const W = 1200, H = 960, TW = 185, TH = 178, X0 = 48, Y0 = 118, CARD = { x: 48, y: 752, w: 267, h: 164, step: 279 };
-export function buildBook(state, { count, use }) {
+export function buildBook(state, { use, hidden }) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; c.tabIndex = 0; c.setAttribute('role','img');
   const x = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.1,.88), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); mesh.renderOrder = 60; mesh.visible = false;
   const dot = new THREE.Mesh(new THREE.CircleGeometry(.009,20), new THREE.MeshBasicMaterial({ color: 0xffd48a, depthTest: false, depthWrite: false, transparent: true })); dot.renderOrder = 61; dot.position.z = .004; mesh.add(dot);
+  let secret = null; hidden && createImageBitmap && fetch(fileURL('assets/book-octopus.webp')).then(r => r.blob()).then(createImageBitmap).then(b => { secret = b; }).catch(() => {});      // hidden: the hidden caves are in this game; what was found there stands in the page's head, and only once it was found
+  const EXTRA = { octopus: { x: 440, y: 18, w: 196, h: 82 }, carry: { x: 648, y: 18, w: 232, h: 82 } }, shown = k => hidden && (k === 'carry' ? state.lantern : state.octopus);
   let art = null, shade = null, hover = null, note = '';
   createImageBitmap && fetch(fileURL('assets/book.webp')).then(r => r.blob()).then(createImageBitmap).then(b => { art = b; shade = document.createElement('canvas'); shade.width = b.width; shade.height = b.height; const s = shade.getContext('2d'); s.drawImage(b,0,0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#1d5468'; s.fillRect(0,0,b.width,b.height); draw(); }).catch(e => console.warn(e));
   const met = id => state.met.includes(id), open = t => state.best >= t.pearls, all = () => state.met.length >= CREATURES.length;
   const chips = i => ({ x: CARD.x+24+i*46, y: CARD.y+104, r: 18 });
   function at(px, py) {                              // what lies under a point of the page
     if (Math.hypot(px-(W-62), py-60) < 40) return 'close';
+    for (const k in EXTRA) { const b = EXTRA[k]; if (shown(k) && px > b.x && px < b.x+b.w && py > b.y && py < b.y+b.h) return k; }
     for (let i = 0; i < CREATURES.length; i++) { const X = X0+(i%6)*TW, Y = Y0+(i/6|0)*TH; if (px >= X && px < X+TW-8 && py >= Y && py < Y+TH-8) return 'c'+i; }
     for (let i = 0; i < 4; i++) { const X = CARD.x+i*CARD.step; if (px < X || px > X+CARD.w || py < CARD.y || py > CARD.y+CARD.h) continue;
       if (!i) { for (let k = 0; k < TORCHES.length; k++) { const q = chips(k); if (Math.abs(px-q.x-q.r) < 23 && py > CARD.y+80) return 'k'+k; } } return 't'+i; }
@@ -57,12 +60,14 @@ export function buildBook(state, { count, use }) {
     x.clearRect(0,0,W,H); box(4,4,W-8,H-8,44,'rgba(3,26,37,.95)','#e8a33d',5);
     x.fillStyle = '#f2fbff'; x.textAlign = 'left'; x.font = '400 54px Georgia, serif'; x.fillText('Creature book',48,80); text(`${state.met.length} of ${CREATURES.length} met`, W-130, 76, '600 32px', '#ffd48a', 'right');
     box(W-90,32,56,56,28,hover === 'close' ? '#1b5063' : '#0b3a4b','#a9dbe6'); text('\u00d7',W-62,75,'400 46px','#f2fbff','center');
+    if (shown('octopus')) { const b = EXTRA.octopus; box(b.x,b.y,b.w,b.h,18,'#0c4256',hover === 'octopus' ? '#ffd48a' : null,4); if (secret) x.drawImage(secret,b.x+4,b.y+5,96,72); text('Octopus',b.x+102,b.y+49,'500 22px','#f2fbff','left',86); }
+    if (shown('carry')) { const b = EXTRA.carry; box(b.x,b.y,b.w,b.h,18,'#0c4256',hover === 'carry' ? '#ffd48a' : '#e8a33d',hover === 'carry' ? 4 : 2); text('Lantern',b.x+20,b.y+49,'600 25px','#f2fbff'); box(b.x+130,b.y+18,84,46,23,state.carry ? '#ffd48a' : '#0b3a4b',state.carry ? null : '#a9dbe6'); text(state.carry ? 'On' : 'Off',b.x+172,b.y+49,'600 23px',state.carry ? '#2a1a00' : '#f2fbff','center'); }
     CREATURES.forEach((k,i) => { const X = X0+(i%6)*TW, Y = Y0+(i/6|0)*TH, on = met(k.id); box(X,Y,TW-8,TH-8,18,on ? '#0c4256' : '#062a38',hover === 'c'+i ? '#ffd48a' : null,4);
       if (art) { if (!on) x.globalAlpha = .75; x.drawImage(on ? art : shade,(i%6)*200,(i/6|0)*150,200,150,X+8,Y+6,TW-24,120); x.globalAlpha = 1; }
       text(on ? k.name : '?', X+(TW-8)/2, Y+TH-22, on ? '500 23px' : '600 26px', on ? '#f2fbff' : '#8fc3d1', 'center', TW-22); });
-    const h = hover?.[0] === 'c' && hover !== 'close' ? CREATURES[+hover.slice(1)] : null, tr = hover?.[0] === 't' ? TREASURES[+hover[1]] : hover?.[0] === 'k' ? TREASURES[0] : null;
+    const h = /^c\d/.test(hover) ? CREATURES[+hover.slice(1)] : null, tr = hover?.[0] === 't' ? TREASURES[+hover[1]] : hover?.[0] === 'k' ? TREASURES[0] : null;
     let line = note || (all() ? 'You have met everyone. The rainbow torch is yours.' : 'Point at a picture to read about it. Look at an animal up close to add it.');
-    if (h) line = met(h.id) ? h.fact : `Not met yet. ${h.hint}.`; else if (hover === 'k4' && !all()) line = 'The rainbow torch: meet every creature in the book.'; else if (tr) line = open(tr) ? tr.line+'.' : `${tr.line}. Find ${tr.pearls-state.best} more ${tr.pearls-state.best > 1 ? 'pearls' : 'pearl'}.`;
+    if (hover === 'octopus') line = 'It has three hearts and blue blood, and it tastes with its arms.'; else if (hover === 'carry') line = 'The captain\u2019s lantern shines all around you. Off brings your torch back.'; else if (h) line = met(h.id) ? h.fact : `Not met yet. ${h.hint}.`; else if (hover === 'k4' && !all()) line = 'The rainbow torch: meet every creature in the book.'; else if (tr) line = open(tr) ? tr.line+'.' : `${tr.line}. Find ${tr.pearls-state.best} more ${tr.pearls-state.best > 1 ? 'pearls' : 'pearl'}.`;
     text(line, W/2, 704, '400 28px', '#ffe3b0', 'center');
     TREASURES.forEach((k,i) => { const X = CARD.x+i*CARD.step, on = open(k); box(X,CARD.y,CARD.w,CARD.h,20,on ? '#0c4256' : '#062a38',hover === 't'+i ? '#ffd48a' : on ? '#e8a33d' : '#235263',hover === 't'+i ? 4 : 2);
       text(k.name, X+22, CARD.y+44, '600 27px', on ? '#f2fbff' : '#8fc3d1');
@@ -76,7 +81,7 @@ export function buildBook(state, { count, use }) {
   function point(px, py, later) { const h = px === null ? null : at(px,py); if (h !== hover) { hover = h; note = ''; if (later) due = .18; else draw(); } return h; }
   const settle = dt => { if (due > 0 && (due -= dt) <= 0) draw(); };
   function press(what) {                             // returns 'close' when the page should be put away
-    if (what === 'close') return what; const i = what ? +what.slice(1) : 0;
+    if (what === 'close') return what; if (what === 'carry') { use(what); draw(); return what; } const i = what ? +what.slice(1) : 0;
     if (what?.[0] === 'k' && open(TREASURES[0]) && (TORCHES[i] || all())) use('torch',i);
     else if (what?.[0] === 't' && i && open(TREASURES[i])) use(TREASURES[i].id); draw(); return what;
   }

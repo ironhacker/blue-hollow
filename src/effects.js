@@ -47,13 +47,13 @@ export function buildBubbles() {
     update(dt, t) { P.forEach((b,i) => { if (b.life <= 0) { off[i*4+3] = 0; return; } b.life -= dt; b.y += b.v*dt; if (b.y > -.1) b.life = 0; off[i*4] = b.x+Math.sin(t*4+b.h)*.04; off[i*4+1] = b.y; off[i*4+2] = b.z+Math.cos(t*3.6+b.h)*.04; off[i*4+3] = b.s*Math.min(1,b.life*2); }); at.needsUpdate = true; } };
 }
 
-export function buildPearls(list, sdf) {
+export function buildPearls(list, sdf, gold) {       // gold: the five in the hidden caves
   const g = new THREE.Group(), geo = new THREE.SphereGeometry(.13,24,16), halo = new THREE.PlaneGeometry(1.7,1.7);
   const items = list.map((p,i) => { const pos = sdf.push(new THREE.Vector3(...p), .8), u = { uK: { value: 1 }, uC: { value: pos.clone() } }, o = new THREE.Group();
     o.add(new THREE.Mesh(geo, material({ uniforms: u, vertex: `uniform vec3 uC; uniform float uK; varying vec3 vN,vW; void main() { vN = normal; vW = position*max(uK,0.) + uC; gl_Position = projectionMatrix*viewMatrix*vec4(vW,1.); }`,
-      fragment: `varying vec3 vN,vW; void main() { vec3 V = normalize(cameraPosition-vW); float f = 1.-max(dot(vN,V),0.); vec3 ir = .5+.5*cos(6.28*(f*1.3+vN.y*.4+uTime*.08+vec3(0.,.33,.67))); gl_FragColor = vec4(finish(mix(vec3(1.5,1.2,.8),ir*1.4,.45)*(.55+f)),1.); }` })));
+      fragment: `varying vec3 vN,vW; void main() { vec3 V = normalize(cameraPosition-vW); float f = 1.-max(dot(vN,V),0.); vec3 ir = .5+.5*cos(6.28*(f*1.3+vN.y*.4+uTime*.08+vec3(0.,.33,.67))); gl_FragColor = vec4(finish(${gold ? 'vec3(2.3,1.25,.26)*(.75+.5*ir)*(.5+f)' : 'mix(vec3(1.5,1.2,.8),ir*1.4,.45)*(.55+f)'}),1.); }` })));
     const h = new THREE.Mesh(halo, material({ ...ADD, uniforms: u, vertex: `uniform vec3 uC; varying vec2 vU; void main() { vU = position.xy/.85; vec4 v = viewMatrix*vec4(uC,1.); v.xy += position.xy*(1.+.08*sin(uTime*1.7)); gl_Position = projectionMatrix*v; }`,
-      fragment: `uniform float uK; uniform vec3 uC; varying vec2 vU; void main() { float r = length(vU); if (r>1.) discard; float a = atan(vU.y,vU.x); float s = pow(1.-r,3.)*(.8+.2*sin(a*6.+uTime)); gl_FragColor = vec4(vec3(1.,.78,.42)*s*.7*max(uK,0.)*exp(-distance(uC,cameraPosition)*.025),1.); }` })); h.renderOrder = 23; o.add(h);
+      fragment: `uniform float uK; uniform vec3 uC; varying vec2 vU; void main() { float r = length(vU); if (r>1.) discard; float a = atan(vU.y,vU.x); float s = pow(1.-r,3.)*(.8+.2*sin(a*6.+uTime)); gl_FragColor = vec4(${gold ? 'vec3(1.,.62,.16)*1.25' : 'vec3(1.,.78,.42)'}*s*.7*max(uK,0.)*exp(-distance(uC,cameraPosition)*.025),1.); }` })); h.renderOrder = 23; o.add(h);
     for (const m of o.children) m.frustumCulled = false; g.add(o); return { pos, home: pos.clone(), u, o, found: false, i }; });
   return { group: g, items };
 }

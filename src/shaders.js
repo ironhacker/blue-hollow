@@ -5,7 +5,8 @@ import { SUN, GRID, LIGHT_SCALE } from './world.js';
 
 export const U = {
   uTime: { value: 0 }, uVol: { value: null }, uVolMin: { value: new THREE.Vector3(...GRID.min) }, uVolInv: { value: new THREE.Vector3() },
-  uFogK: { value: new THREE.Vector3(.085, .026, .021) }, uTorchPos: { value: new THREE.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new THREE.Vector3(0, 0, -1) }, uTorchCol: { value: new THREE.Vector3(1, .90, .74) },
+  uFogK: { value: new THREE.Vector3(.085, .026, .021) }, uTorchPos: { value: new THREE.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new THREE.Vector3(0, 0, -1) }, uTorchCol: { value: new THREE.Vector3(1, .90, .74) }, uTorchWide: { value: 0 },      // wide: 1 for the captain's lantern, which shines all round
+ 
   uGlow: { value: 1 }, uCaust: { value: null }, uDetail: { value: null }, uSunDir: { value: new THREE.Vector3(...SUN) }, uHead: { value: new THREE.Vector3() },
   uHandA: { value: new THREE.Vector4(0, -999, 0, 0) }, uHandB: { value: new THREE.Vector4(0, -999, 0, 0) }, uFine: { value: 1 }, uExp: { value: 1 }, uHaze: { value: 1 }, uFar: { value: 74 }, uLite: { value: 0 }, uCave: { value: 0 },
   uTouch: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) },   // touched anemones: where, and how far closed
@@ -13,7 +14,7 @@ export const U = {
 
 export const COMMON = /* glsl */`
 precision highp sampler3D;
-uniform float uTime, uGlow, uFine, uExp, uHaze, uFar, uLite, uCave; uniform sampler3D uVol; uniform vec3 uVolMin, uVolInv, uFogK, uTorchDir, uTorchCol, uSunDir, uHead;
+uniform float uTime, uGlow, uFine, uExp, uHaze, uFar, uLite, uCave, uTorchWide; uniform sampler3D uVol; uniform vec3 uVolMin, uVolInv, uFogK, uTorchDir, uTorchCol, uSunDir, uHead;
 uniform vec4 uTorchPos, uHandA, uHandB; uniform sampler2D uCaust, uDetail;
 vec4 vol(vec3 p) { vec4 c = texture(uVol, (p - uVolMin) * uVolInv); return vec4(c.rgb * c.rgb * ${LIGHT_SCALE.toFixed(1)}, c.a); }
 vec3 openSea(vec3 d) { float t = smoothstep(-.8, .95, d.y); return mix(vec3(.004,.045,.14), vec3(.10,.55,.86), t*t); }
@@ -49,7 +50,7 @@ vec3 applyWater(vec3 col, vec3 wp) {
 vec3 torch(vec3 wp, vec3 n) {
   if (uTorchPos.w <= 0.) return vec3(0.);
   vec3 L = uTorchPos.xyz - wp; float d = length(L); L /= d; float c = dot(-L, uTorchDir);
-  float cone = smoothstep(.80,.985,c)*.85 + smoothstep(.45,.9,c)*.15;
+  float cone = mix(smoothstep(.80,.985,c)*.85 + smoothstep(.45,.9,c)*.15, .5, uTorchWide);
   return uTorchCol * uTorchPos.w * cone * (.25 + .75*max(dot(n,L),0.)) * exp(-uFogK*d*.8) / (1. + .022*d*d);
 }
 float caustic(vec3 p) {

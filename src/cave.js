@@ -124,10 +124,12 @@ export function buildCave({ head, view }) {
       fragment: /* glsl */`varying vec3 vW;
         vec3 worms(vec3 d) { vec2 q = d.xz/(abs(d.y)+.35)*7., i = floor(q), f = fract(q)-.5; float h = fract(sin(dot(i,vec2(127.1,311.7)))*43758.5), k = fract(h*57.3); vec2 o = vec2(h,k)*.6-.3;
           return vec3(.30,.75,1.)*step(.55,h)*exp(-dot(f-o,f-o)*60.)*(.5+.5*sin(uTime*(.5+k)+h*40.))*smoothstep(.05,.4,abs(d.y)); }
+        // the water lights up where a hand stirs it
+        vec3 stir(vec4 h) { float d = distance(vW.xz,h.xz), k = exp(-d*d*2.2)*(.35+.65*pow(.5+.5*sin(d*17.-uTime*7.),2.)); return vec3(.12,.75,1.)*k*smoothstep(.5,.1,abs(h.y))*clamp(h.w*2.2,.12,1.6); }
         void main() { float t = uTime; vec2 q = vW.xz, r = texture2D(uDetail, q*.05 + t*.006).rg + texture2D(uDetail, q*.083 - vec2(t*.007,-t*.005)).gr - 1.;
           bool dry = cameraPosition.y > 0.; vec3 n = vec3(r.x*.05, dry ? 1. : -1., r.y*.05), v = normalize(vW-cameraPosition); n = normalize(n); vec3 h = reflect(v,n); float F = .05 + .95*pow(1.-max(dot(-v,n),0.),4.5);
-          if (dry) { vec3 c = vol(vW+vec3(h.x,abs(h.y),h.z)*3.).rgb*.5 + worms(h)*1.6*uGlow; gl_FragColor = vec4(finish(c), clamp(F+.18,0.,1.)); return; }
-          vec3 o = refract(v,n,1.333), mirror = vol(vW+h*4.).rgb*vec3(.3,.62,.75), c = dot(o,o) > .1 ? mix(vol(vW+vec3(0.,2.,0.)).rgb*.6 + worms(normalize(o))*2.2*uGlow, mirror, pow(1.-clamp(dot(normalize(o),-n),0.,1.),4.)) : mirror;
+          if (dry) { vec3 s = (stir(uHandA)+stir(uHandB))*uGlow, c = vol(vW+vec3(h.x,abs(h.y),h.z)*3.).rgb*.5 + worms(h)*1.6*uGlow + s*2.; gl_FragColor = vec4(finish(c), clamp(F+.18+s.b,0.,1.)); return; }
+          vec3 o = refract(v,n,1.333), mirror = vol(vW+h*4.).rgb*vec3(.3,.62,.75), c = dot(o,o) > .1 ? mix(vol(vW+vec3(0.,2.,0.)).rgb*.6 + worms(normalize(o))*2.2*uGlow, mirror, pow(1.-clamp(dot(normalize(o),-n),0.,1.),4.)) : mirror; c += (stir(uHandA)+stir(uHandB))*uGlow;
           gl_FragColor = vec4(finish(applyWater(c,vW)),1.); }` })); m.position.set(c[0],0,c[2]); m.renderOrder = 10; m.userData.cull = { c: new THREE.Vector3(...c), r: r[0]+2.5 }; group.add(m); }
   for (const s of SHAFTS) { const p = surfacePoint(s), m = new THREE.Mesh(new THREE.CircleGeometry(s.r + (s.zone ? 2 : 7), 40).rotateX(Math.PI/2), surf); m.position.set(p[0], 0, p[2]); m.renderOrder = 10; group.add(m); }
   const sdf = makeSDF(head.sdf.n, view(Int8Array, head.sdf.at, head.sdf.n[0]*head.sdf.n[1]*head.sdf.n[2])); return { group, sdf };

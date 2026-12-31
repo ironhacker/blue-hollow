@@ -2,6 +2,10 @@
 import * as THREE from 'three';
 import { SHIP, shipPoint } from './world.js';
 import { animal } from './models.js';
+import { buildPearls } from './effects.js';
+
+// The golden pearls: in the squeeze, across the grotto's water, half way down the drop, in the crow's nest and behind the stern, by the captain's windows (the last two in the ship's frame)
+const GOLD = [[1,-6.2,79.5],[-15.5,-1.6,74.5],[-6.6,-15.5,60.8],[[0,11.6,2.1]],[[.4,4.4,-11.2]]], V3 = () => new THREE.Vector3();
 
 // name, unit (printed by pack-ship.py), place in the ship's frame, how far it reaches, glow
 const PARTS = [['bow',6.3815,[0,0,6.65],6.5], ['stern',4.8185,[0,0,-5.9],5,1.5], ['mast',9.009,[3.2,2.75,2.1],6.5], ['wheel',1.7517,[0,3.86,-4.6],1.2], ['hull',5.3353,[0,0,0],5,1.7], ['lantern',.6206,[.5,0,-1.5],.5,1.6], ['octopus',.8744,[-.35,0,-2.5],1.4,1.6]];
@@ -22,10 +26,36 @@ export function buildHiddenCaves(sdf, lite) {
   }
   const f = (x, y, z) => Math.min(sdf.f(x,y,z), wood(x,y,z)), solid = { ...sdf, f, at: p => f(p.x,p.y,p.z), wood,
     grad(p, out) { sdf.grad(p,out); if (wood(p.x,p.y,p.z) > sdf.f(p.x,p.y,p.z)) return out; const e = .2, w = (x,y,z) => Math.min(2,wood(p.x+x,p.y+y,p.z+z)); return out.set(w(e,0,0)-w(-e,0,0), w(0,e,0)-w(0,-e,0), w(0,0,e)-w(0,0,-e)); } };
-  const o = parts.octopus, home = o.position.y; let up = 0, t = 0;
-  function update(dt, head) {                         // the octopus turns to look at you, and lifts its head as you come near
-    t += dt; g.subVectors(head,o.position); const d = g.length(); if (d < 9) { let a = Math.atan2(g.x,g.z)-o.rotation.y; a = Math.atan2(Math.sin(a),Math.cos(a)); o.rotation.y += a*Math.min(1,dt*1.2); }
-    up += ((d < 4 ? 1 : 0)-up)*Math.min(1,dt*1.5); o.position.y = home+up*(.10+.03*Math.sin(t*1.3)); o.material.uniforms.uLamp.value = 1.6+up*2.2;
+  // ---------- the octopus: turns to look at you, lifts its head as you come near, and changes colour when touched ----------
+  const o = parts.octopus, home = o.position.y, BLUSH = [[1,.30,.42],[.25,.85,1],[1,.66,.18],[.70,.42,1],[.35,1,.55]], ou = o.material.uniforms; let up = 0, t = 0, tint = 0, fade = 0, rest = 0;
+  function octopus(dt, head, hands, felt) {
+    g.subVectors(head,o.position); const d = g.length(); if (d < 9) { let a = Math.atan2(g.x,g.z)-o.rotation.y; a = Math.atan2(Math.sin(a),Math.cos(a)); o.rotation.y += a*Math.min(1,dt*1.2); }
+    up += ((d < 4 ? 1 : 0)-up)*Math.min(1,dt*1.5); o.position.y = home+up*(.10+.03*Math.sin(t*1.3)); ou.uLamp.value = 1.6+up*2.2; rest -= dt; fade = Math.max(0,fade-dt); ou.uWave.value += dt*1.5; ou.uBlush.value.w = Math.min(1,fade/1.5);
+    const i = hands.findIndex(h => Math.hypot(h.x-o.position.x,h.z-o.position.z) < .75 && Math.abs(h.y-o.position.y-.45) < .65); if (i < 0 && !(d < 1.15 && !hands.length)) return; if (rest > 0) return;
+    const c = BLUSH[tint++%BLUSH.length]; ou.uBlush.value.set(...c,1); ou.uWave.value = 0; fade = 7; rest = 2.2; felt(i);
   }
-  Object.assign(group.userData, { ship, parts, solid, update }); return group;
+
+  // ---------- golden pearls, and the captain's lantern that they light ----------
+  const gold = buildPearls(GOLD.map(a => a.length === 3 ? a : shipPoint(a[0])),{ push: p => p },true), still = parts.lantern, carried = animal('ship-lantern',{ unit: .6206, size: 8, flap: [0,0,0], mapLite: true, alb: .8, shine: .3, glow: 1.6, lite }); group.add(gold.group,carried); carried.visible = false; carried.scale.setScalar(.36);
+  const held = V3(), last = V3(), sway = V3(), swing = V3(); let shine = 0, asked = false, taken = false, lit = 1;
+  const count = () => gold.items.filter(p => p.found).length;
+  function set({ gold: got = [], lantern = false }) { for (const p of gold.items) { p.found = got.includes(p.i); p.u.uK.value = p.found ? 0 : 1; p.o.visible = !p.found; } taken = lantern; still.userData.cull.gone = taken; }
+  const near = (p, head, hands, r) => head.distanceTo(p) < r || hands.some(h => h.distanceTo(p) < .4);
+  function treasure(dt, head, hands, on) {
+    for (const p of gold.items) { const k = p.u.uK; if (p.found) { if (k.value > 0) { k.value -= dt*.9; p.u.uC.value.lerp(head,dt*2.5); } else p.o.visible = false; continue; }
+      p.pos.y = p.home.y+Math.sin(t*.8+p.i)*.10; p.u.uC.value.copy(p.pos); p.o.visible = p.pos.distanceTo(head) < 40; if (near(p.pos,head,hands,1.2)) { p.found = true; on.gold(p,count()); } }
+    if (taken) return; const n = count(); shine += (n-shine)*Math.min(1,dt*1.2); still.material.uniforms.uLamp.value = .25+shine*(n === GOLD.length ? .62+.12*Math.sin(t*2) : .28); const at = V3().copy(still.position); at.y += .3; const d = at.distanceTo(head);
+    if (n < GOLD.length) { if (d < 1.7 && !asked) { asked = true; on.asks(n); } else if (d > 4) asked = false; return; }
+    if (near(at,head,hands,1.25)) { taken = true; still.userData.cull.gone = true; on.lantern(); }
+  }
+  // Hangs from the hand, upright, and swings a little behind it. Returns where its flame is, or null while it isn't carried.
+  function carry(dt, hand, burning) {
+    carried.visible = !!hand; if (!hand) { last.set(0,-999,0); return null; } if (last.distanceTo(hand) > 2) { last.copy(hand); sway.set(0,0,0); swing.set(0,0,0); }
+    held.subVectors(hand,last).divideScalar(Math.max(dt,.004)).clampLength(0,3); last.copy(hand); held.multiplyScalar(-.16).sub(swing); sway.addScaledVector(held,dt*26).multiplyScalar(Math.exp(-dt*2.6)); swing.addScaledVector(sway,dt); swing.clampLength(0,.6);
+    carried.rotation.set(swing.z,0,-swing.x); carried.position.copy(hand); carried.position.y -= .235; carried.position.x += swing.x*.2; carried.position.z += swing.z*.2; lit += ((burning ? 1 : 0)-lit)*Math.min(1,dt*6); carried.material.uniforms.uLamp.value = .1+2*lit; return held.copy(carried.position).setY(carried.position.y+.12);
+  }
+  // The slide's way out at Ocean's Edge: a stream of bubbles rolls out of it. Its current is stronger than any diver, so nobody gets in that way.
+  let puff = 0; const mouth = V3(); function exit(dt, head, bubbles) { mouth.set(16,-38,65); if (mouth.distanceTo(head) > 32 || (puff -= dt) > 0) return; puff = .5+Math.random()*1.1; mouth.x += Math.random()-.5; mouth.y += Math.random()*.8; bubbles.emit(mouth,3,.06); }
+  function update(dt, head, hands, on) { t += dt; octopus(dt,head,hands,on.octopus); treasure(dt,head,hands,on); }
+  Object.assign(group.userData, { ship, parts, solid, update, exit, set, carry, gold, count, of: GOLD.length, octopus: o, get carried() { return carried; } }); return group;
 }

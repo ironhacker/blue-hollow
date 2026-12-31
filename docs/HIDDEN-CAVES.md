@@ -1,6 +1,17 @@
 # Hidden caves: handoff
 
-Written Dec 27, 2026. Read [GAME.md](../GAME.md) first, then this. **The caves are dug and the lost ship stands in them. They only appear with `?caves`.** The creature book and treasures are finished and live.
+Written Dec 27, 2026. Read [GAME.md](../GAME.md) first, then this. **Everything is built (Dec 31, 2026). The test site always has the caves; the released game does not, and a local copy needs `?caves`.** Below, "only with `?caves`" means the same thing. Read "What is in them" and "Start here" first; the rest is how it was made.
+
+## What is in them
+
+- **Golden pearls**: five, listed in `GOLD` in `src/caves.js`: in the squeeze, across the grotto's water, half way down the drop, at the crow's nest, and behind the ship's stern. They do not count towards the 14 pearls of the game.
+- **The captain's lantern** grows brighter with each of them. With all five it can be picked up: it hangs from the right hand in place of the torch, swings, and lights all round (`uTorchWide` in `src/shaders.js`). It works everywhere in the game. The torch button puts it out; a switch at the top of the creature book puts it away.
+- **The octopus** changes colour from the head down when touched, five colours in turn. Its place in the book is at the top, not among the 18, and only shows once it was touched: so nothing gives the caves away, and nobody loses the rainbow torch.
+- **Around the ship**: silver fish, two small families of reef fish, and seven jellyfish. The grotto's water lights up where a hand stirs it.
+- **The slide's way out** at Ocean's Edge stays visible, with a stream of bubbles. Its current is stronger than a diver, so it is no way in.
+- Saved in `life` (`src/main.js`): `pool`, `gold`, `lantern`, `carry`, `octopus`. The released game keeps them if it finds them. *Start completely over* clears them.
+- Checks: `pool`, `treasure`, `caves`, `caves-view`, `ship`, `animals caves`, each also with `lite`.
+- Quest 2 has a finer table of what can be seen from where, `caves-lite-see.dat`. **After any change to the planting run `see-lite.cjs caves`** (about 15 minutes), or the game falls back to the coarse one.
 
 ## Where it stands
 
@@ -73,21 +84,10 @@ Measured: 1 MB more to download (15.4 MB instead of 14.4). The caves draw less t
 - Places: pool (14.5, 89.5); grotto (-9, 0, 70), air up to about 6 m; cavern (-8, -33, 68), about 26 m wide, 36 m long, floor at -44.5; slide out at (16, -38, 65).
 - The diver needs 0.75 m on every side. The rock lookup is on a 1 m grid and rounds passages off, so a passage under about 1.7 m in radius is too tight.
 
-Still to do that is easy to forget:
-
-- The lantern stands in the hull but cannot be picked up yet, and the golden pearls are not made.
-- The octopus is not in the creature book, and does not answer to touch.
-- The cavern has no fish yet.
-- The slide's exit is a visible hole at Ocean's Edge; decide whether to disguise it, and what happens to someone who swims up it.
-- The names The Starry Grotto and The Lost Ship show on entering; the start screen and the tour do not mention them.
-
 ## Start here
 
-*State on Dec 27, 2026: caves dug, ship finished, all checks pass, live behind `?caves`. The reef was replanted that day and all four cave files baked together. The person playing reached the ship and said it looks amazing; its size, brightness, the squeeze and the slide have not been commented on. 80 Tripo credits left: ask before spending any.*
+*State on Dec 31, 2026: built and on the test site, checked only in simulation. 80 Tripo credits left: ask before spending any.*
 
-1. Ask how the finished ship looks in a headset: its size, brightness, and whether swimming into the hull is comfortable.
-2. Ask how the squeeze and the slide felt in a headset, at `?caves`.
-3. *Done Dec 31, 2026:* the pool is hidden (`src/pool.js`). Its floor is cut from the normal game's cave by `tools/dev/models/pool-lid.mjs` (run it after every bake). A hand laid on it for a third of a second, or a diver settling on it, opens it in five seconds; it stays open (`life.pool`), and *Start completely over* hides it again. From below it opens by itself. `?caves=pool` hides it at every visit, for trying.
-4. The prize: golden pearls scattered through the caves, and picking up the captain's lantern (`PARTS` in `src/caves.js`), which then becomes a light to carry. Saved like the other treasures (`life` in `src/main.js`).
-5. The octopus: answer to touch, and a page in the creature book. Add fish to the cavern (`SCHOOLS` in `src/fauna.js`; `tools/dev/animals.cjs` checks they stay out of the rock).
-6. Then decide the slide's exit, and when to drop the `?caves` switch.
+1. Ask how it goes in a headset: finding the pool, the squeeze, the slide, the lantern in the hand, the octopus, and the frame rate at the ship on a Quest 2.
+2. The pool (`src/pool.js`): its floor is cut from the normal game's cave by `tools/dev/models/pool-lid.mjs` (run it after every bake). A hand laid on it for a third of a second, or a diver settling on it, opens it in five seconds; it stays open. From below it opens by itself. `?caves=pool` hides it at every visit, for trying.
+3. To release, on the owner's word: `CAVES` in `src/world.js` becomes true everywhere, the caves files replace the normal ones, their buttons leave `src/try.js`, and `live-site` part 2 changes. Think about the free preview: the caves belong to the paid part.
