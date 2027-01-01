@@ -9,19 +9,20 @@ const SMILE = .84, REST = .10;      // 0 to 1: how much of her smile she uses ne
 const V3 = () => new THREE.Vector3();
 export const faceGeo = name => track(fileGeo(name, ['mA','mB','mC','mD']));
 export const faceUniforms = () => ({ uTurn: { value: V3() }, uTrail: { value: V3() }, uGaze: { value: new THREE.Vector2() }, uMood: { value: new THREE.Vector4() }, uWink: { value: 0 } });      // mood: eyelids down, smile, spare, brows up. Wink: how far one eye is shut, -1 to 1, the sign says which
-export const faceMaterial = u => material({ side: THREE.DoubleSide, uniforms: u,
-  vertex: /* glsl */`attribute vec4 aTag,mA,mB,mC,mD; uniform float uBeat; uniform vec3 uTurn,uTrail; uniform vec4 uMood; uniform float uWink; varying vec3 vW,vN; varying vec2 vUv; varying vec4 vT; varying float vA;
+// posed: what bends her further, for the mermaids who sit (src/pose.js)
+export const faceMaterial = (u, posed) => material({ side: THREE.DoubleSide, uniforms: u,
+  vertex: /* glsl */`${posed ?? ''} attribute vec4 aTag,mA,mB,mC,mD; uniform float uBeat; uniform vec3 uTurn,uTrail; uniform vec4 uMood; uniform float uWink; varying vec3 vW,vN; varying vec2 vUv; varying vec4 vT; varying float vA;
     void main() { vec3 p = position*1.5, n = normal; vUv = uv; vA = mA.w; vT = vec4(aTag.z,mB.w,mC.w,mD.w);
       float wk = abs(uWink)*smoothstep(0.,.013,position.x*sign(uWink)), shut = max(uMood.x,wk); vec4 m = mB.w > .5 ? vec4(0.,0.,shut,0.) : vec4(shut, uMood.y+.16*wk, uMood.z, uMood.w*(1.-wk));      // the cheek and the corner of her mouth lift on the side that winks
       p += .06*(mA.xyz*m.x + mB.xyz*m.y + mC.xyz*m.z + mD.xyz*m.w);
       if (aTag.w > 0.) { vec3 a = mix(uTurn,uTrail,smoothstep(.10,.17,length(p-vec3(0.,.20,.40)))*.6)*aTag.w, s = sin(a), c = cos(a), o = vec3(0.,.080,.367); p -= o;      // the neck shares the bend; loose hair follows late
         p.xy = vec2(c.z*p.x-s.z*p.y, s.z*p.x+c.z*p.y); n.xy = vec2(c.z*n.x-s.z*n.y, s.z*n.x+c.z*n.y); p.yz = vec2(c.x*p.y-s.x*p.z, s.x*p.y+c.x*p.z); n.yz = vec2(c.x*n.y-s.x*n.z, s.x*n.y+c.x*n.z); p.xz = vec2(c.y*p.x+s.y*p.z, c.y*p.z-s.y*p.x); n.xz = vec2(c.y*n.x+s.y*n.z, c.y*n.z-s.y*n.x); p += o; }
-      p *= 1.5; float k = smoothstep(.50,-1.75,p.z), A = .34*k*k + .010, ph = uBeat + p.z*2.9;            // one wave runs down her body into the fin
+      p *= 1.5; float k = smoothstep(.50,-1.75,p.z), A = ${posed ? '(.34*k*k + .010)*(1.-uSit*.82)' : '.34*k*k + .010'}, ph = uBeat + p.z*2.9;            // one wave runs down her body into the fin
       float arm = abs(aTag.x)*1.1, h = aTag.y*.55;
       p.y += arm*arm*.055*sin(uBeat*.5 + sign(aTag.x)*.5); p.x += aTag.x*arm*.045*sin(uBeat*.5 + 1.2);
       p.y += h*(.055*sin(uTime*1.7 + p.z*7. + p.x*5.) + .02); p.x += h*.05*sin(uTime*1.3 + p.z*6. + p.y*8.);
       p.y += A*sin(ph) + .16*abs(p.x)*smoothstep(-1.4,-1.75,p.z)*sin(ph - 1.2 - abs(p.x)*3.); n.z -= A*2.9*cos(ph)*n.y;
-      vN = mat3(modelMatrix)*n; vec4 w = modelMatrix*vec4(p,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
+      ${posed ? 'pose(p,n,aTag.x,aTag.y > .03 ? 1. : 0.);' : ''} vN = mat3(modelMatrix)*n; vec4 w = modelMatrix*vec4(p,1.); vW = w.xyz; gl_Position = projectionMatrix*viewMatrix*w; }`,
   fragment: /* glsl */`uniform sampler2D uMap; uniform float uShow; uniform vec2 uGaze; varying vec3 vW,vN; varying vec2 vUv; varying vec4 vT; varying float vA;
     void main() { if (fract(52.9829189*fract(dot(gl_FragCoord.xy, vec2(.06711056,.00583715)))) > uShow) discard;
       vec3 N = normalize(vN), V = normalize(cameraPosition-vW); if (dot(N,V) < 0.) N = normalize(N - 2.*dot(N,V)*V);

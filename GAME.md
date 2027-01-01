@@ -48,6 +48,15 @@ Fourteen pearls are hidden, two in each place. Found pearls are remembered on th
 - It is all in `src/tree.js` and nothing of it is in the baked cave files. The rock above the water is cut away there when it is drawn (`cutter`), the clearing joins what the diver may swim in (`land.open`), and everything above the water is drawn only once your head is out. `TREES` in `src/world.js` switches it. To make other openings like it, `land` is what `src/player.js` needs.
 - Three more openings stop the diver at the surface: the Cathedral's small one, the Crystal Vault's and the Drowned Temple's. Ideas in the same order: a wishing well you look out of, a crystal bowl with rainbows, a temple courtyard. The owner likes all four.
 
+**The Shell Grotto: the mermaids' own room** (test site only, until the owner says release). A ring of shells and pearls on the wall between the Sunwell and Ocean's Edge marks a winding passage. Behind it is a violet room with a great mirror, shell seats, hanging pearls and lamps. One mermaid combs her hair at the mirror, one sits with a ring of pearls, and two swim round. They go about their business: the one with the pearls and the two who swim give a diver one glance and a smile. Asked for by a child who played.
+
+- It is all in `src/grotto.js` (the room, its light, the furniture, the mirror) and `src/pose.js` (how a mermaid sits, holds and combs: the same model files as the visiting ones, bent further). Nothing of it is in the baked cave files. `GROTTO` and `SHELL` in `src/world.js` switch and place it.
+- Its rock is made when the game loads. The old wall has a round hole cut in it when it is drawn, what grew there is left out, and the grotto's light is written into the light texture that every material asks. Seats, table and mirror stop the diver; mermaids don't.
+- The passage winds so that the room can be seen from outside only in one narrow direction (`BEAM`). Anywhere else the room is not drawn, and from inside only what shows through the hole (`peep`, `through`) is drawn of the caves. Move the passage and `HOLE` and `BEAM` must follow; `grotto` checks it.
+- The mirror really reflects: the room's shapes are drawn a second time, turned over, and only inside the glass. On Quest 2 and phones it is plain silver. Her comb stroke is worked out once at the start, as a list of 90 moments.
+- The way in lies past the free preview's gate. The place has number 9 in saved games (`id`), with or without the hidden caves. The mermaids in here don't count for the creature book, and the visiting one stays away while you are inside.
+- The most drawn in the room on Quest 2 is about 180,000 triangles for each eye, in simulation. Not yet tried in a headset.
+
 **Treasures** unlock at the most pearls ever held, so hiding the pearls again never takes them away:
 
 | Pearls | Treasure |
@@ -134,6 +143,8 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/book.js` | Creature book: the page, the animals, what counts as a meeting |
 | `src/friends.js` | Treasures you can see: trail, dolphin friend, manta ride |
 | `src/pool.js` | The secret pool: its floor, the clues, and how it opens |
+| `src/grotto.js` | The Shell Grotto, the mermaids' room: rock, light, furniture, mirror, and what the four do |
+| `src/pose.js` | Mermaids who sit: spine, arms, closed hand, and combing |
 | `src/tree.js` | The great tree above the Cathedral: the clearing, walking ground, plants, and the lantern flowers |
 | `src/caves.js` | What stands in the hidden caves: the lost ship and its octopus, the golden pearls, and the lantern you can carry |
 | `src/app.js`, `assets/manifest.json` | The Quest store app: opening straight into VR, its name and icons |
@@ -150,7 +161,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind, and then `node tools/dev/models/pool-lid.mjs` for the secret pool's floor. After every bake, also run `tools/dev/models/far-shapes.mjs`: it lightens the rock in the two Quest 2 cave files. Then `tools/dev/see-lite.cjs` (about eight minutes): it works out what can be seen from every 4 m of water, so Quest 2 skips what the rock hides (the caves version still uses the coarser table from the bake). Run it after any change to where scenery, fish or rock is, or how it is split into blocks; until then the game warns in the console and uses the coarser table from the bake. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `seen` (the book adds only what was in view), `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `visits` and `visits 160 react` (is a mermaid's visit seen by divers swimming freely), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu, going to every place, and the running notes), `reset` (starting over never touches what was bought), `detail` (detail drops and comes back), `preview` and `live-site` (selling the game), `touch` (phones), `arms` (arm strokes with the controllers), `thumbs` (playing with bare hands), `tree`, `tree lite` and `tree-vr` (the great tree: coming ashore, walking, stepping, the flowers, and back in). For the hidden caves: `pool`, `pool lite`, `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`. After any change to crystals, the temple or swimming: `solid` and `solid lite` (what is drawn is what stops you, nowhere is cut off, nobody gets stuck).
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `seen` (the book adds only what was in view), `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `visits` and `visits 160 react` (is a mermaid's visit seen by divers swimming freely), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu, going to every place, and the running notes), `reset` (starting over never touches what was bought), `detail` (detail drops and comes back), `preview` and `live-site` (selling the game), `touch` (phones), `arms` (arm strokes with the controllers), `thumbs` (playing with bare hands), `tree`, `tree lite` and `tree-vr` (the great tree: coming ashore, walking, stepping, the flowers, and back in), `grotto` and `grotto lite` (the mermaids' room: in and out, nothing pops up, how much is drawn). For the hidden caves: `pool`, `pool lite`, `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`. After any change to crystals, the temple or swimming: `solid` and `solid lite` (what is drawn is what stops you, nowhere is cut off, nobody gets stuck).
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -187,6 +198,7 @@ Add these to the web address. On the test site nobody has to type them: "New thi
 | `?preview` | On the test site or a local copy: the free preview's gate and signs, to test selling. foxhollow.games always has them. See below |
 | `?caves` | On a local copy: the hidden caves. The test site always has them, except at `?preview` and in the Meta test app: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
 | `?caves=pool` | The same, but you begin beside the pool that leads down to them |
+| `?grotto` | Test site or a local copy: you begin at the way into the mermaids' room |
 | `?tree` | Test site or a local copy: you begin just below the great tree |
 | `?caves=ship` | The same, but you begin in the cavern, with the lost ship ahead |
 | `?newmermaid` | Mermaids come at once, and the right stick (N on a computer) calls one |
@@ -266,6 +278,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 |---|---|
 | Dec 31, 2026 | Released as version kuu6: the buzz for each arm stroke and its how-to, and nothing else. The release before it was iavi |
 | Dec 31, 2026 | With bare hands, swipe a thumb along the index finger to turn and tap it to drift; the Controls page shows the hand gestures |
+| Dec 31, 2026 | The Shell Grotto (test site only): a room of the mermaids' own, where one combs her hair at a mirror. Checked in simulation, not yet in a headset |
 | Dec 31, 2026 | The great tree (test site only): the Cathedral's larger opening leads up to a clearing where you can walk, and touching the hanging roots opens lantern flowers. Checked in simulation, not yet in a headset |
 | Dec 31, 2026 | Arm strokes with the controllers are the main way to swim by hand: a small buzz for each pull, and a one-line how-to. The bare-hand trial is set aside |
 | Dec 31, 2026 | Released as version iavi: the new menu inside the game, and nothing else. The release before it was i97v |
