@@ -4,6 +4,7 @@
 const ITEMS = [
   { query: 'court', name: 'Climb up to the temple courtyard', how: 'You start just below it. Swim up, walk up the steps, and touch the golden sundial' },
   { query: 'crown', name: 'Become a mermaid', how: 'A crown hangs in front of you. Take it, put it on your head, and look down. To take it off, reach up, hold the grip and lift it' },
+  { query: 'legs', name: 'A mermaid on land', how: 'A crown hangs in front of you, just below the temple courtyard. Put it on, swim up, walk up the steps, and look down' },
   { query: 'grotto', name: 'Visit the mermaids', how: 'You start at the way in, with the shells around it. Swim through, and touch whatever twinkles' },
   { query: 'tree', name: 'Climb out to the great tree', how: 'You start just below it. Swim up, walk ashore, and touch the glowing roots that hang from the branches' },
   { query: 'caves=pool', name: 'Find the hidden caves', how: 'You start among the tide pools. One is not like the others: look closely, then lay a hand on its floor' },

@@ -22,6 +22,7 @@ export function buildCourtLand(sdf) {
   const edge = a => { const i = ((a/TAU%1+1)%1)*N, j = i|0; return lerp(wall[j%N],wall[(j+1)%N],i-j); };
   const local = (x, z, r = Math.hypot(x,z)) => { const t = r-edge(Math.atan2(z,x)); return t < 0 ? LEDGE+t*5 : LEDGE+(FLOOR-LEDGE)*clamp((r-FOOT)/(TOP-FOOT)); };      // a slope for the eyes, where the picture has steps: smoother to walk
   const land = makeLand({ x: CX, z: CZ, out: OUT, local, edge, rim: () => RIM, posts: [[DIAL.x,DIAL.z,.60],...STANDS.map(([x,z]) => [x,z,.26]),...Array.from({ length: COLUMNS }, (_,i) => [...column(i).slice(0,2),.55])] });
+  land.sole = (x, z) => { const r = Math.hypot(x-CX,z-CZ), h = land.height(x,z); return r > FOOT && r < TOP && h > LEDGE-.01 ? LEDGE+(FLOOR-LEDGE)*Math.ceil((r-FOOT)/(TOP-FOOT)*8)/8 : h; };      // where a foot stands: on the steps themselves (a mermaid's legs, src/legs.js)
   land.reach = p => { const x = p.x-CX, z = p.z-CZ; return p.y < 2.4 && (Math.hypot(x-DIAL.x,z-DIAL.z) < 1 || STANDS.some(([a,b]) => Math.hypot(x-a,z-b) < .6)); };
   return land;
 }

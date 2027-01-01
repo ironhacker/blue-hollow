@@ -2,6 +2,7 @@
 // The tail is made by code, no files: one skin from the waist to the fin, bent along a chain of points that is worked out each frame. A mermaid swims faster than a diver (SWIFT). Nothing here ever moves the view by itself.
 import * as THREE from 'three';
 import { material } from './shaders.js';
+import { buildLegs, SCALES } from './legs.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = THREE.MathUtils.clamp, S = THREE.MathUtils.smoothstep;
 // The colours of a tail: at the hips, further down, and the fins. The first is what you get; the others are picked in the creature book.
@@ -42,8 +43,7 @@ function buildTail() {
         float y = position.y; vec3 n = normal; if (aKind.x == 1.) { float e = abs(aKind.z); y += aKind.y*(.022*sin(aKind.z*5.+aKind.y*7.-uTime*1.9+position.x*4.)+.05*sin(uBeat-3.6-aKind.y*1.6)*aKind.y)+.018*(1.-e*e)*aKind.y; n.x = -.35*cos(aKind.z*5.+aKind.y*7.-uTime*1.9+position.x*4.); }      // fins ripple, and trail behind the stroke
         c += X*position.x+F*y+T*min(s,0.); vec4 w = modelMatrix*vec4(c,1.); vW = w.xyz; vN = X*n.x+F*n.y+T*n.z; gl_Position = projectionMatrix*viewMatrix*w; }`,
     fragment: /* glsl */`uniform float uGrown; uniform vec3 uTop,uLow,uFin; varying vec3 vW,vN,vK; varying float vS;
-      // rows of overlapping scales: x is how far a point is from its scale's middle (1 at the rim), y a number of its own, z how far down it lies
-      vec3 scale(vec2 p) { for (int k = 1; k >= -1; k--) { float r = floor(p.y)-float(k)+1., o = mod(r,2.)*.5, c = floor(p.x-o)+.5+o; vec2 d = vec2(p.x-c,(p.y-r+1.)*.62); float l = length(d)/.72; if (l < 1. && k < 1) return vec3(l,fract(sin(mod(c,42.)*12.99+r*78.2)*437.5),d.y); } return vec3(1.,.5,.5); }
+      ${SCALES}
       void main() { float grown = uGrown*1.8-.15, edge = grown-vS; if (edge < 0.) discard; vec3 N = normalize(vN), V = normalize(cameraPosition-vW); if (dot(N,V) < 0.) N = -N; vec4 v = vol(vW); v.rgb = mix(v.rgb,vec3(dot(v.rgb,vec3(.3,.5,.2)))*vec3(1.45,1.1,1.1),.6);      // less of the water's green, or coral and gold would both look yellow
         float face = abs(dot(N,V)), rim = pow(1.-face,3.), dim = 1.-smoothstep(.02,.30,dot(v.rgb,vec3(.33))), gloss = .3, thin = 0., glim = .05; vec3 alb;
         if (vK.x < .5 || vK.x > 2.5) { float s = max(0.,vK.z); alb = mix(uTop,uLow,smoothstep(.10,.85,s)); { float r = cos(vK.z*1.5708), a = vK.y*6.2832; vec2 m = vK.x > 2.5 ? vec2(cos(a)*6.7,sin(a)*5.6)*r : vec2(vK.y*42.,vS*58.); vec3 q = scale(m);
@@ -65,7 +65,7 @@ function buildBody(u, mesh, sdf) {
   return { get yaw() { return yaw; }, get beat() { return beat; }, restart() { fresh = true; }, update(dt, player) {
     const q = player.quat, head = player.head; right.set(1,0,0).applyQuaternion(q); const look = Math.atan2(-right.z,right.x), down = player.fwd.y < -.5, turned = wrap(player.rig.rotation.y-rig); rig = player.rig.rotation.y; neck.set(0,-.09,.08).applyQuaternion(q).add(head);
     if (fresh || was.distanceTo(head) > 2) { fresh = false; yaw = look; vel.set(0,0,0); pitch.fill(.3); bend.fill(0); was.copy(head); }
-    yaw += turned; const off = wrap(look-yaw), slack = down ? .9 : .35, over = Math.sign(off)*Math.max(0,Math.abs(off)-slack), before = yaw; yaw = wrap(yaw+over*Math.min(1,dt*5)+(down ? 0 : off*Math.min(1,dt*(.3+vel.length()*.8))));      // turning with the stick turns all of you at once
+    yaw += turned; const off = wrap(look-yaw), slack = (down ? .9 : .35)*(player.ashore ? .75-.65*Math.min(1,vel.length()) : 1), over = Math.sign(off)*Math.max(0,Math.abs(off)-slack), before = yaw; yaw = wrap(yaw+over*Math.min(1,dt*5)+(down ? 0 : off*Math.min(1,dt*(.3+vel.length()*.8))));      // turning with the stick turns all of you at once
     if (dt > 0) { at.subVectors(head,was).divideScalar(dt).clampLength(0,4); vel.lerp(at,Math.min(1,dt*3)); } was.copy(head);
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), ahead = vel.x*fx+vel.z*fz, aside = vel.x*-fz+vel.z*fx, speed = vel.length(); swing += (C((wrap(yaw-before)+turned)/Math.max(dt,.004),-1.6,1.6)-swing)*Math.min(1,dt*3);
     pace += (Math.min(1,speed/2)-pace)*Math.min(1,dt*2.5); beat += dt*(1.25+3.6*pace);
@@ -82,12 +82,12 @@ function buildBody(u, mesh, sdf) {
 // The crown: waits in the open chest (or where `offer` puts it), is carried in the hand that took it, and goes on with a touch to the head. With no hands, on a computer or a phone, it goes on by itself.
 // To take it off: reach up, hold the grip or the trigger, and lift. Or use the book. state (saved by the game): crown, whether it was ever taken; worn; tail, its colour.
 export function buildCrown({ chest, state, player, sdf, on }) {
-  const { mesh: crown, rest } = chest.crown, tail = buildTail(), body = buildBody(tail.u,tail.mesh,sdf), group = new THREE.Group(); group.add(tail.mesh,crown); crown.rotation.order = 'YXZ';
-  const top = V(), from = V(), spot = V(); let where = 'rest', hand = null, lifted = false, t = 0, fly = 0, wait = 0, hint = 0, grown = 0, offered = false, land = false, size = 1; const held = [false,false];
+  const { mesh: crown, rest } = chest.crown, tail = buildTail(), body = buildBody(tail.u,tail.mesh,sdf), legs = buildLegs(tail.u), group = new THREE.Group(); group.add(tail.mesh,legs.mesh,crown); crown.rotation.order = 'YXZ';
+  const top = V(), from = V(), spot = V(); let where = 'rest', hand = null, lifted = false, t = 0, fly = 0, wait = 0, hint = 0, grown = 0, stand = 0, offered = false, land = false, size = 1; const held = [false,false];
   const wear = () => { where = 'head'; hand = null; state.worn = true; on.worn(top); }, drop = () => { where = 'away'; hand = null; state.worn = false; on.off(crown.position); };
-  function set() { where = !state.crown ? 'rest' : state.worn ? 'head' : 'away'; hand = null; offered = false; fly = wait = 0; grown = state.worn ? 1 : 0; body.restart(); tail.paint(state.tail); }
+  function set() { where = !state.crown ? 'rest' : state.worn ? 'head' : 'away'; hand = null; offered = false; fly = wait = 0; grown = state.worn ? 1 : 0; stand = 0; body.restart(); tail.paint(state.tail); }
   set();
-  return { group, tail: tail.mesh, body, crown, set, paint: () => tail.paint(state.tail), get where() { return where; }, get grown() { return grown; },
+  return { group, tail: tail.mesh, legs, body, get stand() { return stand; }, crown, set, paint: () => tail.paint(state.tail), get where() { return where; }, get grown() { return grown; },
     toggle() { if (!state.crown) return; state.worn ? drop() : wear(); },
     offer(p) { spot.copy(p); offered = true; where = 'rest'; state.crown = state.worn = false; grown = 0; wait = 0; },
     update(dt, xr) {
@@ -102,5 +102,7 @@ export function buildCrown({ chest, state, player, sdf, on }) {
       hands.forEach((h,i) => { held[i] = !!h.src && (h.select || h.squeeze); if (h !== hand) h.carries = false; }); crown.scale.setScalar(size);
       // on land the legs are back, and the water brings the tail
       const swims = state.worn && !player.ashore; if (state.worn && player.ashore !== land && !player.place) { land = player.ashore; on.shore(land); } if (!state.worn) land = false;
-      grown = C(grown+(swims ? dt/1.8 : -dt/.9),0,1); tail.mesh.visible = grown > .02; tail.u.uGrown.value = S(grown,0,1); player.swift = 1+SWIFT*S(grown,0,1); if (tail.mesh.visible) body.update(dt,player); else body.restart(); } };
+      grown = C(grown+(swims ? dt/1.8 : -dt/.9),0,1); tail.mesh.visible = grown > .02; tail.u.uGrown.value = S(grown,0,1); player.swift = 1+SWIFT*S(grown,0,1); 
+      const walks = state.worn && player.ashore && grown < .3; stand = C(stand+(walks ? dt/1.2 : -dt/.5),0,1); legs.mesh.visible = stand > .02; legs.u.uShown.value = S(stand,0,1);      // first the tail goes, then the legs come
+      if (tail.mesh.visible || legs.mesh.visible) body.update(dt,player); else body.restart(); if (legs.mesh.visible) legs.update(dt,player,body.yaw); else legs.restart(); } };
 }

@@ -43,7 +43,8 @@ const LEVELS = [
   { fine: 0, lite: 1, far: 54, rays: .5, dust: 500, fov: 1 }, { fine: 0, lite: 1, far: 42, rays: .3, dust: 250, fov: 1 },
   { fine: 0, lite: 1, far: 36, rays: .15, dust: 120, fov: 1, thin: .55 },       // thin: the share of small corals, grass and fish that is drawn
 ];
-if (LIVE) for (const k of ['pos','look','dark','caves','crown']) params.delete(k);      // no starting beyond the gate
+if (LIVE) for (const k of ['pos','look','dark','caves','crown','legs']) params.delete(k);      // no starting beyond the gate
+if (params.has('legs')) for (const k of ['court','crown']) params.set(k,'');      // ?legs, for trying them: the crown, just below the temple courtyard
 // A paid game with a free preview (src/preview.js) everywhere except on the test site and a local copy, which are named here and open to all. Any other address, foxhollow.games first of all, has the gate, whatever is typed after it.
 // On those two, ?preview asks for the gate, to test selling. So does coming back from the payment page, and the installed Meta test app, which opens the test site and is there to test buying.
 const PREVIEW = LIVE || !/^(ironhacker\.github\.io|localhost|127\.0\.0\.1)$/.test(location.hostname) || params.has('preview') || /^#(code=|back$)/.test(location.hash) || (APP && !params.has('app'));
@@ -214,8 +215,8 @@ async function main() {
     taken(at, h) { jot(); audio.chime(7); audio.sparkle(); bubbles.emit(at,10,.05); buzz(.5); jotDown('the crown taken'); },
     worn(at) { jot(); book.turnTo('ship'); audio.opens(); audio.sparkle(); buzz(.8); if (player.head.y < 0) bubbles.emit(Vt.copy(player.head).setY(player.head.y-1),26,.3); say('You Are a Mermaid','Look down'); once('off',!renderer.xr.isPresenting ? 'Your book takes the crown off, and has other colours' : 'To change back, reach up and lift the crown off'); jotDown('the crown put on'); if (reading()) book.draw(); },
     lifted(h) { h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(.4,80); audio.chime(4); },
-    off(at) { jot(); audio.chime(2); bubbles.emit(Vt.copy(player.head).setY(player.head.y-.9),14,.2); buzz(.4); tell('You have legs again. Your book keeps the crown'); jotDown('the crown taken off'); if (reading()) book.draw(); },
-    shore(land) { if (land) once('land','On land you have legs. Water brings your tail back'); else audio.sparkle(); } } }); if (crown) scene.add(crown.group); let giftT = .6;
+    off(at) { jot(); audio.chime(2); bubbles.emit(Vt.copy(player.head).setY(player.head.y-.9),14,.2); buzz(.4); tell('The crown is off. Your book keeps it'); jotDown('the crown taken off'); if (reading()) book.draw(); },
+    shore(land) { audio.sparkle(); if (land) once('land','On land you have legs. Water brings your tail back'); } } }); if (crown) scene.add(crown.group); let giftT = .6;
   const LIGHT = new THREE.Color(), WHITE = new THREE.Color(1,1,1);
   function treasures(dt, xr) {
     const rgb = holding() ? [1,.70,.36] : life.best >= TREASURES[0].pearls ? TORCHES[life.torch] : TORCHES[0]; if (rgb) LIGHT.setRGB(...rgb); else LIGHT.setHSL(t*.06%1,.85,.72); U.uTorchCol.value.set(LIGHT.r,LIGHT.g,LIGHT.b);
