@@ -65,9 +65,9 @@ Fourteen pearls are hidden, two in each place. Found pearls are remembered on th
 **The crown: becoming a mermaid** (test site only, until the owner says release). The crown in the lost ship's treasure chest can be taken and put on, and whoever wears it is a mermaid: looking down, they see a tail of their own, which beats as they swim. Asked for by a child who played.
 
 - With hands: reach for the crown, then touch it to your head. To take it off, reach up, hold the grip or the trigger, lift, and let go. Without hands, on a computer or a phone, it goes on by itself near the open chest. The book then keeps it, on the lost ship's page: a switch, and four colours for the tail (`TAILS`: violet, sea, coral, gold).
-- On land you have legs; the water brings the tail back. It changes nothing about swimming, and never moves the view.
-- All in `src/crown.js`, made by code without files, about 4,500 triangles. The body is guessed from the head: it turns after it, but not for a glance. At rest the tail hangs forward, where a seated player sees it. `?crown` hangs a crown in front of you at the start, and leaves the saved game alone.
-- Saved in `life`: `crown` (taken), `worn`, `tail` (its colour). *Start completely over* clears them. The check is `crown`.
+- On land you have legs; the water brings the tail back. It makes you swim faster, and never moves the view by itself.
+- All in `src/crown.js`, made by code without files, about 4,500 triangles. The body is guessed from the head: it turns after it, but not for a glance. The tail is what drives you (the owner's wish, Jan 1, 2027): it streams out opposite to the way you move, in every direction, and the waist stays under you so that it still shows when you look down. At rest it hangs forward, where a seated player sees it. A mermaid swims 35% faster than a diver (`SWIFT`; `player.swift` holds it), in every way of swimming but the drift tour and the manta, and no faster than 4.2 m/s on that account. `?crown` hangs a crown in front of you at the start, and leaves the saved game alone.
+- Saved in `life`: `crown` (taken), `worn`, `tail` (its colour). *Start completely over* clears them. The check is `crown` (1, 2 and 3; 3 measures the tail's direction and the speed).
 
 **Treasures** unlock at the most pearls ever held, so hiding the pearls again never takes them away:
 
@@ -293,6 +293,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Jan 1, 2027 | The mermaid tail, after the owner's headset try ("very nice"): it now streams out behind you, opposite to the way you move, and a mermaid swims 35% faster than a diver (test site only). Checked in simulation |
 | Jan 1, 2027 | The crown in the treasure chest makes you a mermaid (test site only): take it, put it on, and look down at your own tail. Four colours in the creature book. Checked in simulation, not yet in a headset |
 | Jan 1, 2027 | Mermaids' gifts (test site only): six things to find and keep in the Shell Grotto, and the book has pages: creatures, mermaids, lost ship. The octopus and the lantern's switch moved from the book's head to the ship's page |
 | Jan 1, 2027 | The great tree (test site only): the hanging roots glow as you come near and are easier to touch, signs say what to do and count the groups, and the water's edge stops you from slipping in |
