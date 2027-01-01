@@ -26,8 +26,8 @@ Every push to `main` publishes the test site, https://ironhacker.github.io/blue-
 |---|---|---|
 | Swim | Left stick, or grip and pull with your arms | WASD, Space / C |
 | Glide where you point | Trigger (or pinch with bare hands) | |
-| Turn | Right stick (click it to switch between smooth and 30° snap) | Drag |
-| Drift tour | A | T |
+| Turn | Right stick (click it to switch between smooth and 30° snap). Bare hands: swipe a thumb along the index finger | Drag |
+| Drift tour | A (bare hands: tap a thumb on the index finger) | T |
 | Torch | B | F |
 | Menu | Left menu button, tap the wrist display, or pinch with your left palm facing you | |
 | Creature book | Left stick click, or from the menu | B |

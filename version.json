@@ -1,5 +1,5 @@
 {
- "news": "Updated Dec 31: each pull through the water with the grip held gives a small buzz",
+ "news": "Updated Dec 31: with bare hands, swipe a thumb to turn and tap it to drift",
  "files": {
   "src/app.js": "c84d4dcc99",
   "src/audio.js": "1051a37201",
@@ -13,12 +13,12 @@
   "src/friends.js": "714695ad8d",
   "src/lobby.js": "13bd03b541",
   "src/log.js": "a3823ca6c6",
-  "src/main.js": "472852f6b3",
-  "src/menu.js": "bd1807c027",
+  "src/main.js": "0ee1058110",
+  "src/menu.js": "679d02f317",
   "src/mermaids.js": "df9b56ba7e",
   "src/meta.js": "402409d4a4",
   "src/models.js": "f224723f64",
-  "src/player.js": "388e16196f",
+  "src/player.js": "13e5ac16b7",
   "src/pool.js": "1f720ea544",
   "src/preview.js": "6c7a4e1f55",
   "src/scenery.js": "3eeed6fc46",
