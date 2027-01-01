@@ -200,7 +200,7 @@ The way the owner likes best (Dec 31, 2026: "really good"): with the controllers
 Strokes with bare hands were tried at `?hands` and set aside the same day: they did not feel natural, and a real stroke takes the hands out of the cameras' view. Meta's own guidance counts smooth movement as hard for bare hands. They may be explored again; the last version in the game is commit `8d8c96b` (`src/strokes.js`, `tools/dev/hands.cjs`). 
 **Playing with just your hands** (Dec 31, 2026, the owner's choice; tried in a headset the same evening: "works very well standing")
 
-Only gestures Quest players know, by [Meta's guide](https://developers.meta.com/horizon/design/design-microgestures/): pinch glides where you point, a thumb swipe along the index finger turns 30 degrees, a thumb tap there starts and stops the drift, and a pinch with the left palm facing you opens the menu. Either hand does it. The Controls page shows these when bare hands are in use, and a tip comes on two visits at most.
+Only gestures Quest players know, by [Meta's guide](https://developers.meta.com/horizon/design/design-microgestures/): pinch glides where you point, a thumb swipe along the index finger turns 30 degrees, a thumb tap there starts and stops the drift, and a pinch with the left palm facing you opens the menu. Either hand does it. The Controls page shows these when bare hands are in use, and tips come on two visits at most: first that hands work best standing up, turning your body to turn around.
 
 - The browser reports them as buttons of the hand: 4 palm pinch, 5 swipe left, 6 swipe right, 9 tap (from Meta's own WebXR emulator). If nothing happens in a headset, look at the running notes: "bare hand (N buttons) seen" and "thumb gesture".
 - Ignored while pinching and for a third of a second after. A tap does nothing behind a page or a sign. Check with `tools/dev/thumbs.cjs`.
@@ -265,6 +265,8 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Dec 31, 2026 | Released as version 2763: playing with just your hands and its tips, and nothing else. The release before it was kuu6 |
+| Dec 31, 2026 | A tip for someone who puts the controllers down: hands work best standing up, turning your body to turn around |
 | Dec 31, 2026 | Released as version kuu6: the buzz for each arm stroke and its how-to, and nothing else. The release before it was iavi |
 | Dec 31, 2026 | With bare hands, swipe a thumb along the index finger to turn and tap it to drift; the Controls page shows the hand gestures |
 | Dec 31, 2026 | The great tree (test site only): the Cathedral's larger opening leads up to a clearing where you can walk, and touching the hanging roots opens lantern flowers. Checked in simulation, not yet in a headset |
