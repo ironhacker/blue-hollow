@@ -33,14 +33,18 @@ export function buildKeepsakes(kit, spots) {
     const o = new THREE.Group(), { heap, pearls: list } = made[id]; o.add(new THREE.Mesh(heap.geo(),lit)); if (list) o.add(pearls(list)); o.position.copy(p); o.rotation.order = 'YXZ'; o.rotation.set(pitch,yaw,0); o.updateMatrix(); group.add(o); o.updateMatrixWorld(true);
     return { id, i, o, list, home: p.clone(), yaw, mid: V(0,id === 'mirror' ? .3 : HIGH,0).applyMatrix4(o.matrix), fly: 0, taken: false, twins: [] }; });
   const shine = glints(items.map(e => [...e.mid.toArray(),.16])), at = shine.geometry.attributes.iAt; group.add(shine);
-  const show = e => { e.o.visible = !e.taken || e.fly > 0; for (const m of e.twins) m.visible = !e.taken; at.setW(e.i,e.taken ? 0 : .16); at.needsUpdate = true; };
+  let spare = false; const show = e => { e.o.visible = !e.taken || e.fly > 0 || (spare && e.id === 'brush'); for (const m of e.twins) m.visible = !e.taken || (spare && e.id === 'brush'); at.setW(e.i,e.taken && !(spare && e.id === 'brush') ? 0 : .16); at.needsUpdate = true; };
   let rest = 0, held = null, heldT = 0; const d = V();
-  function take(e, on) { e.taken = true; e.fly = 1.5; rest = .7; show(e); on(e,items.filter(k => k.taken).length,items.length); }
-  return { group, items, set(ids) { for (const e of items) { e.taken = ids.includes(e.id); e.fly = 0; e.o.position.copy(e.home); e.o.rotation.y = e.yaw; e.o.scale.setScalar(1); show(e); } },
+  function take(e, on, h) { e.taken = true; e.fly = h && e.id === 'brush' ? 0 : 1.5; rest = .7; show(e); on(e,items.filter(k => k.taken).length,items.length,h); }      // h: the hand that took it; the brush stays in it
+  // one more of its shape, for a diver to hold or wear (src/dress.js); and whether the brush lies on the table again, for who owns it and has put it away
+  const another = id => { const o = new THREE.Group(), g = items.find(e => e.id === id).o.children[0].geometry, k = new THREE.Mesh(g,lit); if (id === 'star') k.position.y = -HIGH; o.add(k); return o; }, brush = items.find(e => e.id === 'brush');
+  return { group, items, pieces: { brush: () => another('brush'), star: () => another('star'), pearls: list => { const k = pearls(list); return k; } },
+    waits(on) { on = on && brush.taken && brush.fly <= 0; if (on === spare) return; spare = on; brush.o.position.copy(brush.home); brush.o.rotation.y = brush.yaw; brush.o.scale.setScalar(1); rest = Math.max(rest,1); show(brush); },
+    set(ids) { for (const e of items) { e.taken = ids.includes(e.id); e.fly = 0; e.o.position.copy(e.home); e.o.rotation.y = e.yaw; e.o.scale.setScalar(1); show(e); } },
     twin(copy) { for (const e of items) for (const m of e.o.children) { const c = copy(m); c.matrix.copy(e.o.matrix); c.visible = !e.taken; e.twins.push(c); } },
-    // hands: where they are, in VR; null where there are none: then looking at it from close by is enough
+    // hands: those in sight, in VR; null where there are none: then looking at it from close by is enough
     update(dt, head, fwd, hands, on) { rest -= dt;
       for (const e of items) { if (e.fly <= 0) continue; e.fly -= dt; const k = 1-Math.max(0,e.fly)/1.5, go = Math.max(0,(k-.45)/.55)**2; e.o.position.copy(e.home); e.o.position.y += .28*Math.sin(Math.min(1,k/.45)*Math.PI/2); d.copy(head); d.y -= .35; e.o.position.lerp(d,go); e.o.rotation.y = e.yaw+k*k*7; e.o.scale.setScalar(Math.max(.001,1-go)); if (e.fly <= 0) show(e); }
-      if (rest > 0) return; let best = null, l = hands ? REACH : 1.7; for (const e of items) { if (e.taken) continue; if (hands) { for (const h of hands) { const q = h.distanceTo(e.mid); if (q < l) { l = q; best = e; } } } else { const q = d.subVectors(e.mid,head).length(); if (q < l && d.dot(fwd) > q*.93) { l = q; best = e; } } }
-      heldT = best && best === held ? heldT+dt : 0; held = best; if (best && (hands || heldT > .35)) take(best,on); } };
+      if (rest > 0) return; let best = null, l = hands ? REACH : 1.7; let by = null; for (const e of items) { if (e.taken && !(spare && e === brush && hands)) continue; if (hands) { for (const h of hands) { const q = h.world.distanceTo(e.mid); if (q < l) { l = q; best = e; by = h; } } } else { const q = d.subVectors(e.mid,head).length(); if (q < l && d.dot(fwd) > q*.93) { l = q; best = e; } } }
+      heldT = best && best === held ? heldT+dt : 0; held = best; if (best && (hands || heldT > .35)) { if (best.taken) { rest = .7; on(best,0,0,by); } else take(best,on,by); } } };
 }
