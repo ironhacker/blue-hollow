@@ -8,13 +8,13 @@ export const U = {
   uFogK: { value: new THREE.Vector3(.085, .026, .021) }, uTorchPos: { value: new THREE.Vector4(0, 0, 0, 0) }, uTorchDir: { value: new THREE.Vector3(0, 0, -1) }, uTorchCol: { value: new THREE.Vector3(1, .90, .74) }, uTorchWide: { value: 0 },      // wide: 1 for the captain's lantern, which shines all round
  
   uGlow: { value: 1 }, uCaust: { value: null }, uDetail: { value: null }, uSunDir: { value: new THREE.Vector3(...SUN) }, uHead: { value: new THREE.Vector3() },
-  uHandA: { value: new THREE.Vector4(0, -999, 0, 0) }, uHandB: { value: new THREE.Vector4(0, -999, 0, 0) }, uFine: { value: 1 }, uExp: { value: 1 }, uHaze: { value: 1 }, uFar: { value: 74 }, uLite: { value: 0 }, uCave: { value: 0 },
+  uHandA: { value: new THREE.Vector4(0, -999, 0, 0) }, uHandB: { value: new THREE.Vector4(0, -999, 0, 0) }, uFine: { value: 1 }, uExp: { value: 1 }, uHaze: { value: 1 }, uFar: { value: 74 }, uLite: { value: 0 }, uCave: { value: 0 }, uBow: { value: 1 },
   uTouch: { value: Array.from({ length: 8 }, () => new THREE.Vector4(0, -999, 0, 0)) },   // touched anemones: where, and how far closed
 };
 
 export const COMMON = /* glsl */`
 precision highp sampler3D;
-uniform float uTime, uGlow, uFine, uExp, uHaze, uFar, uLite, uCave, uTorchWide; uniform sampler3D uVol; uniform vec3 uVolMin, uVolInv, uFogK, uTorchDir, uTorchCol, uSunDir, uHead;
+uniform float uTime, uGlow, uFine, uExp, uHaze, uFar, uLite, uCave, uBow, uTorchWide; uniform sampler3D uVol; uniform vec3 uVolMin, uVolInv, uFogK, uTorchDir, uTorchCol, uSunDir, uHead;
 uniform vec4 uTorchPos, uHandA, uHandB; uniform sampler2D uCaust, uDetail;
 vec4 vol(vec3 p) { vec4 c = texture(uVol, (p - uVolMin) * uVolInv); return vec4(c.rgb * c.rgb * ${LIGHT_SCALE.toFixed(1)}, c.a); }
 vec3 openSea(vec3 d) { float t = smoothstep(-.8, .95, d.y); return mix(vec3(.004,.045,.14), vec3(.10,.55,.86), t*t); }
@@ -23,7 +23,7 @@ vec3 skyCol(vec3 d) {
   vec2 q = d.xz/(u + .22); float w = texture2D(uDetail, q*.10 + uTime*.0012).b*.6 + texture2D(uDetail, q*.23 - uTime*.0016).b*.4;
   c = mix(c, vec3(1.45,1.45,1.42)*(.75+.45*w), smoothstep(.50,.78,w)*smoothstep(.02,.22,u)*.85); // a rainbow over the sea, framed for someone at the tide pools (the real sun is too high for one)
   float deg = degrees(acos(clamp(dot(d, vec3(.150,-.208,.967)),-1.,1.))), r1 = (deg-39.5)/3.2, r2 = (52.5-deg)/4.2;
-  if (d.z > 0. && deg < 54.) { vec3 k1 = (vec3(r1)-vec3(.84,.52,.20))*3.4, k2 = (vec3(r2)-vec3(.84,.52,.20))*3.4; float up = smoothstep(-.01,.10,d.y)*(.85+.15*sin(uTime*.11));
+  if (uBow > .01 && d.z > 0. && deg < 54.) { vec3 k1 = (vec3(r1)-vec3(.84,.52,.20))*3.4, k2 = (vec3(r2)-vec3(.84,.52,.20))*3.4; float up = uBow*smoothstep(-.01,.10,d.y)*(.85+.15*sin(uTime*.11));
     c = mix(c, c*.72, .5*up*(exp(-k1.g*k1.g*.4))) + up*(.62*exp(-k1*k1) + .13*exp(-k2*k2)) + up*.05*step(deg,39.5); }
   return (c + vec3(1.,.9,.7)*(pow(s,900.)*30. + pow(s,30.)*.35))*2.7; }
 // what you see where nothing is close enough to draw: lit haze, or the open ocean past the cave mouth

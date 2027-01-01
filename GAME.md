@@ -5,7 +5,7 @@ The living overview of the game: what is in it, how it is made, what is decided 
 
 - Play: https://foxhollow.games/blue-hollow/ (the released version, from the `release` branch)
 - Shared links show a picture kept on foxhollow.games, outside this repository. Mermaids stay a surprise: keep them out of the page title, description and start screen note
-- Test site: https://ironhacker.github.io/blue-hollow/ (every push to `main` publishes it). It is the owner's standing place to try new features before a release: the whole game is open there, with no gate and no code (decided Dec 31, 2026)
+- Test site: https://ironhacker.github.io/blue-hollow/ (every push to `main` publishes it). It is the owner's standing place to try new features before a release: the whole game is open there, with no gate and no code (decided Dec 31, 2026). The same version is at https://foxhollow.games/blue-hollow/test/main/, and https://foxhollow.games/blue-hollow/test lists every test version: see [CLAUDE.md](CLAUDE.md)
 - How to play, controls and running it locally: [README.md](README.md)
 
 ## 1. What the game is
@@ -29,7 +29,7 @@ Metres; the water surface is height 0. The seven places form one closed swimming
 | # | Place | Depth of floor | Mood | What to see |
 |---|---|---|---|---|
 | 1 | The Sunwell | 25 m | Jungle sinkhole, sun shafts | Ferns, vines, palms, turtles, a gull. You can surface |
-| 2 | Cathedral of Stone | 38 m | Vast and quiet | Columns, stalactites, two holes of light |
+| 2 | Cathedral of Stone | 38 m | Vast and quiet | Columns, stalactites, two holes of light. The larger leads up to the great tree (test site only) |
 | 3 | The Crystal Vault | 46 m | Pale and glittering | Giant selenite beams |
 | 4 | The Living Dark | 57 m | Black, then glowing | Glowing life that answers your hands |
 | 5 | The Drowned Temple | 53 m | Ruins | Colonnade, ring gate, a manta, a turtle |
@@ -41,6 +41,12 @@ Fourteen pearls are hidden, two in each place. Found pearls are remembered on th
 **Creature book.** 18 animals to meet. One is added when it has been well inside your view, close by with nothing in between, for about a second (schools count by their fish, not their middle; nothing counts while a page or sign hangs in front of you); anemones also count when touched. Unmet animals show as shapes with a hint of where to look. Open it from the menu, by clicking the left stick, or with B on a desktop. Meeting everyone gives the rainbow torch.
 
 **Menu (VR).** Creature book, torch, drift with the current, go to a place, settings (sound, turning style, reset) and the controls. Torch and drift are there because bare hands have no buttons for them. *Go to a place* lists the seven places; you can go to those you have visited (`life.places`, saved with the book; a found pearl counts as a visit), and the hidden caves are not named before you have been there. A last row shows only when it applies: *Get the full game* in the free preview, which brings the sign in front of you (`offer` in `src/preview.js`), or *My code* for a buyer on the website. In the free preview, *Return to the start* takes the place of the list of places. Open it with the menu button on the left controller, a pinch with the left palm facing you, or a tap on the wrist display with the right hand. The menu button and the palm pinch were both confirmed on a Quest 2 on Dec 28.
+
+**Above the water: the great tree** (test site only, until the owner says release). The Cathedral's larger opening comes up in a clearing under a huge old tree. Swim to the edge, wade out and walk; walk back in to swim. Roots hang all round in five groups: touch one, and its lantern flowers open one after another up into the leaves. With all five open the tree wakes: its hollow glows and a message comes. The flowers stay open for that visit only.
+
+- On land the eyes are 1.6 m above the ground, seated or standing, and kneeling works. The left stick walks, at 1.5 m/s. A trigger or a pinch shows a ring on the ground, and letting go steps there through a short blink. The trunk, the four slim trunks and the cliff stop you. The current and the manta wait until you are back in the water.
+- It is all in `src/tree.js` and nothing of it is in the baked cave files. The rock above the water is cut away there when it is drawn (`cutter`), the clearing joins what the diver may swim in (`land.open`), and everything above the water is drawn only once your head is out. `TREES` in `src/world.js` switches it. To make other openings like it, `land` is what `src/player.js` needs.
+- Three more openings stop the diver at the surface: the Cathedral's small one, the Crystal Vault's and the Drowned Temple's. Ideas in the same order: a wishing well you look out of, a crystal bowl with rainbows, a temple courtyard. The owner likes all four.
 
 **Treasures** unlock at the most pearls ever held, so hiding the pearls again never takes them away:
 
@@ -128,6 +134,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/book.js` | Creature book: the page, the animals, what counts as a meeting |
 | `src/friends.js` | Treasures you can see: trail, dolphin friend, manta ride |
 | `src/pool.js` | The secret pool: its floor, the clues, and how it opens |
+| `src/tree.js` | The great tree above the Cathedral: the clearing, walking ground, plants, and the lantern flowers |
 | `src/caves.js` | What stands in the hidden caves: the lost ship and its octopus, the golden pearls, and the lantern you can carry |
 | `src/app.js`, `assets/manifest.json` | The Quest store app: opening straight into VR, its name and icons |
 | `src/lobby.js` | The begin menu shown in the app while the game loads. Its title letters (Cormorant Garamond, Open Font License) are inside the file |
@@ -143,7 +150,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind, and then `node tools/dev/models/pool-lid.mjs` for the secret pool's floor. After every bake, also run `tools/dev/models/far-shapes.mjs`: it lightens the rock in the two Quest 2 cave files. Then `tools/dev/see-lite.cjs` (about eight minutes): it works out what can be seen from every 4 m of water, so Quest 2 skips what the rock hides (the caves version still uses the coarser table from the bake). Run it after any change to where scenery, fish or rock is, or how it is split into blocks; until then the game warns in the console and uses the coarser table from the bake. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `seen` (the book adds only what was in view), `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `visits` and `visits 160 react` (is a mermaid's visit seen by divers swimming freely), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu, going to every place, and the running notes), `reset` (starting over never touches what was bought), `detail` (detail drops and comes back), `preview` and `live-site` (selling the game), `touch` (phones), `arms` (arm strokes with the controllers), `thumbs` (playing with bare hands). For the hidden caves: `pool`, `pool lite`, `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`. After any change to crystals, the temple or swimming: `solid` and `solid lite` (what is drawn is what stops you, nowhere is cut off, nobody gets stuck).
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `seen` (the book adds only what was in view), `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `visits` and `visits 160 react` (is a mermaid's visit seen by divers swimming freely), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu, going to every place, and the running notes), `reset` (starting over never touches what was bought), `detail` (detail drops and comes back), `preview` and `live-site` (selling the game), `touch` (phones), `arms` (arm strokes with the controllers), `thumbs` (playing with bare hands), `tree`, `tree lite` and `tree-vr` (the great tree: coming ashore, walking, stepping, the flowers, and back in). For the hidden caves: `pool`, `pool lite`, `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`. After any change to crystals, the temple or swimming: `solid` and `solid lite` (what is drawn is what stops you, nowhere is cut off, nobody gets stuck).
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -180,6 +187,7 @@ Add these to the web address. On the test site nobody has to type them: "New thi
 | `?preview` | On the test site or a local copy: the free preview's gate and signs, to test selling. foxhollow.games always has them. See below |
 | `?caves` | On a local copy: the hidden caves. The test site always has them, except at `?preview` and in the Meta test app: see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md) |
 | `?caves=pool` | The same, but you begin beside the pool that leads down to them |
+| `?tree` | Test site or a local copy: you begin just below the great tree |
 | `?caves=ship` | The same, but you begin in the cavern, with the lost ship ahead |
 | `?newmermaid` | Mermaids come at once, and the right stick (N on a computer) calls one |
 | `?try` | On a local copy: the test site's list of new things |
@@ -258,6 +266,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 |---|---|
 | Dec 31, 2026 | Released as version kuu6: the buzz for each arm stroke and its how-to, and nothing else. The release before it was iavi |
 | Dec 31, 2026 | With bare hands, swipe a thumb along the index finger to turn and tap it to drift; the Controls page shows the hand gestures |
+| Dec 31, 2026 | The great tree (test site only): the Cathedral's larger opening leads up to a clearing where you can walk, and touching the hanging roots opens lantern flowers. Checked in simulation, not yet in a headset |
 | Dec 31, 2026 | Arm strokes with the controllers are the main way to swim by hand: a small buzz for each pull, and a one-line how-to. The bare-hand trial is set aside |
 | Dec 31, 2026 | Released as version iavi: the new menu inside the game, and nothing else. The release before it was i97v |
 | Dec 31, 2026 | The menu inside the game: torch and drift switches, go to a place you have visited, and in the free preview "Get the full game". Sound, turning and reset are under Settings. The wrist display names no buttons to bare hands. |

@@ -4,6 +4,8 @@ Read [GAME.md](GAME.md) first: it holds the design, the places and characters, h
 
 - After any change, update the parts of GAME.md it touched and add a line to its change log.
 - Work goes straight to `main`, which publishes the test site (GitHub Pages). Run the checks in the publishing checklist first.
+- The same test versions are also on the game's own site: https://foxhollow.games/blue-hollow/test lists them, and https://foxhollow.games/blue-hollow/test/main/ is the newest `main`. Give the owner these addresses. To show something before it is on `main`, push a branch `test/NAME` (small letters, digits and dashes, stamped with `npm run stamp`): it gets its own address there within about five minutes, and deleting the branch removes it. Each version keeps its own saves. The GitHub test site stays, because test payments finish there.
+- In the game's code, read the site's name only as `location.hostname`.
 - Always run `npm run stamp -- "what changed"` before a push, or headsets keep the old version.
 - This repository is public: no keys, names, server details or private details.
 
