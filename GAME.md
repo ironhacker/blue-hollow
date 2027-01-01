@@ -281,7 +281,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 | Dec 31, 2026 | A tip for someone who puts the controllers down: hands work best standing up, turning your body to turn around |
 | Dec 31, 2026 | Released as version kuu6: the buzz for each arm stroke and its how-to, and nothing else. The release before it was iavi |
 | Dec 31, 2026 | With bare hands, swipe a thumb along the index finger to turn and tap it to drift; the Controls page shows the hand gestures |
-| Dec 31, 2026 | The Shell Grotto (test site only): a room of the mermaids' own, where one combs her hair at a mirror. Checked in simulation, not yet in a headset |
+| Dec 31, 2026 | The Shell Grotto (test site only): a room of the mermaids' own, where one combs her hair at a mirror. The owner tried it in a headset on Jan 1, 2027: it looked good and seemed smooth |
 | Dec 31, 2026 | The great tree (test site only): the Cathedral's larger opening leads up to a clearing where you can walk, and touching the hanging roots opens lantern flowers. Checked in simulation, not yet in a headset |
 | Dec 31, 2026 | Arm strokes with the controllers are the main way to swim by hand: a small buzz for each pull, and a one-line how-to. The bare-hand trial is set aside |
 | Dec 31, 2026 | Released as version iavi: the new menu inside the game, and nothing else. The release before it was i97v |
