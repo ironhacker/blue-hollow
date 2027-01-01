@@ -14,6 +14,7 @@ function slideFlow(head, out) {
 export class Player {
   constructor(renderer, scene, camera, sdf) {
     Object.assign(this, { renderer, camera, sdf, vel: V(), flow: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, stick: { x: 0, y: 0 }, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, settle: 0, turnMax: 1.22, snap: localStorage.getItem('turn') === 'snap' });
+    this.strokes = 0;                                 // pulls through the water with the grip held, this visit
     this.rig = new THREE.Group(); this.rig.add(camera); scene.add(this.rig); camera.rotation.order = this.rig.rotation.order = 'YXZ';   // so rotation.y is the whole turn, not just up to 90 degrees either way
    
     this.curve = new THREE.CatmullRomCurve3(ROUTE.map(p => new THREE.Vector3(p[0],p[1],p[2])), true, 'centripetal'); this.curve.arcLengthDivisions = 600; this.len = this.curve.getLength(); this.u = 0;
@@ -50,7 +51,9 @@ export class Player {
         for (const [b,name] of [[4, left?'mute':'drift'],[5, left?'recentre':'torch'],[3, left?'book':'turnStyle'],[7, left && 'menu']]) { const k = (left?'l':'r')+b, p = !!gp?.buttons[b]?.pressed; if (p && !this.buttons[k]) this.on[name]?.(name === 'menu' ? 'the menu button' : undefined); this.buttons[k] = p; }
       } else if (left) { const p = !!gp?.buttons[4]?.pressed; if (p && !this.buttons.palm) this.on.menu?.('a palm pinch'); this.buttons.palm = p; }   // the palm-up pinch, which the Quest browser reports as the hand's menu button
       if (h.select && !h.reading) want.add(V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(2.9));      // glide where you point
-      if (h.squeeze) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true; }   // swim stroke
+      if (h.squeeze) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true;      // swim stroke
+        const s = h.vel.length(); if (s < .25) h.pulled = 0; else { const was = h.pulled ?? 0; h.pulled = was+s*dt; if (was < .08 && h.pulled >= .08) { this.strokes++; gp?.hapticActuators?.[0]?.pulse?.(Math.min(.45,.12+s*.15),70); } } }      // a small buzz as the hand catches the water, stronger for a quick pull
+      else h.pulled = 0;
     } else { h.world.set(0,-999,0); h.speed = 0; }
     else { const k = this.keys, a = (p,n) => (k[p]?1:0)-(k[n]?1:0), s = k.ShiftLeft ? 5.5 : 2.8; if (this.active) { want.addScaledVector(fwd,(a('KeyW','KeyS')||a('ArrowUp','ArrowDown'))*s).addScaledVector(right,(a('KeyD','KeyA')||a('ArrowRight','ArrowLeft'))*s); want.y += a('Space','KeyC')*s*.7 || a('KeyE','KeyQ')*s*.7; want.addScaledVector(fwd,-this.stick.y*2.8).addScaledVector(right,this.stick.x*2); } }      // the stick: the thumb pad on a phone (src/touch.js)
     if (want.lengthSq() > .02 || input) { if (this.drift) { this.drift = this.ride = false; this.on.driftEnd?.(); } }

@@ -1,5 +1,5 @@
 {
- "news": "Updated Dec 31, 2026: more in the menu inside the game",
+ "news": "Updated Dec 31, 2026: each pull through the water with the grip held gives a small buzz",
  "files": {
   "src/app.js": "c84d4dcc99",
   "src/audio.js": "2e0286d616",
@@ -13,12 +13,12 @@
   "src/friends.js": "714695ad8d",
   "src/lobby.js": "13bd03b541",
   "src/log.js": "a3823ca6c6",
-  "src/main.js": "c4bc3647b3",
+  "src/main.js": "be94bf6044",
   "src/menu.js": "bd1807c027",
   "src/mermaids.js": "84d93f99a1",
   "src/meta.js": "402409d4a4",
   "src/models.js": "5448c049e0",
-  "src/player.js": "a5efaaa905",
+  "src/player.js": "388e16196f",
   "src/preview.js": "de4212055e",
   "src/scenery.js": "98cb9a0c21",
   "src/shaders.js": "2d57d972e3",
