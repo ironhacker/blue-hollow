@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { ZONES, CAVES, TREES, GROTTO, zoneWeights, secretness, shellness } from './world.js';
+import { ZONES, CAVES, TREES, COURTS, GROTTO, zoneWeights, secretness, shellness } from './world.js';
 import { U } from './shaders.js';
 import { causticTexture, detailTexture } from './textures.js';
 import { loadCave, buildCave, makeVisibility } from './cave.js';
@@ -14,6 +14,8 @@ import { buildHiddenCaves } from './caves.js';
 import { buildCrown, TAILS } from './crown.js';
 import { loadPool, plant, buildPool } from './pool.js';
 import { buildLand, buildTree } from './tree.js';
+import { buildCourtLand, buildCourt } from './court.js';
+import { nearest } from './land.js';
 import { buildRoom, buildGrotto } from './grotto.js';
 import { buildBook, buildSpotter, CREATURES, TREASURES, TORCHES, PAGES } from './book.js';
 import { buildTrail, buildDolphinFriend, buildRide } from './friends.js';
@@ -67,7 +69,7 @@ async function main() {
   scene.add(scenery, fish, jellies, swim.group, shafts, dust, bubbles.mesh, pearls.group, beam); camera.add(vig.mesh);
   const lair = CAVES ? buildHiddenCaves(sdf, older) : null, pool = !CAVES ? null : buildPool({ lid: await lid, sdf, scenery, bubbles, audio, found() { buzz(.7); life.pool = true; jot(); jotDown('the secret pool opened'); } }); if (lair) scene.add(lair,pool.group);
   const cullable = []; scene.traverse(o => { if (o.userData.cull) cullable.push(o); });  const sight = makeVisibility(data,cullable,older && !params.has('coarse') && (CAVES ? 'caves' : 'cave')+'-lite-see.dat');
-  const land = TREES ? buildLand(sdf) : null, space = GROTTO ? buildRoom(sdf) : null, stone = lair ? lair.userData.solid : sdf, solids = withSolids(space ? space.open(stone) : stone, [...scenery.userData.solids,...(space?.shapes ?? [])]), player = new Player(renderer, scene, camera, land ? land.open(solids) : solids); player.land = land; if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
+  const land = TREES ? buildLand(sdf) : null, yard = COURTS ? buildCourtLand(sdf) : null, lands = [land,yard].filter(Boolean), space = GROTTO ? buildRoom(sdf) : null, stone = lair ? lair.userData.solid : sdf, solids = withSolids(space ? space.open(stone) : stone, [...scenery.userData.solids,...(space?.shapes ?? [])]), player = new Player(renderer, scene, camera, lands.reduce((s,l) => l.open(s),solids)); player.land = lands[0] ?? null; if (older) player.turnMax = .79;   // 45 degrees a second; 70 on Quest 3
   const mermaid = buildMermaids(sdf, player.curve, p => bubbles.emit(p,3,.12), player.sdf); scene.add(mermaid.mesh); mermaid.next();      // the first one comes along with the rest, before the dive
 
   const tree = land && buildTree({ land, lite: older, audio, chunks: group.children.filter(m => m.userData.cull?.chunk !== undefined), told: {
@@ -75,6 +77,11 @@ async function main() {
     awake() { audio.opens(); buzz(.5); say(...WOKEN); jotDown('the tree woke'); },
     stuck() { say(...NUDGE); },
     ashore() { say(...GREAT); jotDown('ashore at the great tree'); } } }); if (tree) scene.add(tree.group);
+  const court = yard && buildCourt({ land: yard, scenery, lite: older, audio, chunks: group.children.filter(m => m.userData.cull?.chunk !== undefined), told: {
+    ashore() { say(...YARD); jotDown('ashore at the courtyard'); }, stuck(eve) { say(...(eve ? YARDNUDGE[1] : YARDNUDGE[0])); },
+    turned(eve, i) { audio.sparkle(); player.hands[i]?.src?.gamepad?.hapticActuators?.[0]?.pulse?.(.4,160); jotDown(eve ? 'the sundial brought evening' : 'the sundial brought the day back'); },
+    evening() { say(...EVENING); },
+    let(n, i) { audio.sparkle(); if (n < 5) say(...FLYING[n-1]); else { audio.opens(); say(...ALOFT); jotDown('all five lanterns fly'); } player.hands[i]?.src?.gamepad?.hapticActuators?.[0]?.pulse?.(.35,120); } } }); if (court) scene.add(court.group);
   const shells = space && buildGrotto({ space, lite: older, scenery, chunks: group.children.filter(m => m.userData.cull?.chunk !== undefined), bubble: p => bubbles.emit(p,3,.12) }), look = head => sight(shells ? shells.eyes(head) : head); if (shells) scene.add(shells.group);
   const trail = buildTrail(), friend = buildDolphinFriend(sdf, older), ride = buildRide(older), spotter = buildSpotter({ sdf, swim, fish, jellies, scenery, mermaid }); scene.add(trail.mesh, friend.group, ride.group);
 
@@ -87,7 +94,7 @@ async function main() {
 
   let zone = -1, found = 0, started = false, finale = 0, titleT = -1, glow = 1, wristT = 0, breathT = 0, birdT = 2, wasAir = false, adapted = false, breathIn = false, whaleT = 40, t = +(params.get('t') || 0);
   // The names of the places are painted and sent to the headset before the dive: doing it on arrival held up a frame or two each time.
-  const GREAT = ['The Great Tree','Touch the glowing roots that hang from it'], NUDGE = ['Touch a Hanging Root','Reach for one that glows, or walk right up to it'], WAKING = ['One','Two','Three','Four'].map((n,i) => [`${n} of Five`,i < 3 ? 'More roots still sleep around the pool. Touch those too' : 'One more group of roots still sleeps. Find it']), WOKEN = ['The Tree Is Awake','Every lantern is lit']; const signs = new Map();
+  const GREAT = ['The Great Tree','Touch the glowing roots that hang from it'], NUDGE = ['Touch a Hanging Root','Reach for one that glows, or walk right up to it'], WAKING = ['One','Two','Three','Four'].map((n,i) => [`${n} of Five`,i < 3 ? 'More roots still sleep around the pool. Touch those too' : 'One more group of roots still sleeps. Find it']), WOKEN = ['The Tree Is Awake','Every lantern is lit'], YARD = ['The Temple Courtyard','Touch the golden sundial'], YARDNUDGE = [['Touch the Sundial','The golden disc on a stone foot, beside the pool'],['Touch a Coloured Lantern','Five of them stand on stone feet around the pool']], EVENING = ['Evening Falls','Touch the coloured lanterns, and they will fly'], FLYING = ['One','Two','Three','Four'].map((n,i) => [`${n} of Five`,i < 3 ? 'Let the other coloured lanterns fly too' : 'One coloured lantern is still waiting']), ALOFT = ['Every Lantern Flies','Look up. The sundial brings back the day']; const signs = new Map();
   function sign(big, small, tex = title.t) { const { x, c } = title; x.clearRect(0,0,c.width,c.height); x.textAlign = 'center'; x.shadowColor = 'rgba(0,20,35,.9)'; x.shadowBlur = 26; x.fillStyle = '#f2fbff'; x.font = '400 104px Georgia, serif'; x.fillText(big,c.width/2,170); x.fillStyle = '#a9dbe6'; x.font = '400 40px system-ui, sans-serif'; x.fillText(small,c.width/2,250); tex.needsUpdate = true; }
   function paintSign(z) { const t = new THREE.CanvasTexture(title.c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; sign(z.name,z.line,t); renderer.initTexture(t); signs.set(z.name+z.line,t); }
   function say(big, small) {
@@ -216,7 +223,7 @@ async function main() {
   // A pearl whose hiding place is right beside you stays away until you have swum off, or it would be found again at once.
   function hidePearls() { for (const p of pearls.items) { p.found = false; p.away = p.home.distanceTo(player.head) < 3; p.u.uK.value = 1; } found = finale = 0; keep(); tally(); hud(); jotDown('pearls hidden again'); }
   // As on the first dive: no pearls, an empty book, no treasures, and back to the start. What was bought, a code, early access (src/preview.js) and the turning style are kept elsewhere, and stay.
-  function startOver() { player.setDrift(false); life.met.length = life.places.length = life.best = life.torch = 0; life.trail = life.dolphin = true; life.pool = life.lantern = life.octopus = life.key = life.chest = life.crown = life.worn = false; life.tail = 0; life.gold.length = life.lamps.length = life.keeps.length = 0; book.turnTo(); life.carry = true; pool?.set(false); lair?.userData.set(life); crown?.set(); shells?.keeps.set(life.keeps); tree?.reset(); jot(); showMenu(false); hidePearls(); player.on.recentre();      // in this order: the hands are still at the old place for a moment, and may not pick up a pearl there
+  function startOver() { player.setDrift(false); life.met.length = life.places.length = life.best = life.torch = 0; life.trail = life.dolphin = true; life.pool = life.lantern = life.octopus = life.key = life.chest = life.crown = life.worn = false; life.tail = 0; life.gold.length = life.lamps.length = life.keeps.length = 0; book.turnTo(); life.carry = true; pool?.set(false); lair?.userData.set(life); crown?.set(); shells?.keeps.set(life.keeps); tree?.reset(); court?.reset(); jot(); showMenu(false); hidePearls(); player.on.recentre();      // in this order: the hands are still at the old place for a moment, and may not pick up a pearl there
     buzz(.6); say('Blue Hollow','A new beginning. Everything is waiting to be found'); jotDown('started completely over'); }
   const buzz = s => player.hands.forEach(h => h.src?.gamepad?.hapticActuators?.[0]?.pulse?.(s,120));
   function collect(p) {
@@ -246,7 +253,7 @@ async function main() {
   setLevel(level); const best0 = level;      // never finer than it started
 
   // Shows what is near enough to see at detail level n, and says how far that is. The reef looks out to sea, so it sees further, except at the lightest level.
-  const leafed = h => !!tree?.here(h); let wasUnder = false; function cullTo(n, reef) {
+  const leafed = h => !!(tree?.here(h) || court?.here(h)); let wasUnder = false; function cullTo(n, reef) {
     const L = LEVELS[n], goal = L.far*(1+(L.thin ? 0 : reef*.27))*(player.head.y > 0 ? 1.3 : 1)*(leafed(player.head) ? .5 : 1); look(player.head);
     // a change of detail moves the edge of sight slowly, so plants don't all shrink or shoot up at once
     const under = leafed(player.head), s = under === wasUnder ? t-farAt : 9, jump = resting || !started || s > 1 || s < 0 || was.distanceTo(player.head) > 3, step = (to, from, by) => jump ? to : from+Math.max(-by*s,Math.min(by*s,to-from)); far = step(goal,far,player.head.y > 0 ? 40 : 3); share = step(L.thin ?? 1,share,.15); rays = step(L.rays,rays,.15); motes = step(L.dust,motes,150); farAt = t; wasUnder = under; was.copy(player.head); const range = U.uFar.value = far;
@@ -273,7 +280,7 @@ async function main() {
     if (gone > .025 && gone < 1 && t-hitchAt > 1) { hitchAt = t; let near = null; for (const o of fish.children) if (o.visible && o.userData.school && (!near || o.userData.gap < near.userData.gap)) near = o;
       jotDown(`slow frame ${Math.round(gone*1000)} ms, game work ${workWas.toFixed(0)} then ${ms.toFixed(0)} ms, new: ${fresh[0]} shapes ${fresh[1]} pictures ${fresh[2]} shaders, nearest school ${near ? `${near.userData.school} ${Math.max(0,near.userData.gap).toFixed(0)} m` : 'none'}, ${where()}`); } workWas = ms; };
   // On the start screen, everything in the game is drawn once, a few pieces a frame, under the picture you see (the app's lobby does the same): the headset then has it all before the dive.
-  let prep = null; const DARK = { name: ZONES[3].name, line: 'Turn off your torch in the menu. Let your eyes adjust' }, painting = [...ZONES,DARK,...(tree ? [GREAT,NUDGE,...WAKING,WOKEN].map(([name,line]) => ({ name, line })) : [])];
+  let prep = null; const DARK = { name: ZONES[3].name, line: 'Turn off your torch in the menu. Let your eyes adjust' }, painting = [...ZONES,DARK,...(tree ? [GREAT,NUDGE,...WAKING,WOKEN].map(([name,line]) => ({ name, line })) : []),...(court ? [YARD,...YARDNUDGE,EVENING,...FLYING,ALOFT].map(([name,line]) => ({ name, line })) : [])];
   function prepare() {
     if (painting.length) { paintSign(painting.shift()); return; } if (!prep) { if (loads.done < loads.asked) return; prep = []; for (const k of [0,1,2]) scene.traverse(o => { if (o.isMesh || o.isPoints || o.isLine) { const g = (o.userData.lod ?? [o.geometry])[k]; if (g && Object.keys(g.attributes).length) prep.push([o,g]); } }); }
     if (!prep.length) return; const now = new Map(prep.splice(0,4)), was = []; scene.traverse(o => { if (!(o.isMesh || o.isPoints || o.isLine)) { if (!o.visible) { was.push([o,false,o.frustumCulled,null]); o.visible = true; } return; } was.push([o,o.visible,o.frustumCulled,o.geometry]); o.visible = now.has(o); if (o.visible) { o.geometry = now.get(o); o.frustumCulled = false; } });
@@ -284,9 +291,9 @@ async function main() {
     // Step by whole display refreshes on the headset's own clock. Timing from when this code happens to run
     // makes steps uneven, which shows up as judder when the whole view turns.
     const xr = renderer.xr.isPresenting, hz = xr ? renderer.xr.getSession()?.frameRate || 72 : 0; if (xr !== wasXR) { wasXR = xr; last = now; seen = missed = span = warm = real = 0; beat.reset(); }
-    let raw = Math.max(0, (now-last)/1000); last = now; const elapsed = raw, beats = xr ? beat.count(Math.min(raw,1),hz) : 1; if (xr) raw = beats/hz; const dt = Math.min(raw, .05); t += dt; player.update(dt,t); if (player.recentred && !player.place) { player.recentred = false; if (book.mesh.visible) rigPlace(book.mesh,1.15,.12); if (menu.mesh.visible) rigPlace(menu.mesh,1.05,.14); } U.uTime.value = t; U.uHead.value.copy(player.head);
+    let raw = Math.max(0, (now-last)/1000); last = now; const elapsed = raw, beats = xr ? beat.count(Math.min(raw,1),hz) : 1; if (xr) raw = beats/hz; const dt = Math.min(raw, .05); t += dt; if (lands.length) player.land = nearest(lands,player.head); player.update(dt,t); if (player.recentred && !player.place) { player.recentred = false; if (book.mesh.visible) rigPlace(book.mesh,1.15,.12); if (menu.mesh.visible) rigPlace(menu.mesh,1.05,.14); } U.uTime.value = t; U.uHead.value.copy(player.head);
     const w = zoneWeights(player.head.toArray()), k = U.uFogK.value.set(0,0,0); w.forEach((a,i) => { k.x += a*ZONES[i].fog[0]; k.y += a*ZONES[i].fog[1]; k.z += a*ZONES[i].fog[2]; });
-    const cave = U.uCave.value = CAVES ? w[7]+w[8] : 0, shelly = shells ? w.at(-1) : 0, ex = w.reduce((s,a,i) => s+a*ZONES[i].exposure,0)*(player.head.y > 0 && cave < .5 ? .28 : 1), airy = player.head.y > 0, leafy = !!tree?.here(player.head); if (started && airy !== wasAir) { wasAir = airy; audio.setAir(airy, cave > .5); if (!airy) bubbles.emit(player.head,14,.05); } if (airy && cave < .5 && (birdT -= dt) < 0) { birdT = 1.5+Math.random()*4; audio.bird(); } U.uBow.value = leafy ? 0 : 1; const want = leafy ? .195 : ex; U.uExp.value += (want-U.uExp.value)*(t < 1 || !started || !adapted ? 1 : Math.min(1, dt*(airy || U.uExp.value < want*.6 ? 3 : .9)));  // eyes adapt slowly, faster across the surface
+    const cave = U.uCave.value = CAVES ? w[7]+w[8] : 0, shelly = shells ? w.at(-1) : 0, ex = w.reduce((s,a,i) => s+a*ZONES[i].exposure,0)*(player.head.y > 0 && cave < .5 ? .28 : 1), airy = player.head.y > 0, leafy = !!tree?.here(player.head), paved = !!court?.here(player.head); if (started && airy !== wasAir) { wasAir = airy; audio.setAir(airy, cave > .5); if (!airy) bubbles.emit(player.head,14,.05); } if (airy && cave < .5 && (birdT -= dt) < 0) { birdT = 1.5+Math.random()*4; paved && court.dusk > .5 ? audio.cricket() : audio.bird(); } U.uBow.value = leafy || paved ? 0 : 1; const want = leafy ? .195 : paved ? .20+.09*court.dusk : ex; U.uExp.value += (want-U.uExp.value)*(t < 1 || !started || !adapted ? 1 : Math.min(1, dt*(airy || U.uExp.value < want*.6 ? 3 : .9)));  // eyes adapt slowly, faster across the surface
     adapted = started;
     U.uHaze.value = w.reduce((s,a,i) => s+a*ZONES[i].haze,0);
     let best = 0; w.forEach((a,i) => { if (a > w[best]) best = i; }); const z = ZONES[best], inside = Math.hypot((player.head.x-z.c[0])/z.r[0],(player.head.y-z.c[1])/z.r[1],(player.head.z-z.c[2])/z.r[2]) < .95;
@@ -308,7 +315,7 @@ async function main() {
     for (const p of pearls.items) { if (p.found) { const u = p.u.uK; if (u.value > 0) { u.value -= dt*.9; p.u.uC.value.lerp(player.head,dt*2.5); } else p.o.visible = false; continue; } p.pos.y = p.home.y+Math.sin(t*.8+p.i)*.12; p.u.uC.value.copy(p.pos); const d = p.pos.distanceTo(player.head), waits = p.away; if (waits && !(p.away = d < 4)) p.u.uK.value = 0; if (!p.away && p.u.uK.value < 1) p.u.uK.value = Math.min(1,p.u.uK.value+dt); p.o.visible = d < 55 && !p.away; if (started && !waits && (d < 1.25 || player.hands.some(h => h.src && h.world.distanceTo(p.pos) < .4))) collect(p); }
     if (started) { breathT -= dt; if (breathT < 0) { breathIn = !breathIn; if (breathIn) { audio.inhale(); breathT = 2.6; } else { audio.exhale(); if (!wasAir) bubbles.emit(Vt.set(0,-.22,-.22).applyQuaternion(player.quat).add(player.head),9,.05); breathT = 3.6; } } if ((whaleT -= dt) < 0) { whaleT = 50+Math.random()*50; if (w[5] > .2 || finale) audio.whale(); } if ((wristT -= dt) < 0) { wristT = .25; if (xr && t-wristAt > 1 && inView(wrist.m)) drawWrist(); hud(); } }
     bubbles.update(dt,t); if (titleT >= 0) { titleT += dt; const a = Math.min(1,titleT/1.2)*Math.min(1,Math.max(0,(6-titleT)/1.5)); title.m.material.opacity = a; title.m.visible = xr && a > 0; if (title.m.visible) keepFacing(title.m,2.6,-.2,dt); if (titleT > 6) titleT = -1; }
-    if (tree && started) tree.update(dt,player.head,player.fwd,xr ? player.hands.map(h => h.src ? h.world : FAR) : null,player); vig.blink.value = player.blink;
+    if (tree && started) tree.update(dt,player.head,player.fwd,xr ? player.hands.map(h => h.src ? h.world : FAR) : null,player); if (court && started) court.update(dt,player.head,player.fwd,xr ? player.hands.map(h => h.src ? h.world : FAR) : null,player); vig.blink.value = player.blink;
     vig.u.value = xr ? player.artificial*.75 : 0; vig.mesh.visible = xr && (vig.u.value > .03 || player.blink > 0);
     renderer.getDrawingBufferSize(rs); const eye = xr ? renderer.xr.getCamera().cameras[0] : null; POINT_SCALE.value = eye ? eye.viewport.w*.5*eye.projectionMatrix.elements[5] : rs.y*.5*camera.projectionMatrix.elements[5];
     // Judge two seconds at a time. More than 3% of refreshes missed twice running, or 10% once, and detail drops a level. One long stall counts as at most 3.
@@ -323,7 +330,7 @@ async function main() {
   if (!lobby) draw(renderer,frame); document.body.classList.add('ready');
 
   // ?caves=pool: straight to the hidden caves' way in. ?caves=ship: in the cavern, with the ship ahead
-  const start = CAVES && { pool: { head: [18,1.2,93], yaw: .79 }, ship: { head: [2,-39,79], yaw: .75 } }[params.get('caves')] || tree && params.has('tree') && { head: [25.2,-5,-56.6], yaw: 0 } || shells && params.has('grotto') && { head: [15.4,-24,37.6], yaw: 2.25 }; buildTry();
+  const start = CAVES && { pool: { head: [18,1.2,93], yaw: .79 }, ship: { head: [2,-39,79], yaw: .75 } }[params.get('caves')] || tree && params.has('tree') && { head: [25.2,-5,-56.6], yaw: 0 } || court && params.has('court') && { head: [83.5,-4.5,29.7], yaw: 0 } || shells && params.has('grotto') && { head: [15.4,-24,37.6], yaw: 2.25 }; buildTry();
   $('swim').onclick = () => { begin(); player.setDrift(false); if (start) { player.head.set(...start.head); player.vel.set(0,0,0); player.yaw = start.yaw; player.pitch = 0; } const spot = gate?.place(); if (spot) { player.head.copy(spot.head); player.vel.set(0,0,0); player.yaw = spot.yaw; player.pitch = 0; } }; $('tour').onclick = () => { if (hidden()) player.on.recentre(); begin(); player.setDrift(true); hud(); };
   const touch = buildTouch({ player, canvas: renderer.domElement, state: () => ({ drift: player.drift, torch: player.torch }), hello: () => tell('Push the round pad to swim. Drag to look'), act(what) { if (what === 'start') { touch.letGo(); showBook(false); document.body.classList.remove('playing'); sound(); tally(); } else player.on[what](); } });
   for (const id of ['swim','tour']) $(id).addEventListener('click',() => touch.greet());
@@ -340,7 +347,7 @@ async function main() {
     for (const e of ['selectstart','squeezestart']) s.addEventListener(e,audio.wake);      // browsers may keep sound off until the first press
   }
   vr.onclick = async () => { try { const s = await navigator.xr.requestSession('immersive-vr',kit); dive(s); await renderer.xr.setSession(s); if (s.supportedFrameRates?.includes?.(72)) await s.updateTargetFrameRate(72).catch(() => {}); } catch (e) { $('error').textContent = `VR could not start: ${e.message}`; } };
-  window.__game = { gate, step: frame, cullable, get prepared() { return !painting.length && !!prep && !prep.length; }, signs, lobby, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, menu, lair, crown, tree, land, shells, space, showMenu, rest, meet, showBook, friend, ride, trail, pool, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
+  window.__game = { gate, step: frame, cullable, get prepared() { return !painting.length && !!prep && !prep.length; }, signs, lobby, say, note: (...a) => notes.push(a.length > 1 ? a : a[0]), wrist: wrist.m, life, book, menu, lair, crown, tree, land, court, yard, shells, space, showMenu, rest, meet, showBook, friend, ride, trail, pool, swim, mermaid, scene, player, pearls, U, renderer, collect, get zone() { return zone; }, get found() { return found; }, get level() { return level; }, get fps() { return fps; }, setLevel, older };
   if (lobby) { jotDown('cave built'); while (painting.length) { paintSign(painting.shift()); await new Promise(r => setTimeout(r,40)); } await lobby.fill(scene,loads); jotDown('ready to begin'); const s = await lobby.ready(); if (s) { player.adopt(); dive(s); } draw(renderer,frame); }
 }
 main().catch(e => { console.error(e); $('error').textContent = e.message; document.body.classList.add('failed'); });

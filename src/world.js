@@ -71,6 +71,9 @@ export const shellness = p => { if (!GROTTO || p[0] > 11 || p[0] < -18 || p[2] <
 // The great tree above the Cathedral of Stone (src/tree.js): not in the released game until the owner says so.
 export const TREES = !!globalThis.location && !globalThis.LIVE;
 
+// The courtyard above the Drowned Temple (src/court.js): the same.
+export const COURTS = TREES;
+
 // Places where a diver may lift their head out of the water.
 export const openAir = (x, z) => Math.hypot(x, z) < 11.8 || (Math.abs(x-COVE.x) < 23 && z > 72) || (CAVES && Math.hypot(x-SECRET.grotto.c[0], z-SECRET.grotto.c[2]) < 8.5);
 

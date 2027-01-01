@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { SUN, SHAFTS, surfacePoint, rng } from './world.js';
 import { material, U } from './shaders.js';
 import { rock } from './cave.js';
+import { makeLand } from './land.js';
 
 const TAU = Math.PI*2, clamp = (x, a = 0, b = 1) => Math.min(b,Math.max(a,x)), lerp = (a, b, t) => a+(b-a)*t, step = (a, b, x) => { x = clamp((x-a)/(b-a)); return x*x*(3-2*x); };
 const [CX,, CZ] = surfacePoint(SHAFTS[1]), OUT = 16.5, CUT = -1.4;      // the middle of the clearing; how far it reaches; the rock is cut away above this height
@@ -20,39 +21,25 @@ export function buildLand(sdf) {
   const edge = a => { const i = ((a/TAU%1+1)%1)*N, j = i|0; return lerp(wall[j%N],wall[(j+1)%N],i-j); }, rim = a => 12.3+.8*Math.sin(a*3+1)+.45*Math.sin(a*7+2);
   const local = (x, z, r = Math.hypot(x,z), a = Math.atan2(z,x)) => { const t = r-edge(a), w = rim(a); if (t < 0) return -1.55+t*5;
     const beach = -1.55+1.72*(1-(1-clamp(t/3.1))**1.6), flat = step(2.6,4.5,t); return beach+flat*(.22+.11*wave(x,z)+.02*(r-6))+(r > w ? 6.6*(1-Math.exp(-(r-w)*1.05))*(1+.16*wave(x*.6,z*.6))+.35*Math.sin((r-w)*3+a*9)*step(.2,1,r-w) : 0); };
-  const height = (x, z) => local(x-CX,z-CZ), posts = [[T[0],T[1],1.75]];      // posts: what stands in the way, [x, z, radius]
-  const near = p => Math.hypot(p.x-CX,p.z-CZ) < OUT-1;
-  const DRY = -.12, line = Array.from({ length: N }, (_,i) => { const a = i/N*TAU; let r = edge(a); while (r < 11 && local(Math.cos(a)*r,Math.sin(a)*r) < DRY) r += .05; return r; });
-  const shore = a => { const i = ((a/TAU%1+1)%1)*N, j = i|0; return lerp(line[j%N],line[(j+1)%N],i-j); };      // how far from the middle the water ends
-  return { local, edge, rim, height, posts, near, DRY, shore, hangs: [],      // hangs: the hanging roots, { line(y), low, top }
-    // what a hand could be reaching for: a hanging root within `room`
-    reach(p, room = .55) { const x = p.x-CX, z = p.z-CZ; return this.hangs.some(h => { const l = h.line(Math.max(p.y,h.low)); return p.y < h.top && Math.hypot(x-l[0],z-l[2],Math.max(0,h.low-p.y)) < room; }); },
-    // from the middle of the pool: [distance, shore there, unit vector outwards]
-    bank(p) { const x = p.x-CX, z = p.z-CZ, r = Math.hypot(x,z) || .001; return [r,shore(Math.atan2(z,x)),x/r,z/r]; },
-    deep(p) { const [r,,x,z] = this.bank(p), m = Math.min(r,edge(Math.atan2(z,x))-.9); p.x = CX+x*m; p.z = CZ+z*m; return p; },
-    keep(p, room = .3) { let x = p.x-CX, z = p.z-CZ; for (const [a,b,r] of posts) { const d = Math.hypot(x-a,z-b), m = r+room; if (d < m && d > .001) { x = a+(x-a)*m/d; z = b+(z-b)*m/d; } } const r = Math.hypot(x,z), m = rim(Math.atan2(z,x))-room; if (r > m) { x *= m/r; z *= m/r; } p.x = CX+x; p.z = CZ+z; return p; },
-    free(x, z) { const q = { x, z }; this.keep(q); return Math.hypot(q.x-x,q.z-z) < .01; },
-    // the open space above the ground joins the water the diver may swim in
-    open(solid) { const above = (x, y, z) => { const r = Math.hypot(x-CX,z-CZ); return y < -4 || r > OUT-1 ? -9 : Math.min((y-height(x,z))*.8,OUT-1-r); }, f = (x, y, z) => Math.max(solid.f(x,y,z),above(x,y,z));
-      return { ...solid, f, at: p => f(p.x,p.y,p.z), grad(p, out) { const { x, y, z } = p; if (above(x,y,z) <= solid.f(x,y,z)) return solid.grad(p,out); const e = .15; return out.set(above(x+e,y,z)-above(x-e,y,z),above(x,y+e,z)-above(x,y-e,z),above(x,y,z+e)-above(x,y,z-e)); } }; } };
+  return makeLand({ x: CX, z: CZ, out: OUT, local, edge, rim, posts: [[T[0],T[1],1.75]] });
 }
 
 // ---------- shape builders ----------
 // Everything that grows is gathered in a few long lists of triangles: position, normal, colour, and how it moves and is lit.
-class Heap {
-  p = []; n = []; c = []; k = []; i = [];
-  v(p, n, c, sway, sun, seed = 0) { this.p.push(p[0]+CX,p[1],p[2]+CZ); this.n.push(...n); this.c.push(...c); this.k.push(sway,sun,seed); return this.p.length/3-1; }      // sun: 0 to 1, how much of it gets there; -1: ask the shadow picture
+export class Heap {
+  p = []; n = []; c = []; k = []; i = []; constructor(x = CX, z = CZ) { this.x = x; this.z = z; }
+  v(p, n, c, sway, sun, seed = 0) { this.p.push(p[0]+this.x,p[1],p[2]+this.z); this.n.push(...n); this.c.push(...c); this.k.push(sway,sun,seed); return this.p.length/3-1; }      // sun: 0 to 1, how much of it gets there; -1: ask the shadow picture
   mesh(mat) { const g = new THREE.BufferGeometry(), at = (n, a, s) => g.setAttribute(n,new THREE.Float32BufferAttribute(a,s)); at('position',this.p,3); at('normal',this.n,3); at('aCol',this.c,3); at('aK',this.k,3); g.setIndex(this.i); g.computeBoundingSphere(); this.p = this.n = this.c = this.k = this.i = null; return new THREE.Mesh(g,mat); }
 }
-const mix3 = (a, b, t) => a.map((v,i) => lerp(v,b[i],t)), V3 = a => new THREE.Vector3(...a);
-function tube(h, pts, r0, r1, { seg = 10, sides = 7, col = [.30,.22,.15], moss = 0, sway = () => 0, lump = .1, sun = -1, seed = pts[0][0] } = {}) {
+export const mix3 = (a, b, t) => a.map((v,i) => lerp(v,b[i],t)), V3 = a => new THREE.Vector3(...a);
+export function tube(h, pts, r0, r1, { seg = 10, sides = 7, col = [.30,.22,.15], moss = 0, sway = () => 0, lump = .1, sun = -1, seed = pts[0][0] } = {}) {
   const cu = new THREE.CatmullRomCurve3(pts.map(V3)), up = new THREE.Vector3(0,0,1), x = new THREE.Vector3(), y = new THREE.Vector3(), from = h.p.length/3;
   for (let j = 0; j <= seg; j++) { const t = j/seg, c = cu.getPoint(t), d = cu.getTangent(t); if (Math.abs(d.dot(up)) > .9) up.set(1,0,0); x.crossVectors(d,up).normalize(); y.crossVectors(x,d).normalize(); up.copy(y);
     for (let s = 0; s <= sides; s++) { const a = s/sides*TAU, w = Math.cos(a), v = Math.sin(a), k = 1+lump*(Math.sin(a*3+t*7+pts[0][0])+.5*Math.sin(a*5-t*11)), r = lerp(r0,r1,t)*k, n = [x.x*w+y.x*v,x.y*w+y.y*v,x.z*w+y.z*v], g = moss*step(-.1,.8,n[1]+.35*Math.sin(t*9+a*2)), b = .86+.2*Math.sin(a*4+t*3);
       h.v([c.x+n[0]*r,c.y+n[1]*r,c.z+n[2]*r],n,mix3(col.map(q => q*b),[.17,.27,.06],g),sway(t),sun,seed); if (j < seg && s < sides) { const o = from+j*(sides+1)+s; h.i.push(o,o+sides+1,o+1,o+1,o+sides+1,o+sides+2); } } }
   return cu;
 }
-function leaf(h, p, dir, side, L, W, n, c, sway, sun, seed, slim) {      // folded along the middle; slim: two triangles, otherwise four and a rounder outline
+export function leaf(h, p, dir, side, L, W, n, c, sway, sun, seed, slim) {      // folded along the middle; slim: two triangles, otherwise four and a rounder outline
   const at = (l, w, k) => h.v([0,1,2].map(i => p[i]+dir[i]*L*l+side[i]*W*w+n[i]*W*.25*Math.abs(w)),n,c.map(v => v*k),sway,sun,seed), a = at(0,0,.7), t = at(1,0,1.12);
   if (slim) { const b = at(.45,1,1), d = at(.45,-1,1); h.i.push(a,b,t,a,t,d); return; }
   const b = at(.25,.86,.92), d = at(.66,.80,1.05), e = at(.25,-.86,.84), g = at(.66,-.80,.96); h.i.push(a,b,t,b,d,t,a,t,e,e,t,g); }
