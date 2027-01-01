@@ -64,7 +64,7 @@ export function buildBeam() {                         // faint cone of torchligh
     fragment: `varying vec3 vW,vN; varying float vZ; void main() { float f = abs(dot(normalize(vN),normalize(cameraPosition-vW))); gl_FragColor = vec4(mix(vec3(.75,.9,.85),uTorchCol*vec3(.75,1.,1.15),.85)*f*f*pow(1.-vZ,2.5)*.085*step(.01,uTorchPos.w),1.); }` })); m.renderOrder = 21; m.frustumCulled = false; return m;
 }
 export function buildVignette() {
-  const u = { uV: { value: 0 } }, m = new THREE.Mesh(new THREE.SphereGeometry(.4,32,16), new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
-    vertexShader: `varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`, fragmentShader: `uniform float uV; varying vec3 vP; void main() { float c = -normalize(vP).z; float a = smoothstep(mix(.35,.86,uV), mix(.05,.62,uV), c); if (a*uV < .01) discard; gl_FragColor = vec4(0.,.02,.035,a*min(1.,uV*1.6)); }` }));
-  m.renderOrder = 999; m.frustumCulled = false; return { mesh: m, u: u.uV };
+  const u = { uV: { value: 0 }, uBlink: { value: 0 } }, m = new THREE.Mesh(new THREE.SphereGeometry(.4,32,16), new THREE.ShaderMaterial({ uniforms: u, side: THREE.BackSide, transparent: true, depthTest: false, depthWrite: false,
+    vertexShader: `varying vec3 vP; void main() { vP = position; gl_Position = projectionMatrix*modelViewMatrix*vec4(position,1.); }`, fragmentShader: `uniform float uV, uBlink; varying vec3 vP; void main() { float c = -normalize(vP).z; float a = smoothstep(mix(.35,.86,uV), mix(.05,.62,uV), c); a *= min(1.,uV*1.6); a = max(uV < .03 ? 0. : a,uBlink); if (a < .01) discard; gl_FragColor = vec4(0.,.02,.035,a); }` }));
+  m.renderOrder = 999; m.frustumCulled = false; return { mesh: m, u: u.uV, blink: u.uBlink };
 }

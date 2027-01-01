@@ -14,7 +14,7 @@ function slideFlow(head, out) {
 }
 export class Player {
   constructor(renderer, scene, camera, sdf) {
-    Object.assign(this, { renderer, camera, sdf, vel: V(), flow: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, stick: { x: 0, y: 0 }, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, settle: 0, turnMax: 1.22, snap: localStorage.getItem('turn') === 'snap' });
+    Object.assign(this, { renderer, camera, sdf, vel: V(), flow: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, stick: { x: 0, y: 0 }, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, settle: 0, turnMax: 1.22, ashore: false, land: null, aim: null, hop: null, blink: 0, stood: 0, snap: localStorage.getItem('turn') === 'snap' });
     this.strokes = TRIAL ? new Strokes() : null;      // swimming with bare hands, on trial
     this.rig = new THREE.Group(); this.rig.add(camera); scene.add(this.rig); camera.rotation.order = this.rig.rotation.order = 'YXZ';   // so rotation.y is the whole turn, not just up to 90 degrees either way
    
@@ -33,6 +33,17 @@ export class Player {
   watchRecentre() { this.renderer.xr.getReferenceSpace()?.addEventListener('reset', () => { this.place = this.recentred = true; this.settle = 3; }); }   // recentring the headset turns the view but never moves the diver (the camera hears of it a frame late, so hold on for three)
   adopt() {                                           // join a VR session that began before the diver was built: pick up the controllers already in hand
     this.rig.rotation.y = this.yaw = 0; this.watchRecentre(); for (const h of this.hands) { const src = h.ray.userData.src; if (src && !h.src) { h.src = src; h.fresh = true; this.on.connected?.(h); } } }
+  // On land (src/tree.js): the eyes keep their height above the ground, so kneeling and standing up still work. A trigger or a pinch shows a ring on the ground, and letting go steps there.
+  aimAt(h) {
+    const from = h.world, d = V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())), to = from.clone(); let hit = false; for (let i = 0; i < 90 && !hit; i++) { to.addScaledVector(d,.1); hit = to.y < Math.max(0,this.land.height(to.x,to.z)); }
+    const ground = this.land.height(to.x,to.z); to.y = Math.max(0,ground); return { from: from.clone(), to, ok: hit && this.land.near(to) && this.land.free(to.x,to.z) };
+  }
+  // true while walking: keeps the eyes above the ground, out of the trunk and inside the clearing
+  onLand(dt, xr) {
+    const L = this.land, p = this.head, was = this.ashore; this.ashore = !!L && (was || p.y > 0) && L.near(p) && L.height(p.x,p.z) > (was ? -1.34 : -1.2); if (!this.ashore) return false;
+    if (!was) { this.stood = this.camera.position.y; if (this.drift) { this.drift = this.ride = false; this.on.driftEnd?.(); } }
+    L.keep(p); const to = Math.max(.36,L.height(p.x,p.z)+1.6)+(xr ? this.camera.position.y-this.stood : 0); p.y += THREE.MathUtils.clamp((to-p.y)*Math.min(1,dt*6),-dt*1.6,dt*1.6); return true;
+  }
   get source() { return Object.fromEntries(this.hands.filter(h => h.src).map(h => [h.src.handedness, h])); }
   update(dt, t) {
     const xr = this.renderer.xr.isPresenting, cam = this.camera, rig = this.rig, want = V(), q = new THREE.Quaternion(), fwd = V(), right = V();
@@ -42,34 +53,38 @@ export class Player {
       if (this.place) { rig.position.copy(this.head).sub(local); if (cam.position.lengthSq() > 1e-6 && --this.settle < 0) this.place = false; }
       this.head.copy(rig.position).add(local); q.copy(rig.quaternion).multiply(cam.quaternion);
     } else { cam.position.set(0,0,0); cam.rotation.set(this.pitch, this.yaw, 0); q.setFromEuler(cam.rotation); }
-    fwd.set(0,0,-1).applyQuaternion(q); right.set(1,0,0).applyQuaternion(q); const before = this.head.clone(); let turn = 0, steer = 0, input = false;
+    fwd.set(0,0,-1).applyQuaternion(q); right.set(1,0,0).applyQuaternion(q); const before = this.head.clone(), walk = [0,0], dry = this.ashore; let turn = 0, steer = 0, input = false, aiming = null; if (this.place) { this.stood = cam.position.y; this.hop = null; this.blink = 0; if (this.head.y < 0) this.ashore = false; }
     if (xr) for (const h of this.hands) if (h.src) {
       const lp = h.ray.position; if (h.fresh) { h.last.copy(lp); h.fresh = false; } h.vel.subVectors(lp,h.last).divideScalar(Math.max(dt,.004)); h.last.copy(lp); if (h.vel.length() > 6) h.vel.set(0,0,0); h.speed += (h.vel.length()-h.speed)*Math.min(1,dt*6); h.ray.getWorldPosition(h.world);
       const gp = h.src.gamepad, ax = gp?.axes || [], x = dz(ax[2] || 0), y = dz(ax[3] || 0), left = h.src.handedness === 'left';
       if (!h.src.hand) {
-        if (left) want.addScaledVector(fwd,-y*2.4).addScaledVector(right,x*1.8);
+        if (left) { want.addScaledVector(fwd,-y*2.4).addScaledVector(right,x*1.8); walk[0] -= y; walk[1] += x; }
         else { want.y -= y*1.6; if (!this.snap) steer = -Math.sign(x)*Math.max(0,(Math.abs(x)-.15)/.85)**1.9; else if (Math.abs(x) > .65 && this.snapReady) { turn = -Math.sign(x)*Math.PI/6; this.snapReady = false; } else if (Math.abs(x) < .3) this.snapReady = true; }
         for (const [b,name] of [[4, left?'mute':'drift'],[5, left?'recentre':'torch'],[3, left?'book':'turnStyle'],[7, left && 'menu']]) { const k = (left?'l':'r')+b, p = !!gp?.buttons[b]?.pressed; if (p && !this.buttons[k]) this.on[name]?.(name === 'menu' ? 'the menu button' : undefined); this.buttons[k] = p; }
       } else if (left) { const p = !!gp?.buttons[4]?.pressed; if (p && !this.buttons.palm) this.on.menu?.('a palm pinch'); this.buttons.palm = p; }   // the palm-up pinch, which the Quest browser reports as the hand's menu button
-      if (h.select && !h.reading) want.add(V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(2.9));      // glide where you point
-      if (h.squeeze) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true; }   // swim stroke
+      if (dry) { if (h.select && !h.reading && !h.held) aiming = h; if (!h.select) { if (this.aim?.by === h && this.aim.ok && !this.hop) this.hop = { to: this.aim.to, t: 0 }; h.held = false; } } else h.held = h.select;      // one already pressed on the way out of the water doesn't count
+      if (h.select && !h.reading && !dry) want.add(V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(2.9));      // glide where you point
+      if (h.squeeze && !dry) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true; }   // swim stroke
     } else { h.world.set(0,-999,0); h.speed = 0; }
-    else { const k = this.keys, a = (p,n) => (k[p]?1:0)-(k[n]?1:0), s = k.ShiftLeft ? 5.5 : 2.8; if (this.active) { want.addScaledVector(fwd,(a('KeyW','KeyS')||a('ArrowUp','ArrowDown'))*s).addScaledVector(right,(a('KeyD','KeyA')||a('ArrowRight','ArrowLeft'))*s); want.y += a('Space','KeyC')*s*.7 || a('KeyE','KeyQ')*s*.7; want.addScaledVector(fwd,-this.stick.y*2.8).addScaledVector(right,this.stick.x*2); } }      // the stick: the thumb pad on a phone (src/touch.js)
-    if (xr && this.strokes?.update(dt,this.hands,cam,rig,fwd,this.vel,this.drift)) input = true;
+    else { const k = this.keys, a = (p,n) => (k[p]?1:0)-(k[n]?1:0), s = k.ShiftLeft ? 5.5 : 2.8; if (this.active) { want.addScaledVector(fwd,(a('KeyW','KeyS')||a('ArrowUp','ArrowDown'))*s).addScaledVector(right,(a('KeyD','KeyA')||a('ArrowRight','ArrowLeft'))*s); want.y += a('Space','KeyC')*s*.7 || a('KeyE','KeyQ')*s*.7; want.addScaledVector(fwd,-this.stick.y*2.8).addScaledVector(right,this.stick.x*2); walk[0] += (a('KeyW','KeyS')||a('ArrowUp','ArrowDown'))*(s > 3 ? 1.8 : 1)-this.stick.y; walk[1] += a('KeyD','KeyA')||a('ArrowRight','ArrowLeft')||this.stick.x; } }      // the stick: the thumb pad on a phone (src/touch.js)
+    this.aim = aiming && { ...this.aimAt(aiming), by: aiming };
+    if (dry) { want.set(0,0,0); const l = Math.hypot(fwd.x,fwd.z), f = l > .15 ? [fwd.x/l,fwd.z/l] : [-Math.sin(rig.rotation.y+cam.rotation.y),-Math.cos(rig.rotation.y+cam.rotation.y)], m = Math.max(1,Math.hypot(...walk)/1.8); want.set((f[0]*walk[0]-f[1]*walk[1])*1.5/m,0,(f[1]*walk[0]+f[0]*walk[1])*1.5/m); }
+    if (!dry && xr && this.strokes?.update(dt,this.hands,cam,rig,fwd,this.vel,this.drift)) input = true;
     if (want.lengthSq() > .02 || input) { if (this.drift) { this.drift = this.ride = false; this.on.driftEnd?.(); } }
     if (this.drift) { const tgt = this.curve.getPointAt(this.u), gap = tgt.distanceTo(this.head); if (gap < (this.ride ? 3.5 : 2.5) || this.vel.lengthSq() < .06) this.u = (this.u + dt*(this.ride ? 2.2 : 1.25)/this.len) % 1; want.subVectors(this.curve.getPointAt((this.u+(this.ride ? 3 : 2.2)/this.len)%1), this.head).clampLength(0,this.ride ? 2.3 : 1.35);      // held up against a crystal on the way back to the route: the goal moves on, which leads round it
       if (!xr && !this.looking) { const a = this.curve.getPointAt((this.u+7/this.len)%1).sub(this.head), y = Math.atan2(-a.x,-a.z)+.22*Math.sin(t*.13), p = Math.atan2(a.y,Math.hypot(a.x,a.z))*.6+.10*Math.sin(t*.17)+.03; let d = y-this.yaw; d = Math.atan2(Math.sin(d),Math.cos(d)); this.yaw += d*Math.min(1,dt*.7); this.pitch += (p-this.pitch)*Math.min(1,dt*.7); } }
     // steer like a small sub: the turn eases in, holds, and settles (top speed set per headset)
     this.turnRate += (steer*this.turnMax-this.turnRate)*Math.min(1,dt*(steer ? 4 : 6)); if (Math.abs(this.turnRate) < .002) this.turnRate = 0; if (xr) turn += this.turnRate*dt;
     if (turn) { rig.rotateOnWorldAxis(UP,turn); rig.position.copy(this.head).sub(cam.position.clone().applyQuaternion(rig.quaternion)); }
-    this.vel.lerp(want, want.lengthSq() > .02 ? Math.min(1,dt*2.2) : Math.min(1,dt*(this.strokes?.gliding ? .5 : .75))); this.vel.clampLength(0,6);
+    if (dry) this.vel.lerp(want,Math.min(1,dt*7)).setY(0); else this.vel.lerp(want, want.lengthSq() > .02 ? Math.min(1,dt*2.2) : Math.min(1,dt*(this.strokes?.gliding ? .5 : .75))); this.vel.clampLength(0,6);
     this.head.addScaledVector(this.vel,dt);
     if (CAVES) { this.flow.lerp(slideFlow(this.head,V()),Math.min(1,dt*2.5)); this.head.addScaledVector(this.flow,dt); }
     // rock, surface and the edge of the open sea
-    const R = .75, g = V(); for (let i = 0; i < 4; i++) { const d = this.sdf.at(this.head); if (d >= R) break; this.sdf.grad(this.head,g); if (g.lengthSq() < 1e-6) break; g.normalize(); this.head.addScaledVector(g,Math.min(.4,R-d)); const vn = this.vel.dot(g); if (vn < 0) this.vel.addScaledVector(g,-vn); }
+    if (this.hop) { const p = this.hop; p.t += dt; this.blink = THREE.MathUtils.clamp(Math.min(p.t,.34-p.t)/.12,0,1); if (p.to && p.t > .15) { this.head.x = p.to.x; this.head.z = p.to.z; this.head.y = Math.max(.36,this.land.height(p.to.x,p.to.z)+1.6+(xr ? cam.position.y-this.stood : 0)); this.vel.set(0,0,0); p.to = null; } if (p.t > .34) { this.hop = null; this.blink = 0; } }
+    const R = .75, g = V(), swims = !this.onLand(dt,xr); if (swims) for (let i = 0; i < 4; i++) { const d = this.sdf.at(this.head); if (d >= R) break; this.sdf.grad(this.head,g); if (g.lengthSq() < 1e-6) break; g.normalize(); this.head.addScaledVector(g,Math.min(.4,R-d)); const vn = this.vel.dot(g); if (vn < 0) this.vel.addScaledVector(g,-vn); }
     this.limit?.(this.head,this.vel);                 // the free preview's way out, if there is one (src/preview.js)
-    const cap = openAir(this.head.x, this.head.z) ? 1.6 : -.45; if (this.head.y > cap) { this.head.y = Math.max(cap, this.head.y-dt*2.5); this.vel.y = Math.min(0,this.vel.y); }
-    if (Math.abs(this.head.y) < .32) this.head.y += (Math.abs(this.vel.y) > .08 ? Math.sign(this.vel.y) : Math.sign(this.head.y || 1))*dt*1.1;   // never linger with the waterline across the eyes
+    const cap = openAir(this.head.x, this.head.z) ? 1.6 : this.land?.near(this.head) ? .36 : -.45; if (swims && this.head.y > cap) { this.head.y = Math.max(cap, this.head.y-dt*2.5); this.vel.y = Math.min(0,this.vel.y); }
+    if (swims && Math.abs(this.head.y) < .32) this.head.y += (Math.abs(this.vel.y) > .08 ? Math.sign(this.vel.y) : Math.sign(this.head.y || 1))*dt*1.1;   // never linger with the waterline across the eyes
     if (this.head.z > 93) this.vel.z -= (this.head.z-93)*dt*3; this.head.z = Math.min(this.head.z, 98);
     if (xr) rig.position.add(this.head.clone().sub(before)); else rig.position.copy(this.head);
     this.artificial += (Math.min(1,this.head.distanceTo(before)/Math.max(dt,.004)/3 + Math.abs(this.turnRate)*.7)-this.artificial)*Math.min(1,dt*4); this.fwd = fwd; this.quat = q; rig.updateMatrixWorld(true);

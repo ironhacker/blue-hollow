@@ -59,6 +59,9 @@ export function secretness(p) {
   return k*k*(3-2*k)*e*e*(3-2*e);
 }
 
+// The great tree above the Cathedral of Stone (src/tree.js): not in the released game until the owner says so.
+export const TREES = !!globalThis.location && !globalThis.LIVE;
+
 // Places where a diver may lift their head out of the water.
 export const openAir = (x, z) => Math.hypot(x, z) < 11.8 || (Math.abs(x-COVE.x) < 23 && z > 72) || (CAVES && Math.hypot(x-SECRET.grotto.c[0], z-SECRET.grotto.c[2]) < 8.5);
 
