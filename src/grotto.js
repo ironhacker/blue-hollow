@@ -10,7 +10,7 @@ import { POSED, poseUniforms, finer, buildPose, buildCombing } from './pose.js';
 import { block, post } from './solid.js';
 
 const TAU = Math.PI*2, clamp = (x, a = 0, b = 1) => Math.min(b,Math.max(a,x)), lerp = (a, b, t) => a+(b-a)*t, step = (a, b, x) => { x = clamp((x-a)/(b-a)); return x*x*(3-2*x); }, V = (x, y, z) => new THREE.Vector3(x,y,z);
-const { c: [X,MID,Z], r: [RX,RY,RZ], floor: FLOOR, tube: TUBE } = SHELL, MOUTH = V(...TUBE[0]), HOLE = V(11.2,-23.5,41);      // the middle of the room; where the passage starts, in open water; and about where it goes into the rock
+const { c: [X,MID,Z], r: [RX,RY,RZ], floor: FLOOR, tube: TUBE } = SHELL, MOUTH = V(...TUBE[0]), HOLE = V(11.2,-23.5,41), PORCH = V(17,-25,44);      // the middle of the room; where the passage starts, in open water; and about where it goes into the rock
 const GLASS = Math.PI*1.12;                           // the way from the middle of the room to the mirror: across from the way in
 const LAMPS = [[-12.6,-18.6,39.6],[-5.6,-18.4,40.4],[-12.4,-18.4,33.6],[-9,-16.2,37]].map(p => ({ p, c: [3.0,1.9,1.7], r: 11 })).concat([{ p: [3.4,-21.3,43.2], c: [1.5,.95,.9], r: 7 }]);
 
@@ -195,5 +195,5 @@ export function buildGrotto({ space, chunks, lite, scenery, bubble }) {
   function peep(head) { ahead.subVectors(HOLE,head); const l = ahead.length(); narrow = l > 4 && space.inside(head); ahead.divideScalar(l); wide = Math.asin(Math.min(1,2.5/l)); return narrow; }
   const through = ({ c, r }, head) => { if (!narrow) return true; to.subVectors(c,head); const l = to.length(); return l < r || Math.acos(clamp(to.dot(ahead)/l,-1,1)) < wide+Math.asin(Math.min(1,r/l)); };
   // From in here, what can be seen of the old caves is what can be seen from the hole in the wall.
-  return { group, things, stone, update, cast, swimmers, twin, glass: MIR, peep, through, eyes: head => space.inside(head) ? MOUTH : head, get inside() { return inRoom > 0; }, near: head => head.distanceTo(HOLE) };
+  return { group, things, stone, update, cast, swimmers, twin, glass: MIR, peep, through, eyes: head => space.inside(head) ? MOUTH : head, get inside() { return inRoom > 0; }, within: space.inside, porch: PORCH, near: head => head.distanceTo(HOLE) };
 }

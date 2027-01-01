@@ -195,7 +195,7 @@ async function main() {
     const rgb = holding() ? [1,.70,.36] : life.best >= TREASURES[0].pearls ? TORCHES[life.torch] : TORCHES[0]; if (rgb) LIGHT.setRGB(...rgb); else LIGHT.setHSL(t*.06%1,.85,.72); U.uTorchCol.value.set(LIGHT.r,LIGHT.g,LIGHT.b);
     const hands = player.hands.filter(h => h.src).map(h => h.world); trail.mesh.visible = life.trail && life.best >= TREASURES[1].pearls && player.head.y < .2;
     if (trail.mesh.visible && started) trail.update(t, xr ? player.hands.map(h => h.src && h.world.y < -.05 ? h.world : null) : [Vt.set(.35,-.35,-1.1).applyQuaternion(player.quat).add(player.head).clone(), Vt.set(-.35,-.35,-1.1).applyQuaternion(player.quat).add(player.head).clone()]);
-    friend.update(dt, started && !hidden() && life.dolphin && life.best >= TREASURES[2].pearls && !player.ride && zone >= 5, player.head, hands, i => { audio.chirp(); buzz(.35); }); ride.update(dt, started && player.ride, player.head);
+    const away = shells?.within(player.head); friend.update(dt, started && !hidden() && life.dolphin && life.best >= TREASURES[2].pearls && !player.ride && (away ? friend.by(shells.porch) : zone >= 5), player.head, hands, i => { audio.chirp(); buzz(.35); }, away ? shells.porch : null); ride.update(dt, started && player.ride, player.head);
   }
   $('again').onclick = () => { if (!sure) { sure = true; $('again').textContent = 'Sure? Press again to hide all the pearls'; return; } hidePearls(); };
   // A pearl whose hiding place is right beside you stays away until you have swum off, or it would be found again at once.

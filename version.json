@@ -1,5 +1,5 @@
 {
- "news": "Updated Jan 1, 2027",
+ "news": "The dolphin friend keeps out of the walls in the mermaids' room",
  "files": {
   "src/app.js": "c84d4dcc99",
   "src/audio.js": "3c5d01f12c",
@@ -11,11 +11,11 @@
   "src/effects.js": "84a13094f1",
   "src/faces.js": "45c7a4f97a",
   "src/fauna.js": "b413725100",
-  "src/friends.js": "714695ad8d",
-  "src/grotto.js": "1ecea6aa2c",
+  "src/friends.js": "7f35fde501",
+  "src/grotto.js": "b1939547ab",
   "src/lobby.js": "13bd03b541",
   "src/log.js": "a3823ca6c6",
-  "src/main.js": "70ce5e7694",
+  "src/main.js": "d1256b379c",
   "src/menu.js": "68fba7ca06",
   "src/mermaids.js": "df9b56ba7e",
   "src/meta.js": "402409d4a4",

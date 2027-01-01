@@ -54,8 +54,8 @@ Fourteen pearls are hidden, two in each place. Found pearls are remembered on th
 - Its rock is made when the game loads. The old wall has a round hole cut in it when it is drawn, what grew there is left out, and the grotto's light is written into the light texture that every material asks. Seats, table and mirror stop the diver; mermaids don't.
 - The passage winds so that the room can be seen from outside only in one narrow direction (`BEAM`). Anywhere else the room is not drawn, and from inside only what shows through the hole (`peep`, `through`) is drawn of the caves. Move the passage and `HOLE` and `BEAM` must follow; `grotto` checks it.
 - The mirror really reflects: the room's shapes are drawn a second time, turned over, and only inside the glass. On Quest 2 and phones it is plain silver. Her comb stroke is worked out once at the start, as a list of 90 moments.
-- The way in lies past the free preview's gate. The place has number 9 in saved games (`id`), with or without the hidden caves. The mermaids in here don't count for the creature book, and the visiting one stays away while you are inside.
-- The most drawn in the room on Quest 2 is about 180,000 triangles for each eye, in simulation. Not yet tried in a headset.
+- The way in lies past the free preview's gate. The place has number 9 in saved games (`id`), with or without the hidden caves. The mermaids in here don't count for the creature book, and the visiting one stays away while you are inside. The dolphin friend waits outside (`PORCH`): anything that follows the diver knows only the old rock (`sdf`), where the room is solid, so it must not be let in without the room's own shape.
+- The most drawn in the room on Quest 2 is about 180,000 triangles for each eye, in simulation. The owner found it smooth in a headset.
 
 **Treasures** unlock at the most pearls ever held, so hiding the pearls again never takes them away:
 
@@ -63,7 +63,7 @@ Fourteen pearls are hidden, two in each place. Found pearls are remembered on th
 |---|---|
 | 3 | Torch colours: sunlight, sea green, violet, rose |
 | 7 | Glowing trail behind the hands, faint |
-| 10 | Dolphin friend: a young dolphin that joins you at Ocean's Edge and the Tide Garden, and chirps when stroked. It stays in the open sea when you enter the caves |
+| 10 | Dolphin friend: a young dolphin that joins you at Ocean's Edge and the Tide Garden, and chirps when stroked. It stays in the open sea when you enter the caves, and waits by the ring of shells while you visit the mermaids |
 | 14 | Manta ride: a manta carries you round the whole loop in about 3½ minutes |
 
 The trail and dolphin can be switched off in the book. Everything is saved on the headset.
@@ -278,6 +278,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 
 | Date | Change |
 |---|---|
+| Jan 1, 2027 | The dolphin friend no longer swims through the walls of the Shell Grotto: it waits by the ring of shells and joins you again outside |
 | Dec 31, 2026 | Released as version 2763: playing with just your hands and its tips, and nothing else. The release before it was kuu6 |
 | Dec 31, 2026 | A tip for someone who puts the controllers down: hands work best standing up, turning your body to turn around |
 | Dec 31, 2026 | Released as version kuu6: the buzz for each arm stroke and its how-to, and nothing else. The release before it was iavi |
