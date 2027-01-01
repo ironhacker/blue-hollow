@@ -1,7 +1,7 @@
 // The lost ship's treasure chest and its golden key (hidden caves). All made from code: the wood is the ship's own painted planks.
 // The key shows itself once the ship wakes (src/caves.js); the chest stands locked until someone brings it.
 import * as THREE from 'three';
-import { material } from './shaders.js';
+import { U, material } from './shaders.js';
 import { modelMap } from './models.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z), GOLD = [.66,.34,.06], DARK = [.045,.04,.04], WOOD = 0, METAL = 1, GEM = 2, W = 1.3, D = .8, H = .5, R = D/2;
@@ -40,8 +40,9 @@ export function buildChest(at, turn, keyAt) {
   for (let i = 0; i < 150; i++) { const x = (rnd()-.5)*(W-.16), z = (rnd()-.5)*(D-.16); gold.add(rod(.042,.010,9),METAL,[.72,.38+.08*rnd(),.07+.06*rnd()],x,top(x,z)+rnd()*.015,z,(rnd()-.5)*1.1,rnd()*6,(rnd()-.5)*1.1); }
   for (let i = 0; i < 14; i++) { const x = (rnd()-.5)*(W-.3), z = (rnd()-.35)*(D-.3); gold.add(new THREE.OctahedronGeometry(.045+.025*rnd()),GEM,GEMS[i%6],x,top(x,z)+.03,z,rnd()*3,rnd()*3); }
   for (let i = 0; i < 16; i++) { const a = i/15, x = -.48+a*.42, z = .19+.08*Math.sin(a*7); gold.add(new THREE.SphereGeometry(.022,10,7),GEM,[.95,.9,.82],x,top(x,z)+.03,z); }
-  { const y = top(.12,0)+.06, c = new THREE.CylinderGeometry(.155,.14,.09,24,1,true); gold.add(c,METAL,GOLD,.12,y+.02,0,.12); for (let i = 0; i < 8; i++) { const a = i/8*6.2832, x = .12+Math.sin(a)*.155, z = Math.cos(a)*.155; gold.add(new THREE.ConeGeometry(.035,.11,4),METAL,GOLD,x,y+.115-z*.12,z,.12,a); gold.add(new THREE.SphereGeometry(.016,8,6),GEM,[.95,.9,.82],x,y+.18-z*.12,z); gold.add(new THREE.OctahedronGeometry(.02),GEM,GEMS[i%3],x*1,y+.02-z*.12,z*1.04); } }
+  const jewel = heap().add(new THREE.CylinderGeometry(.155,.14,.09,24,1,true),METAL,GOLD); for (let i = 0; i < 8; i++) { const a = i/8*6.2832, x = Math.sin(a)*.155, z = Math.cos(a)*.155; jewel.add(new THREE.ConeGeometry(.035,.11,4),METAL,GOLD,x,.095,z,0,a).add(new THREE.SphereGeometry(.016,8,6),GEM,[.95,.9,.82],x,.16,z).add(new THREE.OctahedronGeometry(.02),GEM,GEMS[i%3],x*1.04,0,z*1.04); }      // the crown is a thing of its own, to be taken and worn (src/crown.js)
   const base = body.mesh(mat), lid = cap.mesh(mat), hoard = gold.mesh(mat), chest = new THREE.Group(); lid.position.set(0,H,-R); chest.add(base,lid,hoard); hoard.visible = false; chest.position.copy(at); chest.quaternion.copy(turn); chest.updateMatrixWorld(true); group.add(chest);
+  const crown = { mesh: jewel.mesh(mat.clone()), rest: { at: V(.12,top(.12,0)+.08,0).applyMatrix4(chest.matrixWorld), turn: turn.clone().multiply(new THREE.Quaternion().setFromAxisAngle(V(1,0,0),.12)) } }; Object.assign(crown.mesh.material.uniforms,U,u,{ uOpen: { value: .9 }, uMid: { value: crown.mesh.position } }); crown.mesh.visible = false;
   const mid = u.uMid.value.set(0,H+.12,0).applyMatrix4(chest.matrixWorld).clone(), lock = V(0,H-.125,R+.05).applyMatrix4(chest.matrixWorld), back = chest.matrixWorld.clone().invert(), q = V();
   // ---------- the key: its bit points down, its ring is a shell's fan ----------
   const key = heap().add(ring(.062,.014),METAL,GOLD,0,.17,0).add(rod(.013,.25),METAL,GOLD,0,-.015,0).add(rod(.022,.02),METAL,GOLD,0,.095,0).add(rod(.02,.015),METAL,GOLD,0,.055,0).add(box(.075,.022,.014),METAL,GOLD,.04,-.10,0).add(box(.055,.022,.014),METAL,GOLD,.032,-.062,0).add(box(.018,.05,.014),METAL,GOLD,.07,-.088,0).add(new THREE.OctahedronGeometry(.03),GEM,[.2,.9,1],0,.17,0).mesh(mat.clone());
@@ -68,5 +69,5 @@ export function buildChest(at, turn, keyAt) {
   }
   // how far from its wood, for the diver: the eyes may come close enough to look in
   const far = (x, y, z) => { if (Math.abs(x-at.x) > 3 || Math.abs(z-at.z) > 3) return 9; q.set(x,y,z).applyMatrix4(back); return Math.hypot(Math.max(0,Math.abs(q.x)-W/2),Math.max(0,Math.abs(q.y-.4)-.42),Math.max(0,Math.abs(q.z)-R))+.25; };
-  return { group, set, update, far, mid, key, keyAt, get open() { return open; }, get has() { return has; } };
+  return { group, set, update, far, mid, key, keyAt, crown, get lifting() { return hoard.visible && chest.visible; }, get open() { return open; }, get has() { return has; } };
 }

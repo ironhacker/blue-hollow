@@ -66,7 +66,7 @@ export class Player {
       if (h.src.hand && left) { const p = !!gp?.buttons[4]?.pressed; if (p && !this.buttons.palm) this.on.menu?.('a palm pinch'); this.buttons.palm = p; }   // the palm-up pinch, which the Quest browser reports as the hand's menu button
       if (dry) { if (h.select && !h.reading && !h.held) aiming = h; if (!h.select) { if (this.aim?.by === h && this.aim.ok && !this.hop) this.hop = { to: this.aim.to, t: 0 }; h.held = false; } } else h.held = h.select;      // one already pressed on the way out of the water doesn't count
       if (h.select && !h.reading && !dry) want.add(V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(2.9));      // glide where you point
-      if (h.squeeze && !dry) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true;      // swim stroke
+      if (h.squeeze && !dry && !h.carries) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true;      // swim stroke
         const s = h.vel.length(); if (s < .25) h.pulled = 0; else { const was = h.pulled ?? 0; h.pulled = was+s*dt; if (was < .08 && h.pulled >= .08) { this.strokes++; gp?.hapticActuators?.[0]?.pulse?.(Math.min(.45,.12+s*.15),70); } } }      // a small buzz as the hand catches the water, stronger for a quick pull
       else h.pulled = 0;
     } else { h.world.set(0,-999,0); h.speed = 0; }
