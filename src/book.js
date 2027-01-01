@@ -1,4 +1,4 @@
-// The creature book: which animals have been met, and the treasures that pearls unlock.
+// The book: which animals have been met, the treasures that pearls unlock, and a page for each place where things can be found.
 // The same picture hangs in the water in VR and lies on the page on a desktop.
 import * as THREE from 'three';
 import { U } from './shaders.js';
@@ -34,21 +34,45 @@ export const TREASURES = [
 ];
 export const TORCHES = [[1,.90,.74],[.42,1,.84],[.74,.56,1],[1,.52,.62],null];      // sunlight, sea green, violet, rose; the last is the rainbow, for meeting everyone
 
+// Pages after the first: what can be found in one place. Six to a page, three to a row, in the order of the pictures in `art` (tools/dev/models/book-finds.cjs).
+// To add a page: a line here, its picture, and its id in `pages` where the book is built (src/main.js). `when`: the page isn't even named before this is true. `got`: is it found; `line` and `hint`: what is said of it then, and before.
+const kept = (id, name, line, hint) => ({ id, name, line, hint, got: s => s.keeps.includes(id) });
+export const PAGES = {
+  grotto: { tab: 'Mermaids', title: 'Mermaids\u2019 gifts', art: 'assets/book-grotto.webp', help: 'In the mermaids\u2019 room, reach out to whatever twinkles.', done: 'You have them all. The mermaids think of you as one of their own.', when: s => s.places.includes(9) || s.keeps.length > 0, items: [
+    kept('brush','Hairbrush','A hundred strokes before the tide turns, for hair that never tangles.','It lies on the table beside the great mirror'),
+    kept('necklace','Pearl necklace','Every pearl was a present from a different oyster.','It lies on the table beside the great mirror'),
+    kept('perfume','Sea perfume','It smells of warm rain, sea lilies and faraway islands.','It stands on the table beside the great mirror'),
+    kept('jar','Moon shimmer','A little on the tail, and it glitters like moonlight on the waves.','It stands on the table beside the great mirror'),
+    kept('mirror','Hand mirror','Look closely: it always shows you smiling.','Someone left it in the sand, at the edge of the room'),
+    kept('star','Starfish clip','For special days. The starfish says it doesn\u2019t mind.','Look up, where the great shell ends') ] },
+  ship: { tab: 'Lost ship', title: 'The lost ship', art: 'assets/book-ship.webp', help: 'Everything you find in the hidden caves is kept here.', done: 'Every secret of the lost ship is yours.', when: s => s.gold.length > 0 || s.lantern || s.octopus || s.places.includes(7) || s.places.includes(8), items: [
+    { id: 'gold', name: 'Golden pearls', line: 'Five of them, and together they light a lantern.', hint: 'They shine in the dark corners of the hidden caves', got: s => s.gold.length >= 5, some: s => s.gold.length && `${s.gold.length} of 5` },
+    { id: 'carry', name: 'Captain\u2019s lantern', line: 'It shines all around you. Off brings your torch back.', hint: 'Five golden pearls would light it', got: s => s.lantern, flip: s => s.carry },
+    { id: 'lamps', name: 'Ship\u2019s lamps', line: 'All three burn again, and the old ship has woken.', hint: 'They have gone out, and wait for a flame', got: s => s.lamps.length >= 3, some: s => s.lamps.length && `${s.lamps.length} of 3` },
+    { id: 'key', name: 'Golden key', line: 'It hung by the bow for a very long time.', hint: 'The ship will show you, once she wakes', got: s => s.key },
+    { id: 'chest', name: 'Captain\u2019s treasure', line: 'He hid it well. You looked better.', hint: 'It is locked. There must be a key', got: s => s.chest },
+    { id: 'octopus', name: 'Octopus', line: 'It has three hearts and blue blood, and it tastes with its arms.', hint: 'Someone with eight arms lives by the ship. Say hello by hand', got: s => s.octopus } ] },
+};
+
 const W = 1200, H = 960, TW = 185, TH = 178, X0 = 48, Y0 = 118, CARD = { x: 48, y: 752, w: 267, h: 164, step: 279 };
-export function buildBook(state, { use, hidden }) {
+const TILE = { x: 48, y: 120, w: 360, h: 346, dx: 372, dy: 360 }, TAB = { x: 404, y: 30, w: 152, h: 60, step: 160 };
+// pages: ids of PAGES that are in this game
+export function buildBook(state, { use, pages = [] }) {
   const c = document.createElement('canvas'); c.width = W; c.height = H; c.tabIndex = 0; c.setAttribute('role','img');
   const x = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const mesh = new THREE.Mesh(new THREE.PlaneGeometry(1.1,.88), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); mesh.renderOrder = 60; mesh.visible = false;
   const dot = new THREE.Mesh(new THREE.CircleGeometry(.009,20), new THREE.MeshBasicMaterial({ color: 0xffd48a, depthTest: false, depthWrite: false, transparent: true })); dot.renderOrder = 61; dot.position.z = .004; mesh.add(dot);
-  let secret = null; hidden && createImageBitmap && fetch(fileURL('assets/book-octopus.webp')).then(r => r.blob()).then(createImageBitmap).then(b => { secret = b; }).catch(() => {});      // hidden: the hidden caves are in this game; what was found there stands in the page's head, and only once it was found
-  const EXTRA = { octopus: { x: 440, y: 18, w: 196, h: 82 }, carry: { x: 648, y: 18, w: 232, h: 82 } }, shown = k => hidden && (k === 'carry' ? state.lantern : state.octopus);
+  const shelf = pages.map(id => ({ ...PAGES[id], id, art: null })), open_ = () => shelf.filter(p => p.when(state)); let page = null;      // page: null is the creatures
+  const shadeOf = b => { const c = document.createElement('canvas'); c.width = b.width; c.height = b.height; const s = c.getContext('2d'); s.drawImage(b,0,0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#1d5468'; s.fillRect(0,0,b.width,b.height); return c; };
+  if (window.createImageBitmap) for (const p of shelf) fetch(fileURL(PAGES[p.id].art)).then(r => r.blob()).then(createImageBitmap).then(b => { p.art = b; p.shade = shadeOf(b); if (page === p) draw(); }).catch(e => console.warn(e));
   let art = null, shade = null, hover = null, note = '';
-  createImageBitmap && fetch(fileURL('assets/book.webp')).then(r => r.blob()).then(createImageBitmap).then(b => { art = b; shade = document.createElement('canvas'); shade.width = b.width; shade.height = b.height; const s = shade.getContext('2d'); s.drawImage(b,0,0); s.globalCompositeOperation = 'source-in'; s.fillStyle = '#1d5468'; s.fillRect(0,0,b.width,b.height); draw(); }).catch(e => console.warn(e));
+  createImageBitmap && fetch(fileURL('assets/book.webp')).then(r => r.blob()).then(createImageBitmap).then(b => { art = b; shade = shadeOf(b); draw(); }).catch(e => console.warn(e));
   const met = id => state.met.includes(id), open = t => state.best >= t.pearls, all = () => state.met.length >= CREATURES.length;
   const chips = i => ({ x: CARD.x+24+i*46, y: CARD.y+104, r: 18 });
   function at(px, py) {                              // what lies under a point of the page
     if (Math.hypot(px-(W-62), py-60) < 40) return 'close';
-    for (const k in EXTRA) { const b = EXTRA[k]; if (shown(k) && px > b.x && px < b.x+b.w && py > b.y && py < b.y+b.h) return k; }
+    const tabs = open_(); if (tabs.length && py > TAB.y && py < TAB.y+TAB.h) { const i = Math.floor((px-TAB.x)/TAB.step); if (i >= 0 && i <= tabs.length && px < TAB.x+i*TAB.step+TAB.w) return 'b'+i; }
+    if (page) { for (let i = 0; i < page.items.length; i++) { const X = TILE.x+(i%3)*TILE.dx, Y = TILE.y+(i/3|0)*TILE.dy; if (px >= X && px < X+TILE.w && py >= Y && py < Y+TILE.h) return 'i'+i; } return null; }
     for (let i = 0; i < CREATURES.length; i++) { const X = X0+(i%6)*TW, Y = Y0+(i/6|0)*TH; if (px >= X && px < X+TW-8 && py >= Y && py < Y+TH-8) return 'c'+i; }
     for (let i = 0; i < 4; i++) { const X = CARD.x+i*CARD.step; if (px < X || px > X+CARD.w || py < CARD.y || py > CARD.y+CARD.h) continue;
       if (!i) { for (let k = 0; k < TORCHES.length; k++) { const q = chips(k); if (Math.abs(px-q.x-q.r) < 23 && py > CARD.y+80) return 'k'+k; } } return 't'+i; }
@@ -58,16 +82,16 @@ export function buildBook(state, { use, hidden }) {
   const box = (X, Y, w, h, r, fill, line, lw = 2) => { x.beginPath(); x.roundRect(X,Y,w,h,r); if (fill) { x.fillStyle = fill; x.fill(); } if (line) { x.strokeStyle = line; x.lineWidth = lw; x.stroke(); } };
   let due = 0; function draw() { due = 0;
     x.clearRect(0,0,W,H); box(4,4,W-8,H-8,44,'rgba(3,26,37,.95)','#e8a33d',5);
-    x.fillStyle = '#f2fbff'; x.textAlign = 'left'; x.font = '400 54px Georgia, serif'; x.fillText('Creature book',48,80); text(`${state.met.length} of ${CREATURES.length} met`, W-130, 76, '600 32px', '#ffd48a', 'right');
+    x.fillStyle = '#f2fbff'; x.textAlign = 'left'; x.font = '400 54px Georgia, serif'; x.fillText(page ? page.title : 'Creature book',48,80,326); text(page ? `${page.items.filter(k => k.got(state)).length} of ${page.items.length}` : `${state.met.length} of ${CREATURES.length} met`, W-112, 76, '600 32px', '#ffd48a', 'right', 190);
+    const tabs = open_(); if (tabs.length) [null,...tabs].forEach((p,i) => { const X = TAB.x+i*TAB.step, on = p === page; box(X,TAB.y,TAB.w,TAB.h,30,on ? '#ffd48a' : '#0b3a4b',hover === 'b'+i ? '#ffd48a' : on ? null : '#a9dbe6',hover === 'b'+i ? 4 : 2); text(p ? p.tab : 'Creatures',X+TAB.w/2,TAB.y+39,'600 25px',on ? '#2a1a00' : '#f2fbff','center',TAB.w-20); });
     box(W-90,32,56,56,28,hover === 'close' ? '#1b5063' : '#0b3a4b','#a9dbe6'); text('\u00d7',W-62,75,'400 46px','#f2fbff','center');
-    if (shown('octopus')) { const b = EXTRA.octopus; box(b.x,b.y,b.w,b.h,18,'#0c4256',hover === 'octopus' ? '#ffd48a' : null,4); if (secret) x.drawImage(secret,b.x+4,b.y+5,96,72); text('Octopus',b.x+102,b.y+49,'500 22px','#f2fbff','left',86); }
-    if (shown('carry')) { const b = EXTRA.carry; box(b.x,b.y,b.w,b.h,18,'#0c4256',hover === 'carry' ? '#ffd48a' : '#e8a33d',hover === 'carry' ? 4 : 2); text('Lantern',b.x+20,b.y+49,'600 25px','#f2fbff'); box(b.x+130,b.y+18,84,46,23,state.carry ? '#ffd48a' : '#0b3a4b',state.carry ? null : '#a9dbe6'); text(state.carry ? 'On' : 'Off',b.x+172,b.y+49,'600 23px',state.carry ? '#2a1a00' : '#f2fbff','center'); }
+    if (page) { finds(); tex.needsUpdate = true; return; }
     CREATURES.forEach((k,i) => { const X = X0+(i%6)*TW, Y = Y0+(i/6|0)*TH, on = met(k.id); box(X,Y,TW-8,TH-8,18,on ? '#0c4256' : '#062a38',hover === 'c'+i ? '#ffd48a' : null,4);
       if (art) { if (!on) x.globalAlpha = .75; x.drawImage(on ? art : shade,(i%6)*200,(i/6|0)*150,200,150,X+8,Y+6,TW-24,120); x.globalAlpha = 1; }
       text(on ? k.name : '?', X+(TW-8)/2, Y+TH-22, on ? '500 23px' : '600 26px', on ? '#f2fbff' : '#8fc3d1', 'center', TW-22); });
     const h = /^c\d/.test(hover) ? CREATURES[+hover.slice(1)] : null, tr = hover?.[0] === 't' ? TREASURES[+hover[1]] : hover?.[0] === 'k' ? TREASURES[0] : null;
     let line = note || (all() ? 'You have met everyone. The rainbow torch is yours.' : 'Point at a picture to read about it. Look at an animal up close to add it.');
-    if (hover === 'octopus') line = 'It has three hearts and blue blood, and it tastes with its arms.'; else if (hover === 'carry') line = 'The captain\u2019s lantern shines all around you. Off brings your torch back.'; else if (h) line = met(h.id) ? h.fact : `Not met yet. ${h.hint}.`; else if (hover === 'k4' && !all()) line = 'The rainbow torch: meet every creature in the book.'; else if (tr) line = open(tr) ? tr.line+'.' : `${tr.line}. Find ${tr.pearls-state.best} more ${tr.pearls-state.best > 1 ? 'pearls' : 'pearl'}.`;
+    if (h) line = met(h.id) ? h.fact : `Not met yet. ${h.hint}.`; else if (hover === 'k4' && !all()) line = 'The rainbow torch: meet every creature in the book.'; else if (tr) line = open(tr) ? tr.line+'.' : `${tr.line}. Find ${tr.pearls-state.best} more ${tr.pearls-state.best > 1 ? 'pearls' : 'pearl'}.`;
     text(line, W/2, 704, '400 28px', '#ffe3b0', 'center');
     TREASURES.forEach((k,i) => { const X = CARD.x+i*CARD.step, on = open(k); box(X,CARD.y,CARD.w,CARD.h,20,on ? '#0c4256' : '#062a38',hover === 't'+i ? '#ffd48a' : on ? '#e8a33d' : '#235263',hover === 't'+i ? 4 : 2);
       text(k.name, X+22, CARD.y+44, '600 27px', on ? '#f2fbff' : '#8fc3d1');
@@ -77,15 +101,25 @@ export function buildBook(state, { use, hidden }) {
     c.setAttribute('aria-label', `Creature book. ${state.met.length} of ${CREATURES.length} met: ${CREATURES.filter(k => met(k.id)).map(k => k.name).join(', ') || 'none yet'}. Treasures: ${TREASURES.map(k => `${k.name}, ${open(k) ? 'unlocked' : `needs ${k.pearls} pearls`}`).join('; ')}.`);
     tex.needsUpdate = true;
   }
+  function finds() {                                 // a page of things found in one place
+    const n = page.items.filter(k => k.got(state)).length, k = hover?.[0] === 'i' ? page.items[+hover.slice(1)] : null;
+    page.items.forEach((k,i) => { const X = TILE.x+(i%3)*TILE.dx, Y = TILE.y+(i/3|0)*TILE.dy, on = k.got(state), some = !on && k.some?.(state); box(X,Y,TILE.w,TILE.h,24,on ? '#0c4256' : '#062a38',hover === 'i'+i ? '#ffd48a' : on ? '#e8a33d' : null,hover === 'i'+i ? 5 : 2);
+      if (page.art) { if (!on) x.globalAlpha = .75; x.drawImage(on ? page.art : page.shade,(i%3)*400,(i/3|0)*300,400,300,X+16,Y+16,328,246); x.globalAlpha = 1; }
+      if (on && k.flip) { const lit = k.flip(state); text(k.name,X+24,Y+312,'500 30px','#f2fbff','left',220); box(X+TILE.w-112,Y+278,90,48,24,lit ? '#ffd48a' : '#0b3a4b',lit ? null : '#a9dbe6'); text(lit ? 'On' : 'Off',X+TILE.w-67,Y+311,'600 25px',lit ? '#2a1a00' : '#f2fbff','center'); }
+      else text(on ? k.name : some || '?',X+TILE.w/2,Y+312,on ? '500 31px' : '600 32px',on ? '#f2fbff' : '#8fc3d1','center',TILE.w-30); });
+    text(k ? k.got(state) ? k.line : `Not found yet. ${k.hint}.` : n === page.items.length ? page.done : page.help,W/2,898,'400 30px','#ffe3b0','center',W-90);
+    c.setAttribute('aria-label',`${page.title}. ${n} of ${page.items.length} found: ${page.items.filter(k => k.got(state)).map(k => k.name).join(', ') || 'none yet'}.`); }
+  // the book opens at this page next time: where the newest find is, or the creatures (nothing given)
+  function turnTo(id) { page = open_().find(p => p.id === id) ?? null; hover = null; }
   // later: in VR a repaint costs a frame, so wait until the pointer has rested a moment (settle)
   function point(px, py, later) { const h = px === null ? null : at(px,py); if (h !== hover) { hover = h; note = ''; if (later) due = .18; else draw(); } return h; }
   const settle = dt => { if (due > 0 && (due -= dt) <= 0) draw(); };
   function press(what) {                             // returns 'close' when the page should be put away
-    if (what === 'close') return what; if (what === 'carry') { use(what); draw(); return what; } const i = what ? +what.slice(1) : 0;
+    if (what === 'close') return what; if (what?.[0] === 'b') { page = [null,...open_()][+what[1]] ?? null; note = ''; draw(); return what; } if (what?.[0] === 'i') { const k = page?.items[+what.slice(1)]; if (k?.flip && k.got(state)) use(k.id); draw(); return what; } const i = what ? +what.slice(1) : 0;
     if (what?.[0] === 'k' && open(TREASURES[0]) && (TORCHES[i] || all())) use('torch',i);
     else if (what?.[0] === 't' && i && open(TREASURES[i])) use(TREASURES[i].id); draw(); return what;
   }
-  return { mesh, dot, canvas: c, draw, point, settle, press, W, H, size: [1.1,.88], open, all, get hover() { return hover; } };
+  return { mesh, dot, canvas: c, draw, turnTo, get page() { return page?.id ?? 'creatures'; }, point, settle, press, W, H, size: [1.1,.88], open, all, get hover() { return hover; } };
 }
 
 // Watches for meetings: an animal counts once it has been well inside your view, close by and with nothing in between, for a second.
