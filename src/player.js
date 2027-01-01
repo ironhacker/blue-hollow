@@ -1,6 +1,5 @@
 import * as THREE from 'three';
 import { ROUTE, GRID, CAVES, SECRET, openAir } from './world.js';
-import { Strokes, TRIAL } from './strokes.js';
 
 const V = () => new THREE.Vector3(), UP = new THREE.Vector3(0,1,0), dz = v => Math.abs(v) < .15 ? 0 : v;
 // The water slide: a current that only runs inside its own tunnel, easing in at the top and out at the end.
@@ -15,7 +14,7 @@ function slideFlow(head, out) {
 export class Player {
   constructor(renderer, scene, camera, sdf) {
     Object.assign(this, { renderer, camera, sdf, vel: V(), flow: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, stick: { x: 0, y: 0 }, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, settle: 0, turnMax: 1.22, ashore: false, land: null, aim: null, hop: null, blink: 0, stood: 0, snap: localStorage.getItem('turn') === 'snap' });
-    this.strokes = TRIAL ? new Strokes() : null;      // swimming with bare hands, on trial
+    this.strokes = 0;                                 // pulls through the water with the grip held, this visit
     this.rig = new THREE.Group(); this.rig.add(camera); scene.add(this.rig); camera.rotation.order = this.rig.rotation.order = 'YXZ';   // so rotation.y is the whole turn, not just up to 90 degrees either way
    
     this.curve = new THREE.CatmullRomCurve3(ROUTE.map(p => new THREE.Vector3(p[0],p[1],p[2])), true, 'centripetal'); this.curve.arcLengthDivisions = 600; this.len = this.curve.getLength(); this.u = 0;
@@ -64,19 +63,20 @@ export class Player {
       } else if (left) { const p = !!gp?.buttons[4]?.pressed; if (p && !this.buttons.palm) this.on.menu?.('a palm pinch'); this.buttons.palm = p; }   // the palm-up pinch, which the Quest browser reports as the hand's menu button
       if (dry) { if (h.select && !h.reading && !h.held) aiming = h; if (!h.select) { if (this.aim?.by === h && this.aim.ok && !this.hop) this.hop = { to: this.aim.to, t: 0 }; h.held = false; } } else h.held = h.select;      // one already pressed on the way out of the water doesn't count
       if (h.select && !h.reading && !dry) want.add(V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(2.9));      // glide where you point
-      if (h.squeeze && !dry) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true; }   // swim stroke
+      if (h.squeeze && !dry) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true;      // swim stroke
+        const s = h.vel.length(); if (s < .25) h.pulled = 0; else { const was = h.pulled ?? 0; h.pulled = was+s*dt; if (was < .08 && h.pulled >= .08) { this.strokes++; gp?.hapticActuators?.[0]?.pulse?.(Math.min(.45,.12+s*.15),70); } } }      // a small buzz as the hand catches the water, stronger for a quick pull
+      else h.pulled = 0;
     } else { h.world.set(0,-999,0); h.speed = 0; }
     else { const k = this.keys, a = (p,n) => (k[p]?1:0)-(k[n]?1:0), s = k.ShiftLeft ? 5.5 : 2.8; if (this.active) { want.addScaledVector(fwd,(a('KeyW','KeyS')||a('ArrowUp','ArrowDown'))*s).addScaledVector(right,(a('KeyD','KeyA')||a('ArrowRight','ArrowLeft'))*s); want.y += a('Space','KeyC')*s*.7 || a('KeyE','KeyQ')*s*.7; want.addScaledVector(fwd,-this.stick.y*2.8).addScaledVector(right,this.stick.x*2); walk[0] += (a('KeyW','KeyS')||a('ArrowUp','ArrowDown'))*(s > 3 ? 1.8 : 1)-this.stick.y; walk[1] += a('KeyD','KeyA')||a('ArrowRight','ArrowLeft')||this.stick.x; } }      // the stick: the thumb pad on a phone (src/touch.js)
     this.aim = aiming && { ...this.aimAt(aiming), by: aiming };
     if (dry) { want.set(0,0,0); const l = Math.hypot(fwd.x,fwd.z), f = l > .15 ? [fwd.x/l,fwd.z/l] : [-Math.sin(rig.rotation.y+cam.rotation.y),-Math.cos(rig.rotation.y+cam.rotation.y)], m = Math.max(1,Math.hypot(...walk)/1.8); want.set((f[0]*walk[0]-f[1]*walk[1])*1.5/m,0,(f[1]*walk[0]+f[0]*walk[1])*1.5/m); }
-    if (!dry && xr && this.strokes?.update(dt,this.hands,cam,rig,fwd,this.vel,this.drift)) input = true;
     if (want.lengthSq() > .02 || input) { if (this.drift) { this.drift = this.ride = false; this.on.driftEnd?.(); } }
     if (this.drift) { const tgt = this.curve.getPointAt(this.u), gap = tgt.distanceTo(this.head); if (gap < (this.ride ? 3.5 : 2.5) || this.vel.lengthSq() < .06) this.u = (this.u + dt*(this.ride ? 2.2 : 1.25)/this.len) % 1; want.subVectors(this.curve.getPointAt((this.u+(this.ride ? 3 : 2.2)/this.len)%1), this.head).clampLength(0,this.ride ? 2.3 : 1.35);      // held up against a crystal on the way back to the route: the goal moves on, which leads round it
       if (!xr && !this.looking) { const a = this.curve.getPointAt((this.u+7/this.len)%1).sub(this.head), y = Math.atan2(-a.x,-a.z)+.22*Math.sin(t*.13), p = Math.atan2(a.y,Math.hypot(a.x,a.z))*.6+.10*Math.sin(t*.17)+.03; let d = y-this.yaw; d = Math.atan2(Math.sin(d),Math.cos(d)); this.yaw += d*Math.min(1,dt*.7); this.pitch += (p-this.pitch)*Math.min(1,dt*.7); } }
     // steer like a small sub: the turn eases in, holds, and settles (top speed set per headset)
     this.turnRate += (steer*this.turnMax-this.turnRate)*Math.min(1,dt*(steer ? 4 : 6)); if (Math.abs(this.turnRate) < .002) this.turnRate = 0; if (xr) turn += this.turnRate*dt;
     if (turn) { rig.rotateOnWorldAxis(UP,turn); rig.position.copy(this.head).sub(cam.position.clone().applyQuaternion(rig.quaternion)); }
-    if (dry) this.vel.lerp(want,Math.min(1,dt*7)).setY(0); else this.vel.lerp(want, want.lengthSq() > .02 ? Math.min(1,dt*2.2) : Math.min(1,dt*(this.strokes?.gliding ? .5 : .75))); this.vel.clampLength(0,6);
+    if (dry) this.vel.lerp(want,Math.min(1,dt*7)).setY(0); else this.vel.lerp(want, want.lengthSq() > .02 ? Math.min(1,dt*2.2) : Math.min(1,dt*.75)); this.vel.clampLength(0,6);
     this.head.addScaledVector(this.vel,dt);
     if (CAVES) { this.flow.lerp(slideFlow(this.head,V()),Math.min(1,dt*2.5)); this.head.addScaledVector(this.flow,dt); }
     // rock, surface and the edge of the open sea

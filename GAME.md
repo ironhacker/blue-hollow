@@ -127,7 +127,6 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/world.js` | Places, route, openings, colours |
 | `src/main.js` | Start-up, detail levels, game loop |
 | `src/player.js` | Swimming, turning, hands |
-| `src/strokes.js` | Swimming with bare hands, on trial |
 | `src/solid.js` | What stops the diver besides rock: crystals and the temple's stones |
 | `src/scenery.js` | Plants, coral, crabs, crystals, temple |
 | `src/fauna.js`, `src/models.js`, `src/mermaids.js`, `src/faces.js` | Animals, how models are loaded and moved, mermaids, and the one whose face moves |
@@ -151,7 +150,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 **Publishing checklist**
 
 1. If the layout or planting changed: `npm run bake`, and the two caves files as well (see [docs/HIDDEN-CAVES.md](docs/HIDDEN-CAVES.md)), or the caves version falls behind, and then `node tools/dev/models/pool-lid.mjs` for the secret pool's floor. After every bake, also run `tools/dev/models/far-shapes.mjs`: it lightens the rock in the two Quest 2 cave files. Then `tools/dev/see-lite.cjs` (about eight minutes): it works out what can be seen from every 4 m of water, so Quest 2 skips what the rock hides (the caves version still uses the coarser table from the bake). Run it after any change to where scenery, fish or rock is, or how it is split into blocks; until then the game warns in the console and uses the coarser table from the bake. `LOOK=1 node tools/bake.mjs` lists floating rocks and stops there.
-2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `seen` (the book adds only what was in view), `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `visits` and `visits 160 react` (is a mermaid's visit seen by divers swimming freely), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu, going to every place, and the running notes), `reset` (starting over never touches what was bought), `detail` (detail drops and comes back), `preview` and `live-site` (selling the game), `touch` (phones), `hands` (the trial of swimming with bare hands), `tree`, `tree lite` and `tree-vr` (the great tree: coming ashore, walking, stepping, the flowers, and back in). For the hidden caves: `pool`, `pool lite`, `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`. After any change to crystals, the temple or swimming: `solid` and `solid lite` (what is drawn is what stops you, nowhere is cut off, nobody gets stuck).
+2. Run the checks in `tools/dev/` against a local server on port 8080: `play`, `play-lite`, `controls`, `surface`, `visibility`, `mermaid-route`, `shark-route`, `pearls`, `book`, `book-vr`, `seen` (the book adds only what was in view), `plaques` and `plaques note` (messages face you), `animals` and `animals lite` (nothing swims through rock or temple), `companions` (the same for mermaids and the dolphin friend), `visits` and `visits 160 react` (is a mermaid's visit seen by divers swimming freely), `headsets.cjs "Quest 2"` and `"Quest 3"`, `app` (the store app: opens into VR, pauses behind the Meta menu), `menu` (the in-game menu, going to every place, and the running notes), `reset` (starting over never touches what was bought), `detail` (detail drops and comes back), `preview` and `live-site` (selling the game), `touch` (phones), `arms` (arm strokes with the controllers), `tree`, `tree lite` and `tree-vr` (the great tree: coming ashore, walking, stepping, the flowers, and back in). For the hidden caves: `pool`, `pool lite`, `caves`, `caves lite`, `caves-view`, `ship`, `ship lite`. After any change to crystals, the temple or swimming: `solid` and `solid lite` (what is drawn is what stops you, nowhere is cut off, nobody gets stuck).
    The headset ones need the emulator: run them from a folder where `npm/` has had `npm i iwer`.
 3. Compare the drawing load with the live game: `load-vs-live`. `load-route` and `load-reef` compare in more detail against an older copy served on port 8125.
    `close-coral` photographs an anemone, a sea fan and a table coral close up.
@@ -183,7 +182,6 @@ Add these to the web address. On the test site nobody has to type them: "New thi
 | `?crabs=classic`, `?crabs=sculpted` | Only the original crabs, or only the new ones. Normally every pool has both. `CRABS` in `src/scenery.js` settles it for everyone |
 | `?coral=classic` | The earlier, simpler coral shapes, in the new gardens |
 | `?lite` | The Quest 2 version, which phones also get |
-| `?hands` | Trial, only on the test site: swimming with bare hands. See below |
 | `?full` | The full version on a phone, with VR in a cardboard holder where the phone offers it |
 | `?app` | Acts as the Quest store app, for testing. In a headset's browser, press "Preview the app" first, because VR there needs a press |
 | `?preview` | On the test site or a local copy: the free preview's gate and signs, to test selling. foxhollow.games always has them. See below |
@@ -195,17 +193,11 @@ Add these to the web address. On the test site nobody has to type them: "New thi
 | `?try` | On a local copy: the test site's list of new things |
 | `?q=0` to `?q=4` | Fixed starting detail, finest to lightest |
 
-**Swimming with bare hands (trial at `?hands`, Dec 31, 2026; the owner has not tried it yet)**
+**Swimming with your arms**
 
-Put the controllers down, open your hands and push the water behind you. The controllers and pinch to glide stay as they are; there are no feet, because the Quest doesn't track them.
+The way the owner likes best (Dec 31, 2026: "really good"): with the controllers, hold the grip and pull the water past you, any way you like; you go the other way. The trigger still glides where you point, and moving that hand steers. Both keep their feel: don't change `src/player.js` there without asking. Each pull gives a small buzz, and a diver who hasn't tried it is told once a visit, on two visits at most. Known games do the same: Freediver holds the triggers and swings the arms.
 
-- An open palm works like a paddle (`src/strokes.js`). Edge-on, as a fist or while pinching it slips through, so reaching, waving, holding still and turning round do nothing. One hand alone only swims ahead. Palms pushed ahead slow you down and never send you backwards. A push takes a few centimetres to take hold, builds softly, and stops at 2.6 m/s.
-- Only strokes ahead with both hands end the drift or the manta ride. Nothing swims behind the menu or the book, or with the hands above the water.
-- When the cameras lose a hand, its stroke ends and you glide on. While you swim this way the torch looks where you look, instead of swinging with the arm.
-- To compare: the menu's **Arm strokes** row goes through *Hands steer* (away from the push, helped towards where you look), *Eyes steer* (always where you look) and *Off*. In the trial it takes the place of the turning style.
-- Set aside: a fist to grab the water (tiring, and the cameras lose closed fingers), and strokes with controllers without the grip (aiming and reaching would swim, and the grip already works).
-- Bare hands can't turn you: turn your body. Decide after the trial whether seated players need a way.
-- The running notes count the strokes. Check it with `tools/dev/hands.cjs`.
+Strokes with bare hands were tried at `?hands` and set aside the same day: they did not feel natural, and a real stroke takes the hands out of the cameras' view. Meta's own guidance counts smooth movement as hard for bare hands. They may be explored again; the last version in the game is commit `8d8c96b` (`src/strokes.js`, `tools/dev/hands.cjs`). Bare hands still pinch to glide.
 
 **Selling the game: a paid game with a free preview**
 
@@ -267,7 +259,9 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 | Date | Change |
 |---|---|
 | Dec 31, 2026 | The great tree (test site only): the Cathedral's larger opening leads up to a clearing where you can walk, and touching the hanging roots opens lantern flowers. Checked in simulation, not yet in a headset |
-| Dec 31, 2026 | The menu inside the game: torch and drift switches, go to a place you have visited, and in the free preview "Get the full game". Sound, turning and reset are under Settings. The wrist display names no buttons to bare hands. NOT released |
+| Dec 31, 2026 | Arm strokes with the controllers are the main way to swim by hand: a small buzz for each pull, and a one-line how-to. The bare-hand trial is set aside |
+| Dec 31, 2026 | Released as version iavi: the new menu inside the game, and nothing else. The release before it was i97v |
+| Dec 31, 2026 | The menu inside the game: torch and drift switches, go to a place you have visited, and in the free preview "Get the full game". Sound, turning and reset are under Settings. The wrist display names no buttons to bare hands. |
 | Dec 31, 2026 | Hidden caves, Quest 2: a finer table of what can be seen from where (`caves-lite-see.dat`), so about a quarter less is drawn than with the coarse one. Measured in simulation |
 | Dec 31, 2026 | Hidden caves (test site only, now always there): five golden pearls light the captain's lantern, which can then be carried and shines all round; the octopus changes colour when touched and has a place in the book; fish and jellyfish around the ship; the grotto's water glows where a hand stirs it |
 | Dec 31, 2026 | A player saw no mermaid in 23 minutes: they came on time, but under the diver along a fixed road, and were easily missed. Now each crosses in front of you, comes again soon if you never really saw her, and her siren song is a little louder. The timing is unchanged |

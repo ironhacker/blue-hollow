@@ -5,7 +5,6 @@ const ITEMS = [
   { query: 'tree', name: 'Climb out to the great tree', how: 'You start just below it. Swim up, walk ashore, and touch the hanging roots' },
   { query: 'caves=pool', name: 'Find the hidden caves', how: 'You start among the tide pools. One is not like the others: look closely, then lay a hand on its floor' },
   { query: 'caves=ship', name: 'Straight to the pirate ship', how: 'You start in her cavern. Swim around her, and inside' },
-  { query: 'hands', name: 'Swim with bare hands', how: 'Put both controllers down, open your hands and push the water with your palms' },
   { query: 'newmermaid', name: 'Call a mermaid', how: 'Press the right stick in to call one. On a computer, press N' },
   { query: 'preview', name: 'Test the buying', how: 'The game as a new visitor finds it, with the free preview. No real money' },
 ];
