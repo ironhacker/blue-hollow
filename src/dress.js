@@ -11,9 +11,10 @@ const strand = (n = 44) => Array.from({ length: n },(_,i) => { const a = (i+.5)/
 // state: keeps (what is owned), necklace and star (worn). pieces: { brush, star, pearls } from the grotto. on: took(hand), away()
 export function buildDress({ player, state, pieces, on }) {
   const group = new THREE.Group(), brush = new THREE.Group(), inner = pieces.brush(), neck = pieces.pearls(strand()), star = pieces.star(), body = new THREE.Group(), q = new THREE.Quaternion(), m = new THREE.Matrix4(), at = V(), right = V(), x = V(), y = V(), z = V();
-  inner.position.copy(BRUSH).multiplyScalar(SIZE); inner.scale.setScalar(SIZE); brush.add(inner); body.add(neck,star); group.add(brush,body); star.scale.setScalar(.34); star.position.set(-.118,-.20,-.085); star.rotation.set(-.55,Math.PI+.25,.2,'YXZ');
+  inner.position.copy(BRUSH).multiplyScalar(SIZE); inner.scale.setScalar(SIZE); inner.updateMatrix(); brush.add(inner); body.add(neck,star); group.add(brush,body); star.scale.setScalar(.34); star.position.set(-.118,-.20,-.085); star.rotation.set(-.55,Math.PI+.25,.2,'YXZ');
   let hand = null, holding = false, yaw = 0, rig = 0, fresh = true; const owns = id => state.keeps.includes(id), held = [false,false];
-  return { group, brush, body, neck, star, get hand() { return hand; }, get holding() { return holding; }, get yaw() { return yaw; },
+  const tip = V(.26*SIZE,-.03,0);      // the middle of its bristles
+  return { group, brush, body, neck, star, bristles: to => to.copy(tip).applyQuaternion(brush.quaternion).add(brush.position), get hand() { return hand; }, get holding() { return holding; }, get yaw() { return yaw; },
     hold(h) { holding = true; hand = h ?? player.source.right ?? player.source.left ?? null; on.took(hand); },
     putAway() { if (!holding) return; holding = false; hand = null; on.away(); },
     reset() { holding = false; hand = null; fresh = true; },
