@@ -48,6 +48,12 @@ if (CAVES) ZONES.push(
     c: [-9,-1,70], r: [11,8,11], floor: -5.4, fog: [.075,.026,.020], chord: [146.8,220,293.7,370], exposure: 1.15, haze: .5, fill: [.002,.008,.015] },
   { name: 'The Lost Ship', line: 'She came to rest here, and left a light on', carve: false,
     c: [-8,-33,68], r: [15,14,20], floor: -44.5, fog: [.070,.026,.021], chord: [103.8,155.6,207.7,261.6], exposure: 1.7, haze: .8, fill: [.012,.040,.062] });
+// The Shell Grotto, the mermaids' own room (src/grotto.js): made when the game loads, nothing of it is in the baked cave files. Its passage leaves the one between the Sunwell and Ocean's Edge, past the free preview's gate.
+export const GROTTO = !!globalThis.location && !globalThis.LIVE;
+export const SHELL = { c: [-9,-19,37], r: [6.6,5,6.6], floor: -22.4, tube: [[13.4,-23.6,39.2,1.9],[8.6,-23.4,43.2,1.9],[3.0,-22.2,43.4,1.9],[-1.2,-20.8,39.6,2.0],[-5,-20,37.4,2.6]] };
+const HIDDEN = CAVES ? 2 : 0;                         // how many of the places are hidden caves; the grotto comes after them
+if (GROTTO) ZONES.push({ name: 'The Shell Grotto', line: 'Hush. They think nobody is watching', carve: false, id: 9,      // id: its number in saved games, the same with or without the hidden caves
+  c: [-9,-19,37], r: [8,7,8], floor: -22.4, fog: [.050,.030,.024], chord: [146.8,220,293.7,370], exposure: 1.4, haze: .25, fill: [.045,.034,.055] });
 const seg = (p, a, b) => { const d = [0,1,2].map(i => b[i]-a[i]), t = Math.max(0, Math.min(1, ((p[0]-a[0])*d[0]+(p[1]-a[1])*d[1]+(p[2]-a[2])*d[2])/(d[0]*d[0]+d[1]*d[1]+d[2]*d[2]))); return a[3]+(b[3]-a[3])*t - Math.hypot(p[0]-a[0]-d[0]*t, p[1]-a[1]-d[1]*t, p[2]-a[2]-d[2]*t); };
 const oval = (p, o) => { const q = p.map((v,i) => (v-o.c[i])/o.r[i]), k = Math.hypot(...q); return k < .001 ? Math.min(...o.r) : k*(1-k)/Math.hypot(...q.map((v,i) => v/o.r[i])); };
 export const inSecretBox = (x, z) => CAVES && x < 9 && z > 46 && z < 97;   // rock overhead: here the waterline is no way out to the sky
@@ -58,6 +64,9 @@ export function secretness(p) {
   const d = Math.max(oval(p,SECRET.grotto), oval(p,SECRET.cavern), tubeDepth(p,SECRET.squeeze), tubeDepth(p,SECRET.drop), tubeDepth(p,SECRET.slide)), k = Math.max(0,Math.min(1,(d+3.5)/3)), e = Math.max(0,Math.min(1,(15-p[0])/6));
   return k*k*(3-2*k)*e*e*(3-2*e);
 }
+
+// How much a point belongs to the Shell Grotto, 0 to 1: it grows along the passage.
+export const shellness = p => { if (!GROTTO || p[0] > 11 || p[0] < -18 || p[2] < 28 || p[2] > 46 || p[1] > -11) return 0; const d = Math.max(oval(p,SHELL),tubeDepth(p,SHELL.tube)), k = Math.max(0,Math.min(1,(d+1.5)/1.5))*Math.max(0,Math.min(1,(10-p[0])/10)); return k*k*(3-2*k); };
 
 // The great tree above the Cathedral of Stone (src/tree.js): not in the released game until the owner says so.
 export const TREES = !!globalThis.location && !globalThis.LIVE;
@@ -92,9 +101,8 @@ export function surfacePoint(s) {                   // where a shaft crosses y =
   return [s.at[0] + SUN[0] * t, 0, s.at[2] + SUN[2] * t];
 }
 export function zoneWeights(p, plain) {              // plain: as if the hidden caves were not there
-  const s = plain ? 0 : secretness(p), n = 7, open = weigh(p, ZONES.slice(0,n)); if (!CAVES) return open;
-  if (!s) return [...open, ...ZONES.slice(n).map(() => 0)];
-  return [...open.map(v => v*(1-s)), ...weigh(p, ZONES.slice(n)).map(v => v*s)];
+  const s = plain ? 0 : secretness(p), g = plain ? 0 : shellness(p), n = 7, open = weigh(p, ZONES.slice(0,n)); if (!CAVES && !GROTTO) return open;
+  const all = [...open.map(v => v*(1-s)), ...(s ? weigh(p, ZONES.slice(n,n+HIDDEN)).map(v => v*s) : Array(HIDDEN).fill(0))]; return GROTTO ? [...all.map(v => v*(1-g)),g] : all;
 }
 function weigh(p, zones) {
   let sum = 0;

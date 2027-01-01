@@ -10,7 +10,7 @@ const HANDS = [['Pinch','Glide where you point'],['Swipe thumb','Turn'],['Tap th
 // state(): { met, of, sound, snap, torch, drift, places, found, pearls, best, owns, buy, code, hands }; use(id) is called for a pressed row, with 'go0', 'go1'... for a place, with 'hunt' to hide the pearls again, and with 'fresh' to start completely over.
 // places: [{ i, name, seen }], or none while only the first place is open: then the row returns to the start. most: the longest that list can be. seven: leave room for a seventh row, last so that the others never move: the full game for whoever hasn't got it, or the buyer's own code (website only)
 export function buildMenu({ state, use, seven, most }) {
-  const ROW = { x: 48, y: 138, w: W-96, h: seven ? 90 : 104, step: seven ? 104 : 122 }, SPOT = { ...ROW, y: 124, h: most > 7 ? 64 : 80, step: most > 7 ? 72 : 92 };
+  const ROW = { x: 48, y: 138, w: W-96, h: seven ? 90 : 104, step: seven ? 104 : 122 }, SPOT = { ...ROW, y: 124, h: most > 9 ? 58 : most > 7 ? 64 : 80, step: most > 9 ? 66 : most > 7 ? 72 : 92 };
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const size = [.80,.80*H/W], mesh = new THREE.Mesh(new THREE.PlaneGeometry(...size), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); mesh.renderOrder = 60; mesh.visible = false;
   const dot = new THREE.Mesh(new THREE.CircleGeometry(.009,20), new THREE.MeshBasicMaterial({ color: 0xffd48a, depthTest: false, depthWrite: false, transparent: true })); dot.renderOrder = 61; mesh.add(dot);
@@ -49,7 +49,7 @@ export function buildMenu({ state, use, seven, most }) {
     else { const g = grid(), small = page === 'places' ? 4 : 0; rows().forEach(([,name,value,off],i) => { const y = g.y+i*g.step; box(g.x,y,g.w,g.h,26,off ? '#062a38' : '#0c4256'); text(name,g.x+36,y+g.h/2+15,`600 ${42-small}px system-ui, sans-serif`,off ? DIM : INK); text(value,g.x+g.w-36,y+g.h/2+15,`400 ${40-small*2}px system-ui, sans-serif`,off ? DIM : PEARL,'right'); }); }
     tex.needsUpdate = true;
   }
-  return { mesh, dot, W, H, size, draw, open(to = 'main') { page = to; hover = null; light(); draw(); },
+  return { mesh, dot, W, H, size, spot: i => SPOT.y+i*SPOT.step+SPOT.h/2, draw, open(to = 'main') { page = to; hover = null; light(); draw(); },
     point(px, py) { const h = px === null ? null : at(px,py); if (h !== hover) { hover = h; light(); } return h; },
     press(what) { if (what === 'ok') return 'close'; if (what === 'hunt' || what === 'fresh') { use(what); return 'close'; } const to = what === 'back' ? BACK[page] : what === 'keep' ? 'reset' : ['help','code','settings','places','reset','over'].includes(what) && what; if (to) { page = to; hover = null; light(); } else if (!what || what === 'close') return what; else use(what); draw(); return what; } };
 }
