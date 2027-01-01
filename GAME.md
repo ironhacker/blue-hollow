@@ -146,6 +146,7 @@ Tips: paint anything that should come in many colours in one strong orange with 
 | `src/grotto.js` | The Shell Grotto, the mermaids' room: rock, light, furniture, mirror, and what the four do |
 | `src/pose.js` | Mermaids who sit: spine, arms, closed hand, and combing |
 | `src/tree.js` | The great tree above the Cathedral: the clearing, walking ground, plants, and the lantern flowers |
+| `src/chest.js` | The lost ship's treasure chest and its golden key, made from code |
 | `src/caves.js` | What stands in the hidden caves: the lost ship and its octopus, the golden pearls, and the lantern you can carry |
 | `src/app.js`, `assets/manifest.json` | The Quest store app: opening straight into VR, its name and icons |
 | `src/lobby.js` | The begin menu shown in the app while the game loads. Its title letters (Cormorant Garamond, Open Font License) are inside the file |
@@ -286,6 +287,7 @@ Everything below can start in a fresh session. None of it needs Tripo credits.
 | Dec 31, 2026 | Arm strokes with the controllers are the main way to swim by hand: a small buzz for each pull, and a one-line how-to. The bare-hand trial is set aside |
 | Dec 31, 2026 | Released as version iavi: the new menu inside the game, and nothing else. The release before it was i97v |
 | Dec 31, 2026 | The menu inside the game: torch and drift switches, go to a place you have visited, and in the free preview "Get the full game". Sound, turning and reset are under Settings. The wrist display names no buttons to bare hands. |
+| Jan 1, 2027 | Hidden caves (test site only): the lost ship's three lamps have gone out, and the captain's lantern lights them again; with all three the ship wakes, and her glow leads to a golden key, which opens a treasure chest beside her |
 | Dec 31, 2026 | Hidden caves, Quest 2: a finer table of what can be seen from where (`caves-lite-see.dat`), so about a quarter less is drawn than with the coarse one. Measured in simulation |
 | Dec 31, 2026 | Hidden caves (test site only, now always there): five golden pearls light the captain's lantern, which can then be carried and shines all round; the octopus changes colour when touched and has a place in the book; fish and jellyfish around the ship; the grotto's water glows where a hand stirs it |
 | Dec 31, 2026 | A player saw no mermaid in 23 minutes: they came on time, but under the diver along a fixed road, and were easily missed. Now each crosses in front of you, comes again soon if you never really saw her, and her siren song is a little louder. The timing is unchanged |
