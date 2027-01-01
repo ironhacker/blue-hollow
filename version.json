@@ -1,5 +1,5 @@
 {
- "news": "The mermaids' room: the Shell Grotto",
+ "news": "Updated Dec 31, 2026: a tip that hands work best standing up, and the mermaids' own room, the Shell Grotto",
  "files": {
   "src/app.js": "c84d4dcc99",
   "src/audio.js": "1051a37201",
@@ -14,7 +14,7 @@
   "src/grotto.js": "1ecea6aa2c",
   "src/lobby.js": "13bd03b541",
   "src/log.js": "a3823ca6c6",
-  "src/main.js": "7a711978b3",
+  "src/main.js": "f27a05059b",
   "src/menu.js": "68fba7ca06",
   "src/mermaids.js": "df9b56ba7e",
   "src/meta.js": "402409d4a4",
