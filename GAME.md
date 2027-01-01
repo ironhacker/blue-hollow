@@ -210,12 +210,13 @@ Add these to the web address. On the test site nobody has to type them: "New thi
 The way the owner likes best (Dec 31, 2026: "really good"): with the controllers, hold the grip and pull the water past you, any way you like; you go the other way. The trigger still glides where you point, and moving that hand steers. Both keep their feel: don't change `src/player.js` there without asking. Each pull gives a small buzz, and a diver who hasn't tried it is told once a visit, on two visits at most. Known games do the same: Freediver holds the triggers and swings the arms.
 
 Strokes with bare hands were tried at `?hands` and set aside the same day: they did not feel natural, and a real stroke takes the hands out of the cameras' view. Meta's own guidance counts smooth movement as hard for bare hands. They may be explored again; the last version in the game is commit `8d8c96b` (`src/strokes.js`, `tools/dev/hands.cjs`). 
-**Playing with just your hands** (Dec 31, 2026, the owner's choice; not yet tried in a headset)
+**Playing with just your hands** (Dec 31, 2026, the owner's choice; tried in a headset the same evening: "works very well standing")
 
 Only gestures Quest players know, by [Meta's guide](https://developers.meta.com/horizon/design/design-microgestures/): pinch glides where you point, a thumb swipe along the index finger turns 30 degrees, a thumb tap there starts and stops the drift, and a pinch with the left palm facing you opens the menu. Either hand does it. The Controls page shows these when bare hands are in use, and a tip comes on two visits at most.
 
 - The browser reports them as buttons of the hand: 4 palm pinch, 5 swipe left, 6 swipe right, 9 tap (from Meta's own WebXR emulator). If nothing happens in a headset, look at the running notes: "bare hand (N buttons) seen" and "thumb gesture".
 - Ignored while pinching and for a third of a second after. A tap does nothing behind a page or a sign. Check with `tools/dev/thumbs.cjs`.
+- Seated it was hard at first: you turn with your body when standing, and a wall ahead left no way back. Pinching while pointing at yourself does not glide backwards on a Quest. The likely reason, not confirmed: the headset's pointing ray for a hand always aims roughly ahead of you, and a pinch with the palm facing you is kept for the headset's own menus ([Meta's page](https://developers.meta.com/horizon/documentation/web/webxr-hands/)).
 
 **Selling the game: a paid game with a free preview**
 
