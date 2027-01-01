@@ -20,13 +20,15 @@ export function buildTrail() {
 
 export function buildDolphinFriend(sdf, lite) {
   // It lives in the open sea: it comes in to meet you at Ocean's Edge and the Tide Garden, and heads back out when you go into the caves.
+  // spot: while you are in a side room too small for it (the Shell Grotto), it swims its rounds there, outside, and comes to you again when you are out.
   const SIZE = .6, SEA = new THREE.Vector3(33,-14,125); let mesh = null; const group = new THREE.Group(), vel = V(), want = V(), g = V(), q = V(); let a = 0, there = false, petted = 0, leaving = 0; group.visible = false;
-  return { group, get mesh() { return mesh; }, update(dt, on, head, hands, felt) {
+  return { group, get mesh() { return mesh; }, by: p => there && mesh.position.distanceTo(p) < 16, update(dt, on, diver, hands, felt, spot) {
+    const head = spot && on ? spot : diver;
     if (!on) { if (!there) return; leaving += dt; const p = mesh.position; if (leaving > 7 || p.distanceTo(head) > 30) { group.visible = there = false; return; } g.subVectors(SEA,p).setLength(4.5); vel.lerp(g,Math.min(1,dt*1.5)); p.addScaledVector(vel,dt); sdf.push(p,.8); p.y = Math.min(p.y,-.7); mesh.scale.setScalar(SIZE*Math.min(1,Math.max(.001,7-leaving))); face(mesh, g.copy(vel).normalize(), dt); return; } if (!mesh) { mesh = animal('dolphin', { unit: 1.4603, size: 2.9, flap: [.2,3.2,.62], alb: .6, shine: .22, lite }); group.add(mesh); }
     leaving = 0; mesh.scale.setScalar(SIZE); group.visible = true; const p = mesh.position; if (!there || p.distanceTo(head) > 34) { g.subVectors(SEA,head).normalize(); p.copy(head); for (let k = 0; k < 16; k++) { want.copy(p).add(g); if (want.y > -1) want.y = -1; if (sdf.at(want) < 1) break; p.copy(want); } p.y = Math.min(p.y,-1); sdf.push(p,.8); vel.set(0,0,.5); there = true; }
     a += dt*.42; want.set(head.x+Math.cos(a)*2.7, Math.min(-.75,head.y-.25+Math.sin(a*1.7)*.7), head.z+Math.sin(a)*2.7); sdf.push(want,.8); want.y = Math.min(want.y,-.7);      // loops round you, always moving
     g.subVectors(want,p).multiplyScalar(1.3).clampLength(0,5.5); vel.lerp(g,Math.min(1,dt*1.8)); p.addScaledVector(vel,dt); sdf.push(p,.55); p.y = Math.min(p.y,-.5);
-    q.subVectors(p,head); const near = q.length(); if (near < 1.35) p.addScaledVector(near > .01 ? q.divideScalar(near) : q.set(1,0,0), Math.min(1.35-near,dt*3));
+    q.subVectors(p,diver); const near = q.length(); if (near < 1.35) p.addScaledVector(near > .01 ? q.divideScalar(near) : q.set(1,0,0), Math.min(1.35-near,dt*3));
     if (vel.lengthSq() > .01) face(mesh, g.copy(vel).normalize(), dt);
     petted -= dt; hands.forEach((h,i) => { if (petted < 0 && h.distanceTo(p) < .6) { petted = 2.5; felt?.(i); } });
   } };

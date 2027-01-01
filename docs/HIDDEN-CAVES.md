@@ -6,10 +6,12 @@ Written Dec 27, 2026. Read [GAME.md](../GAME.md) first, then this. **Everything 
 
 - **Golden pearls**: five, listed in `GOLD` in `src/caves.js`: in the squeeze, across the grotto's water, half way down the drop, at the crow's nest, and behind the ship's stern. They do not count towards the 14 pearls of the game.
 - **The captain's lantern** grows brighter with each of them. With all five it can be picked up: it hangs from the right hand in place of the torch, swings, and lights all round (`uTorchWide` in `src/shaders.js`). It works everywhere in the game. The torch button puts it out; a switch at the top of the creature book puts it away.
+- **The ship's three lamps** (two on posts by the wheel, one before the mast) are out. People took one for a second lantern, so now they belong to the first: held to a lamp, the lantern lights it. With all three the ship wakes: a warm glow runs along her to the bow, and comes again now and then (`LAMPS` and `wakeUp` in `src/caves.js`, `SHIP` in `src/models.js`).
+- **The key** then shows itself before the figurehead, and hangs beside the lantern once taken. **The treasure chest** (`src/chest.js`) stands on the sand beside the ship, locked until the key is brought. Inside: coins, jewels, pearls and a crown, which ring when touched. It is all code, no Tripo credits. What the treasure gives the player is open.
 - **The octopus** changes colour from the head down when touched, five colours in turn. Its place in the book is at the top, not among the 18, and only shows once it was touched: so nothing gives the caves away, and nobody loses the rainbow torch.
 - **Around the ship**: silver fish, two small families of reef fish, and seven jellyfish. The grotto's water lights up where a hand stirs it.
 - **The slide's way out** at Ocean's Edge stays visible, with a stream of bubbles. Its current is stronger than a diver, so it is no way in.
-- Saved in `life` (`src/main.js`): `pool`, `gold`, `lantern`, `carry`, `octopus`. The released game keeps them if it finds them. *Start completely over* clears them.
+- Saved in `life` (`src/main.js`): `pool`, `gold`, `lantern`, `carry`, `lamps`, `key`, `chest`, `octopus`. The released game keeps them if it finds them. *Start completely over* clears them.
 - Checks: `pool`, `treasure`, `caves`, `caves-view`, `ship`, each also with `lite`, and `animals caves`.
 - Quest 2 has a finer table of what can be seen from where, `caves-lite-see.dat`. **After any change to the planting run `see-lite.cjs caves`** (about 15 minutes), or the game falls back to the coarse one.
 

@@ -23,12 +23,15 @@ export const BUMP = /* glsl */`vec3 bump(sampler2D m, vec3 N, vec3 w, vec2 uv, f
 
 // The whale, turtles and dolphins. flap: [fin reach, beats, body wave]; unit: metres per 1.0 of stored position.
 const FAR = ['manta','turtle','whale','whaleshark'], cache = {}; let phase = 0;
-export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, mapLite, fishlike, arms, glow }) {
-  const u = { uMap: { value: null }, uNor: { value: null }, uFlap: { value: new THREE.Vector3(...flap) }, uDim: { value: new THREE.Vector4(unit, size, phase++*1.7, alb) }, uShine: { value: shine }, uLamp: { value: glow || 0 }, ...(arms && { uBlush: { value: new THREE.Vector4(1,.4,.5,0) }, uWave: { value: 9 } }) };
-  const m = new THREE.Mesh(new THREE.BufferGeometry(), material({ side: THREE.DoubleSide, uniforms: u, defines: { ...(!lite && { BUMPY: 1 }), ...(fishlike && { FISHLIKE: 1 }), ...(arms && { ARMS: 1 }), ...(glow && { GLOWS: 1 }) },
+export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, mapLite, fishlike, arms, glow, ship }) {
+  const u = { uMap: { value: null }, uNor: { value: null }, uFlap: { value: new THREE.Vector3(...flap) }, uDim: { value: new THREE.Vector4(unit, size, phase++*1.7, alb) }, uShine: { value: shine }, uLamp: { value: glow || 0 }, ...(arms && { uBlush: { value: new THREE.Vector4(1,.4,.5,0) }, uWave: { value: 9 } }), ...ship };
+  const m = new THREE.Mesh(new THREE.BufferGeometry(), material({ side: THREE.DoubleSide, uniforms: u, defines: { ...(!lite && { BUMPY: 1 }), ...(fishlike && { FISHLIKE: 1 }), ...(arms && { ARMS: 1 }), ...(ship && { SHIP: 1 }), ...(glow && { GLOWS: 1 }) },
     vertex: /* glsl */`attribute vec4 aTag; uniform vec3 uFlap; uniform vec4 uDim; varying vec3 vW,vN;
       #ifdef ARMS
       varying vec3 modelTop;
+      #endif
+      #ifdef SHIP
+      uniform vec4 uLamps[3], uWake, uKeel; varying vec3 vLamp;      // her three lamps and how brightly each burns; the glow that runs along her: how far it is, how strong; the line it runs along
       #endif
       varying vec2 vUv; void main() { vec3 p = position*uDim.x, n = normal; vUv = uv;
       #ifdef ARMS
@@ -48,10 +51,18 @@ export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, ma
       p.y += w*sin(t - q*5.); n.z += bend*n.y;
       #endif
       #endif
-      vN = mat3(modelMatrix)*n; vec4 o = modelMatrix*vec4(p,1.); vW = o.xyz; gl_Position = projectionMatrix*viewMatrix*o; }`,
+      vN = mat3(modelMatrix)*n; vec4 o = modelMatrix*vec4(p,1.); vW = o.xyz;
+      #ifdef SHIP
+      vLamp = vec3(0.); float close = 1e9; vec3 m = normalize(vN); for (int i = 0; i < 3; i++) { vec3 to = uLamps[i].xyz-vW; float r = length(to); vLamp.x += uLamps[i].w/(1.+.7*r*r)*(.3+.7*max(dot(m,to/r),0.)); if (r < close) { close = r; vLamp.y = uLamps[i].w; } }
+      vLamp.y = mix(1.,.03+1.25*vLamp.y,uWake.z); float s = (dot(vW,uKeel.xyz)+uKeel.w-uWake.x)/2.2; vLamp.z = exp(-s*s)*uWake.y;
+      #endif
+      gl_Position = projectionMatrix*viewMatrix*o; }`,
     fragment: BUMP + /* glsl */`uniform sampler2D uMap,uNor; uniform vec4 uDim; uniform float uShine,uLamp;
       #ifdef ARMS
       varying vec3 modelTop; uniform vec4 uBlush; uniform float uWave;      // a colour that washes over the octopus from the head down when it is touched
+      #endif
+      #ifdef SHIP
+      varying vec3 vLamp; uniform vec4 uWake;
       #endif
       varying vec3 vW,vN; varying vec2 vUv; void main() { vec3 N = normalize(vN), V = normalize(cameraPosition-vW);
       #ifdef BUMPY
@@ -67,6 +78,9 @@ export function animal(name, { unit, size, flap, alb = .75, shine = .1, lite, ma
       { float w = uWave - distance(vW,modelTop), on = uBlush.w*smoothstep(0.,.35,w)*(.75+.25*sin(w*14.)); alb = mix(alb,(dot(alb,vec3(.35))+.10)*2.2*uBlush.rgb,on); lamp += uBlush.rgb*on*.16; }
       #endif
       alb = mix(alb,alb*alb,.2)*uDim.w; vec3 S = sunLight(vW,v.a,.06+.70*max(dot(N,uSunDir),0.)), L = v.rgb*(1.15+.75*N.y) + S + torch(vW,N)*2.2;
+      #ifdef SHIP
+      float own = smoothstep(.05,.02,alb.b/max(alb.r,.02))*smoothstep(.1,.3,alb.r); alb *= mix(1.,min(1.,.16+vLamp.y),own*uWake.z); lamp *= vLamp.y; L += vec3(6.,3.2,1.2)*vLamp.x + vec3(5.5,3.1,1.1)*vLamp.z;
+      #endif
       vec3 H = normalize(V+uSunDir); gl_FragColor = vec4(finish(applyWater(alb*L + uShine*pow(max(dot(N,H),0.),24.)*(S+v.rgb) + v.rgb*.25*pow(1.-abs(dot(N,V)),4.) + lamp,vW)),1.); }` }));
   m.rotation.order = 'YXZ'; m.frustumCulled = false; m.userData.model = name; const id = name+(lite ? '-lite' : '');
   cache[id] ??= Promise.all([modelGeo(id), modelMap(lite && mapLite ? id : name, true), lite ? null : modelMap(name+'-n'), lite && FAR.includes(name) ? farShapes(id).catch(e => console.warn(e)) : null]).then(([g,a,b,f]) => [g,a,b,f && simpler(g,f[0])]);
