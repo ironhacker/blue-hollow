@@ -13,7 +13,7 @@ function slideFlow(head, out) {
 }
 export class Player {
   constructor(renderer, scene, camera, sdf) {
-    Object.assign(this, { renderer, camera, sdf, vel: V(), flow: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, stick: { x: 0, y: 0 }, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, settle: 0, turnMax: 1.22, ashore: false, land: null, aim: null, hop: null, blink: 0, stood: 0, snap: localStorage.getItem('turn') === 'snap' });
+    Object.assign(this, { renderer, camera, sdf, vel: V(), flow: V(), head: new THREE.Vector3(0,-7,11), yaw: 0, pitch: -.05, keys: {}, stick: { x: 0, y: 0 }, drift: false, torch: true, artificial: 0, on: {}, snapReady: true, buttons: {}, turnRate: 0, settle: 0, turnMax: 1.22, ashore: false, land: null, aim: null, hop: null, blink: 0, stood: 0, wading: false, leaning: 0, warned: false, snap: localStorage.getItem('turn') === 'snap' });
     this.strokes = 0;                                 // pulls through the water with the grip held, this visit
     this.rig = new THREE.Group(); this.rig.add(camera); scene.add(this.rig); camera.rotation.order = this.rig.rotation.order = 'YXZ';   // so rotation.y is the whole turn, not just up to 90 degrees either way
    
@@ -35,13 +35,17 @@ export class Player {
   // On land (src/tree.js): the eyes keep their height above the ground, so kneeling and standing up still work. A trigger or a pinch shows a ring on the ground, and letting go steps there.
   aimAt(h) {
     const from = h.world, d = V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())), to = from.clone(); let hit = false; for (let i = 0; i < 90 && !hit; i++) { to.addScaledVector(d,.1); hit = to.y < Math.max(0,this.land.height(to.x,to.z)); }
-    const ground = this.land.height(to.x,to.z); to.y = Math.max(0,ground); return { from: from.clone(), to, ok: hit && this.land.near(to) && this.land.free(to.x,to.z) };
+    const ground = this.land.height(to.x,to.z), wet = ground < this.land.DRY, ok = hit && this.land.near(to) && this.land.free(to.x,to.z); if (wet && ok) this.land.deep(to); to.y = Math.max(0,ground); return { from: from.clone(), to, ok, wet };
   }
   // true while walking: keeps the eyes above the ground, out of the trunk and inside the clearing
-  onLand(dt, xr) {
-    const L = this.land, p = this.head, was = this.ashore; this.ashore = !!L && (was || p.y > 0) && L.near(p) && L.height(p.x,p.z) > (was ? -1.34 : -1.2); if (!this.ashore) return false;
-    if (!was) { this.stood = this.camera.position.y; if (this.drift) { this.drift = this.ride = false; this.on.driftEnd?.(); } }
-    L.keep(p); const to = Math.max(.36,L.height(p.x,p.z)+1.6)+(xr ? this.camera.position.y-this.stood : 0); p.y += THREE.MathUtils.clamp((to-p.y)*Math.min(1,dt*6),-dt*1.6,dt*1.6); return true;
+  // At the water's edge you stop, so that reaching for something can't tip you in, and leaning out keeps your height. Walk on towards the water for a moment, and you wade in.
+  onLand(dt, xr, want) {
+    const L = this.land, p = this.head, was = this.ashore; this.ashore = !!L && (was || p.y > 0) && L.near(p) && L.height(p.x,p.z) > (was ? this.wading ? -1.34 : -9 : -1.2); if (!this.ashore) return false;
+    if (!was) { this.wading = true; this.stood = this.camera.position.y; if (this.drift) { this.drift = this.ride = false; this.on.driftEnd?.(); } }
+    let [r,edge,ox,oz] = L.bank(p); if (r > edge+.25) { this.wading = false; } const into = -(want.x*ox+want.z*oz);
+    if (this.wading) this.leaning = 0; else { if (r < edge+.04 && into > .6) { this.leaning += dt; if (this.leaning > .35 && !this.warned) { this.warned = true; this.on.edge?.(); } if (this.leaning > 1.6) { this.wading = true; this.leaning = 0; } } else this.leaning = Math.max(0,this.leaning-dt*3);
+      if (!this.wading && r < edge) { const back = this.vel.x*ox+this.vel.z*oz; if (back < 0) { p.x -= ox*back*dt; p.z -= oz*back*dt; this.vel.x -= ox*back; this.vel.z -= oz*back; } r = L.bank(p)[0]; if (r < edge-.6) { p.x += ox*(edge-.6-r); p.z += oz*(edge-.6-r); } } }
+    L.keep(p); const to = Math.max(.36,Math.max(this.wading ? -9 : L.DRY,L.height(p.x,p.z))+1.6)+(xr ? this.camera.position.y-this.stood : 0); p.y += THREE.MathUtils.clamp((to-p.y)*Math.min(1,dt*6),-dt*1.6,dt*1.6); return true;
   }
   get source() { return Object.fromEntries(this.hands.filter(h => h.src).map(h => [h.src.handedness, h])); }
   update(dt, t) {
@@ -64,14 +68,14 @@ export class Player {
         h.pinched = h.select ? .35 : Math.max(0,(h.pinched ?? 0)-dt);
         for (const [b,name] of [[5,'left'],[6,'right'],[9,'tap']]) { const k = h.src.handedness+name, p = !!gp?.buttons[b]?.pressed; if (p && !this.buttons[k] && !h.pinched) { if (name === 'tap') this.on.tap?.(); else { turn = name === 'left' ? Math.PI/6 : -Math.PI/6; this.on.swipe?.(name); } } this.buttons[k] = p; } }
       if (h.src.hand && left) { const p = !!gp?.buttons[4]?.pressed; if (p && !this.buttons.palm) this.on.menu?.('a palm pinch'); this.buttons.palm = p; }   // the palm-up pinch, which the Quest browser reports as the hand's menu button
-      if (dry) { if (h.select && !h.reading && !h.held) aiming = h; if (!h.select) { if (this.aim?.by === h && this.aim.ok && !this.hop) this.hop = { to: this.aim.to, t: 0 }; h.held = false; } } else h.held = h.select;      // one already pressed on the way out of the water doesn't count
+      if (dry) { if (h.select && !this.aim && this.land.reach(h.world)) h.held = true; if (h.select && !h.reading && !h.held) aiming = h; if (!h.select) { if (this.aim?.by === h && this.aim.ok && !this.hop) this.hop = { to: this.aim.to, t: 0, wet: this.aim.wet }; h.held = false; } } else h.held = h.select;      // one already pressed on the way out of the water doesn't count
       if (h.select && !h.reading && !dry) want.add(V().set(0,0,-1).applyQuaternion(h.ray.getWorldQuaternion(new THREE.Quaternion())).multiplyScalar(2.9));      // glide where you point
       if (h.squeeze && !dry) { const pull = h.vel.clone().applyQuaternion(rig.quaternion); this.vel.addScaledVector(pull,-Math.min(1,dt*3.4)*.85); input = true;      // swim stroke
         const s = h.vel.length(); if (s < .25) h.pulled = 0; else { const was = h.pulled ?? 0; h.pulled = was+s*dt; if (was < .08 && h.pulled >= .08) { this.strokes++; gp?.hapticActuators?.[0]?.pulse?.(Math.min(.45,.12+s*.15),70); } } }      // a small buzz as the hand catches the water, stronger for a quick pull
       else h.pulled = 0;
     } else { h.world.set(0,-999,0); h.speed = 0; }
     else { const k = this.keys, a = (p,n) => (k[p]?1:0)-(k[n]?1:0), s = k.ShiftLeft ? 5.5 : 2.8; if (this.active) { want.addScaledVector(fwd,(a('KeyW','KeyS')||a('ArrowUp','ArrowDown'))*s).addScaledVector(right,(a('KeyD','KeyA')||a('ArrowRight','ArrowLeft'))*s); want.y += a('Space','KeyC')*s*.7 || a('KeyE','KeyQ')*s*.7; want.addScaledVector(fwd,-this.stick.y*2.8).addScaledVector(right,this.stick.x*2); walk[0] += (a('KeyW','KeyS')||a('ArrowUp','ArrowDown'))*(s > 3 ? 1.8 : 1)-this.stick.y; walk[1] += a('KeyD','KeyA')||a('ArrowRight','ArrowLeft')||this.stick.x; } }      // the stick: the thumb pad on a phone (src/touch.js)
-    this.aim = aiming && { ...this.aimAt(aiming), by: aiming };
+    if (aiming) { const was = this.aim?.by === aiming ? this.aim : null, now = { ...this.aimAt(aiming), by: aiming }; now.held = now.wet && was?.wet ? was.held+dt : 0; if (now.wet && now.held < .8) now.ok = false; this.aim = now; } else this.aim = null;      // into the water only after holding the ring there for a moment
     if (dry) { want.set(0,0,0); const l = Math.hypot(fwd.x,fwd.z), f = l > .15 ? [fwd.x/l,fwd.z/l] : [-Math.sin(rig.rotation.y+cam.rotation.y),-Math.cos(rig.rotation.y+cam.rotation.y)], m = Math.max(1,Math.hypot(...walk)/1.8); want.set((f[0]*walk[0]-f[1]*walk[1])*1.5/m,0,(f[1]*walk[0]+f[0]*walk[1])*1.5/m); }
     if (want.lengthSq() > .02 || input) { if (this.drift) { this.drift = this.ride = false; this.on.driftEnd?.(); } }
     if (this.drift) { const tgt = this.curve.getPointAt(this.u), gap = tgt.distanceTo(this.head); if (gap < (this.ride ? 3.5 : 2.5) || this.vel.lengthSq() < .06) this.u = (this.u + dt*(this.ride ? 2.2 : 1.25)/this.len) % 1; want.subVectors(this.curve.getPointAt((this.u+(this.ride ? 3 : 2.2)/this.len)%1), this.head).clampLength(0,this.ride ? 2.3 : 1.35);      // held up against a crystal on the way back to the route: the goal moves on, which leads round it
@@ -83,8 +87,8 @@ export class Player {
     this.head.addScaledVector(this.vel,dt);
     if (CAVES) { this.flow.lerp(slideFlow(this.head,V()),Math.min(1,dt*2.5)); this.head.addScaledVector(this.flow,dt); }
     // rock, surface and the edge of the open sea
-    if (this.hop) { const p = this.hop; p.t += dt; this.blink = THREE.MathUtils.clamp(Math.min(p.t,.34-p.t)/.12,0,1); if (p.to && p.t > .15) { this.head.x = p.to.x; this.head.z = p.to.z; this.head.y = Math.max(.36,this.land.height(p.to.x,p.to.z)+1.6+(xr ? cam.position.y-this.stood : 0)); this.vel.set(0,0,0); p.to = null; } if (p.t > .34) { this.hop = null; this.blink = 0; } }
-    const R = .75, g = V(), swims = !this.onLand(dt,xr); if (swims) for (let i = 0; i < 4; i++) { const d = this.sdf.at(this.head); if (d >= R) break; this.sdf.grad(this.head,g); if (g.lengthSq() < 1e-6) break; g.normalize(); this.head.addScaledVector(g,Math.min(.4,R-d)); const vn = this.vel.dot(g); if (vn < 0) this.vel.addScaledVector(g,-vn); }
+    if (this.hop) { const p = this.hop; p.t += dt; this.blink = THREE.MathUtils.clamp(Math.min(p.t,.34-p.t)/.12,0,1); if (p.to && p.t > .15) { this.head.x = p.to.x; this.head.z = p.to.z; this.head.y = Math.max(.36,this.land.height(p.to.x,p.to.z)+1.6+(xr ? cam.position.y-this.stood : 0)); this.vel.set(0,0,0); p.to = null; this.wading = !!p.wet; if (p.wet) { this.ashore = false; this.head.y = .36; } } if (p.t > .34) { this.hop = null; this.blink = 0; } }
+    const R = .75, g = V(), swims = !this.onLand(dt,xr,want); if (swims) for (let i = 0; i < 4; i++) { const d = this.sdf.at(this.head); if (d >= R) break; this.sdf.grad(this.head,g); if (g.lengthSq() < 1e-6) break; g.normalize(); this.head.addScaledVector(g,Math.min(.4,R-d)); const vn = this.vel.dot(g); if (vn < 0) this.vel.addScaledVector(g,-vn); }
     this.limit?.(this.head,this.vel);                 // the free preview's way out, if there is one (src/preview.js)
     const cap = openAir(this.head.x, this.head.z) ? 1.6 : this.land?.near(this.head) ? .36 : -.45; if (swims && this.head.y > cap) { this.head.y = Math.max(cap, this.head.y-dt*2.5); this.vel.y = Math.min(0,this.vel.y); }
     if (swims && Math.abs(this.head.y) < .32) this.head.y += (Math.abs(this.vel.y) > .08 ? Math.sign(this.vel.y) : Math.sign(this.head.y || 1))*dt*1.1;   // never linger with the waterline across the eyes

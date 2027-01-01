@@ -2,8 +2,8 @@
 // Only on the test site (and on a local copy with ?try, for the checks): that site is asked for by name, so foxhollow.games or any new home of the game shows nothing. Never in the Meta app.
 // To add one, add a line to ITEMS. `query` is what goes after ? in the address; `how` is shown once it is chosen.
 const ITEMS = [
-  { query: 'grotto', name: 'Visit the mermaids', how: 'You start at the way in, with the shells around it. Swim through, and stay a while' },
-  { query: 'tree', name: 'Climb out to the great tree', how: 'You start just below it. Swim up, walk ashore, and touch the hanging roots' },
+  { query: 'grotto', name: 'Visit the mermaids', how: 'You start at the way in, with the shells around it. Swim through, and touch whatever twinkles' },
+  { query: 'tree', name: 'Climb out to the great tree', how: 'You start just below it. Swim up, walk ashore, and touch the glowing roots that hang from the branches' },
   { query: 'caves=pool', name: 'Find the hidden caves', how: 'You start among the tide pools. One is not like the others: look closely, then lay a hand on its floor' },
   { query: 'caves=ship', name: 'Straight to the pirate ship', how: 'You start in her cavern. Swim around her, and inside' },
   { query: 'newmermaid', name: 'Call a mermaid', how: 'Press the right stick in to call one. On a computer, press N' },
