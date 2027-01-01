@@ -1,5 +1,5 @@
 // The crown from the lost ship's chest (hidden caves): whoever puts it on is a mermaid, with a tail of their own to look down at, until they take it off.
-// The tail is made by code, no files: one skin from the waist to the fin, bent along a chain of points that is worked out each frame. Nothing here ever moves the diver's view.
+// The tail is made by code, no files: one skin from the waist to the fin, bent along a chain of points that is worked out each frame. A mermaid swims faster than a diver (SWIFT). Nothing here ever moves the view by itself.
 import * as THREE from 'three';
 import { material } from './shaders.js';
 
@@ -11,6 +11,7 @@ export const TAILS = [
   { name: 'Coral', dot: '#ff7d66', top: [.60,.06,.06], low: [.30,.01,.16], fin: [.74,.16,.12] },
   { name: 'Gold', dot: '#f2b845', top: [.66,.32,.04], low: [.48,.05,.06], fin: [.78,.40,.09] },
 ];
+const SWIFT = .35;                                 // how much faster
 const LEN = 1.06, N = 15, REACH = 1.62, STEP = REACH/(N-1), WAIST = .47;      // the tail without its fin; points in the chain, how far they reach, and the gap between two; how far the waist hangs below the neck
 
 // ---------- the shape: how far down (s, metres from the waist), to the side, to the front ----------
@@ -19,7 +20,7 @@ function shape() {
   const grid = (n, m, f) => { const o = P.length/3; for (let i = 0; i <= n; i++) for (let j = 0; j <= m; j++) f(i/n,j/m); for (let i = 0; i < n; i++) for (let j = 0; j < m; j++) { const a = o+i*(m+1)+j, b = a+m+1; I.push(a,b,a+1,a+1,b,b+1); } };
   const wide = s => s < 0 ? .132+.05*s : .132+.040*S(s,0,.20)-.136*S(s,.16,LEN)**.86, deep = s => s < 0 ? .104+.04*s : .104+.036*S(s,.02,.26)-.105*S(s,.20,LEN)**.9;
   grid(34,26,(i,j) => { const s = -.10+i*(LEN+.12), a = j*Math.PI*2, c = Math.cos(a), d = Math.sin(a), w = wide(s), h = deep(s); put(s,c*w,d*h,c*h,d*w,0,j,s/LEN); });
-  grid(5,26,(i,j) => { const a = j*Math.PI*2, r = Math.cos(i*1.5), c = Math.cos(a), d = Math.sin(a); put(-.10-.035*Math.sin(i*1.5),c*wide(-.1)*r,d*deep(-.1)*r,c*r,d*r,3,j,i); });      // rounded off above the waist
+  grid(5,26,(i,j) => { const a = j*Math.PI*2, e = i*Math.PI/2, r = Math.cos(e), c = Math.cos(a), d = Math.sin(a), k = put(-.10-.045*Math.sin(e),c*wide(-.1)*r,d*deep(-.1)*r,c*r,d*r,3,j,i); A[k*3+2] = -Math.sin(e); });      // rounded off above the waist
   // a fin: a soft leaf along a curved rib. kind 1; a runs along it, b across
   const leaf = (n, m, rib, w, side) => grid(n,m,(i,j) => { const [x,s,y] = rib(i), [x1,s1] = rib(Math.min(1,i+.01)), [x0,s0] = rib(Math.max(0,i-.01)), l = Math.hypot(x1-x0,s1-s0), k = (j*2-1)*w(i,j); put(s+k*(x1-x0)/l*-1,side*(x+k*(s1-s0)/l),y,0,1,1,i,j*2-1); });
   for (const side of [-1,1]) {
@@ -45,8 +46,8 @@ function buildTail() {
       vec3 scale(vec2 p) { for (int k = 1; k >= -1; k--) { float r = floor(p.y)-float(k)+1., o = mod(r,2.)*.5, c = floor(p.x-o)+.5+o; vec2 d = vec2(p.x-c,(p.y-r+1.)*.62); float l = length(d)/.72; if (l < 1. && k < 1) return vec3(l,fract(sin(mod(c,42.)*12.99+r*78.2)*437.5),d.y); } return vec3(1.,.5,.5); }
       void main() { float grown = uGrown*1.8-.15, edge = grown-vS; if (edge < 0.) discard; vec3 N = normalize(vN), V = normalize(cameraPosition-vW); if (dot(N,V) < 0.) N = -N; vec4 v = vol(vW); v.rgb = mix(v.rgb,vec3(dot(v.rgb,vec3(.3,.5,.2)))*vec3(1.45,1.1,1.1),.6);      // less of the water's green, or coral and gold would both look yellow
         float face = abs(dot(N,V)), rim = pow(1.-face,3.), dim = 1.-smoothstep(.02,.30,dot(v.rgb,vec3(.33))), gloss = .3, thin = 0., glim = .05; vec3 alb;
-        if (vK.x < .5 || vK.x > 2.5) { float s = max(0.,vK.z); alb = mix(uTop,uLow,smoothstep(.10,.85,s)); if (vK.x > 2.5) { alb = uTop*(.85-.35*vK.z); } else { vec3 q = scale(vec2(vK.y*42.,vS*58.));
-              float far = clamp(fwidth(vS*58.)*1.2,0.,1.), lip = smoothstep(.72,.97,q.x), tone = .88+.24*q.y; alb *= mix(tone*(1.12-.55*lip),.95,far); N = normalize(N+(1.-far)*.22*(q.y-.5)*vec3(.6,.3,.8));
+        if (vK.x < .5 || vK.x > 2.5) { float s = max(0.,vK.z); alb = mix(uTop,uLow,smoothstep(.10,.85,s)); { float r = cos(vK.z*1.5708), a = vK.y*6.2832; vec2 m = vK.x > 2.5 ? vec2(cos(a)*6.7,sin(a)*5.6)*r : vec2(vK.y*42.,vS*58.); vec3 q = scale(m);
+              float far = clamp(length(fwidth(m))*.9,0.,1.), lip = smoothstep(.72,.97,q.x), tone = .88+.24*q.y; alb *= mix(tone*(1.12-.55*lip),.95,far); N = normalize(N+(1.-far)*.22*(q.y-.5)*vec3(.6,.3,.8));
               vec3 pearl = .5+.5*cos(6.2832*(dot(N,V)*.9+q.y*.35+vec3(.0,.33,.67))); alb = mix(alb,alb*.6+pearl*dot(alb,vec3(.5)),.38*(1.-lip*.6)); gloss = .75; glim = .10+.12*(1.-lip); } }      // each leans its own way, so they catch the light one by one, with a sheen like mother of pearl
         else if (vK.x < 1.5) { float ribs = .5+.5*cos(vK.z*26.); alb = mix(uLow,uFin,smoothstep(0.,.45,vK.y))*(.78+.34*ribs)*(1.+.5*smoothstep(.55,1.,max(vK.y,abs(vK.z)))); thin = .12+.34*vK.y; gloss = .25; glim = .10; }
         else { alb = vec3(.62,.57,.52); gloss = .9; }
@@ -68,10 +69,10 @@ function buildBody(u, mesh, sdf) {
     if (dt > 0) { at.subVectors(head,was).divideScalar(dt).clampLength(0,4); vel.lerp(at,Math.min(1,dt*3)); } was.copy(head);
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), ahead = vel.x*fx+vel.z*fz, aside = vel.x*-fz+vel.z*fx, speed = vel.length(); swing += (C((wrap(yaw-before)+turned)/Math.max(dt,.004),-1.6,1.6)-swing)*Math.min(1,dt*3);
     pace += (Math.min(1,speed/2)-pace)*Math.min(1,dt*2.5); beat += dt*(1.25+3.6*pace);
-    // at rest the tail hangs a little forward, where you can see it; swimming stretches it out behind, sinking lifts it
-    const ride = player.ride ? 1 : 0, hang = .72-.42*C(ahead/1.8,-.5,1)-.16*C(vel.y,-1.5,1.5)-ride*.9, wave = .09+.27*pace, curl = .75-.30*pace-ride*.3, side = C(-aside*.16-swing*.34,-.6,.6);
-    for (let i = 0; i < N; i++) { const s = i/(N-1), k = 1-Math.exp(-dt*(7-4.6*s)); pitch[i] += (hang*(1-.35*s)+curl*S(s,.45,1)+lift*s*1.5-pitch[i])*k; bend[i] += (side*(.3+1.1*s)-bend[i])*k; }
-    at.copy(neck); at.y -= WAIST; at.x -= fx*(.05+.10*C(ahead/2,0,1)); at.z -= fz*(.05+.10*C(ahead/2,0,1)); mesh.position.copy(at); const A = u.uAt.value, B = u.uFront.value; at.set(0,0,0);
+    // the tail is what drives you, so it streams out opposite to the way you move, whichever way that is, and a little downward, where you can still see it. At rest it hangs forward
+    const go = S(speed,.15,1.1), n = Math.max(speed,.01), back = -ahead/n-.9*Math.max(0,-vel.y/n), low = .42+Math.max(-.8,vel.y/n), flow = C(Math.atan2(back,low),-2.1,1.25), hang = .72+(flow-.72)*go, dive = .55*go*C(-vel.y/n,0,1), wave = .09+.25*pace, curl = .75*(1-go), side = C(-aside/n*.95*go-swing*.34,-1,1);      // straight down would mean a tail in your face: sinking sends it up behind you
+    for (let i = 0; i < N; i++) { const s = i/(N-1), k = 1-Math.exp(-dt*(7-4.6*s)); pitch[i] += (hang*(hang < 0 ? .45+.65*S(s,0,.4) : 1-.35*s)+curl*S(s,.45,1)-dive*S(s,.2,.8)+lift*s*1.5*C(hang*3,-1,1)-pitch[i])*k; bend[i] += (side*(.3+1.1*s)-bend[i])*k; }
+    at.copy(neck); at.y -= WAIST; const sit = -.05+.2*go*C(-flow,0,1); at.x += fx*sit; at.z += fz*sit; mesh.position.copy(at); const A = u.uAt.value, B = u.uFront.value; at.set(0,0,0);
     for (let i = 0; i < N; i++) { const s = i/(N-1), p = pitch[i]+wave*(.25+1.5*s)*Math.sin(beat-s*3.4), b = bend[i], cp = Math.cos(p), sp = Math.sin(p), cb = Math.cos(b), sb = Math.sin(b); A[i].copy(at);
       F.set(fx,0,fz); X.set(-fz,0,fx); T.copy(F).multiplyScalar(sp*cb).addScaledVector(X,sb); T.y = -cp*cb; B[i].copy(F).multiplyScalar(cp); B[i].y = sp; at.addScaledVector(T,STEP); }
     // near the floor the tail curls up in front instead of reaching into the rock
@@ -101,5 +102,5 @@ export function buildCrown({ chest, state, player, sdf, on }) {
       hands.forEach((h,i) => { held[i] = !!h.src && (h.select || h.squeeze); if (h !== hand) h.carries = false; }); crown.scale.setScalar(size);
       // on land the legs are back, and the water brings the tail
       const swims = state.worn && !player.ashore; if (state.worn && player.ashore !== land && !player.place) { land = player.ashore; on.shore(land); } if (!state.worn) land = false;
-      grown = C(grown+(swims ? dt/1.8 : -dt/.9),0,1); tail.mesh.visible = grown > .02; tail.u.uGrown.value = S(grown,0,1); if (tail.mesh.visible) body.update(dt,player); else body.restart(); } };
+      grown = C(grown+(swims ? dt/1.8 : -dt/.9),0,1); tail.mesh.visible = grown > .02; tail.u.uGrown.value = S(grown,0,1); player.swift = 1+SWIFT*S(grown,0,1); if (tail.mesh.visible) body.update(dt,player); else body.restart(); } };
 }
