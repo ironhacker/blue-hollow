@@ -37,15 +37,15 @@ export const TORCHES = [[1,.90,.74],[.42,1,.84],[.74,.56,1],[1,.52,.62],null];  
 
 // Pages after the first: what can be found in one place. Six to a page, three to a row, in the order of the pictures in `art` (tools/dev/models/book-finds.cjs).
 // To add a page: a line here, its picture, and its id in `pages` where the book is built (src/main.js). `when`: the page isn't even named before this is true. `got`: is it found; `line` and `hint`: what is said of it then, and before.
-const kept = (id, name, line, hint) => ({ id, name, line, hint, got: s => s.keeps.includes(id) });
+const kept = (id, name, line, hint, flip) => ({ id, name, line, hint, flip, got: s => s.keeps.includes(id) });      // flip: for what can be worn or held, whether it is
 export const PAGES = {
   grotto: { tab: 'Mermaids', title: 'Mermaids\u2019 gifts', art: 'assets/book-grotto.webp', help: 'In the mermaids\u2019 room, reach out to whatever twinkles.', done: 'You have them all. The mermaids think of you as one of their own.', when: s => s.places.includes(9) || s.keeps.length > 0, items: [
-    kept('brush','Hairbrush','A hundred strokes before the tide turns, for hair that never tangles.','It lies on the table beside the great mirror'),
-    kept('necklace','Pearl necklace','Every pearl was a present from a different oyster.','It lies on the table beside the great mirror'),
+    kept('brush','Hairbrush','A hundred strokes before the tide turns. On puts it in your hand.','It lies on the table beside the great mirror',s => s.holding),
+    kept('necklace','Pearl necklace','Every pearl was a present from a different oyster. Look down when you wear it.','It lies on the table beside the great mirror',s => s.necklace),
     kept('perfume','Sea perfume','It smells of warm rain, sea lilies and faraway islands.','It stands on the table beside the great mirror'),
     kept('jar','Moon shimmer','A little on the tail, and it glitters like moonlight on the waves.','It stands on the table beside the great mirror'),
     kept('mirror','Hand mirror','Look closely: it always shows you smiling.','Someone left it in the sand, at the edge of the room'),
-    kept('star','Starfish clip','For special days. The starfish says it doesn\u2019t mind.','Look up, where the great shell ends') ] },
+    kept('star','Starfish clip','For special days. The starfish says it doesn\u2019t mind.','Look up, where the great shell ends',s => s.star) ] },
   ship: { tab: 'Lost ship', title: 'The lost ship', art: 'assets/book-ship.webp', help: 'Everything you find in the hidden caves is kept here.', done: 'Every secret of the lost ship is yours.', when: s => s.gold.length > 0 || s.lantern || s.octopus || s.crown || s.places.includes(7) || s.places.includes(8), items: [
     { id: 'gold', name: 'Golden pearls', line: 'Five of them, and together they light a lantern.', hint: 'They shine in the dark corners of the hidden caves', got: s => s.gold.length >= 5, some: s => s.gold.length && `${s.gold.length} of 5` },
     { id: 'carry', name: 'Captain\u2019s lantern', line: 'It shines all around you. Off brings your torch back.', hint: 'Five golden pearls would light it', got: s => s.lantern, flip: s => s.carry },
