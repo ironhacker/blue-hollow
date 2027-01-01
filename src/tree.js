@@ -22,7 +22,14 @@ export function buildLand(sdf) {
     const beach = -1.55+1.72*(1-(1-clamp(t/3.1))**1.6), flat = step(2.6,4.5,t); return beach+flat*(.22+.11*wave(x,z)+.02*(r-6))+(r > w ? 6.6*(1-Math.exp(-(r-w)*1.05))*(1+.16*wave(x*.6,z*.6))+.35*Math.sin((r-w)*3+a*9)*step(.2,1,r-w) : 0); };
   const height = (x, z) => local(x-CX,z-CZ), posts = [[T[0],T[1],1.75]];      // posts: what stands in the way, [x, z, radius]
   const near = p => Math.hypot(p.x-CX,p.z-CZ) < OUT-1;
-  return { local, edge, rim, height, posts, near,
+  const DRY = -.12, line = Array.from({ length: N }, (_,i) => { const a = i/N*TAU; let r = edge(a); while (r < 11 && local(Math.cos(a)*r,Math.sin(a)*r) < DRY) r += .05; return r; });
+  const shore = a => { const i = ((a/TAU%1+1)%1)*N, j = i|0; return lerp(line[j%N],line[(j+1)%N],i-j); };      // how far from the middle the water ends
+  return { local, edge, rim, height, posts, near, DRY, shore, hangs: [],      // hangs: the hanging roots, { line(y), low, top }
+    // what a hand could be reaching for: a hanging root within `room`
+    reach(p, room = .55) { const x = p.x-CX, z = p.z-CZ; return this.hangs.some(h => { const l = h.line(Math.max(p.y,h.low)); return p.y < h.top && Math.hypot(x-l[0],z-l[2],Math.max(0,h.low-p.y)) < room; }); },
+    // from the middle of the pool: [distance, shore there, unit vector outwards]
+    bank(p) { const x = p.x-CX, z = p.z-CZ, r = Math.hypot(x,z) || .001; return [r,shore(Math.atan2(z,x)),x/r,z/r]; },
+    deep(p) { const [r,,x,z] = this.bank(p), m = Math.min(r,edge(Math.atan2(z,x))-.9); p.x = CX+x*m; p.z = CZ+z*m; return p; },
     keep(p, room = .3) { let x = p.x-CX, z = p.z-CZ; for (const [a,b,r] of posts) { const d = Math.hypot(x-a,z-b), m = r+room; if (d < m && d > .001) { x = a+(x-a)*m/d; z = b+(z-b)*m/d; } } const r = Math.hypot(x,z), m = rim(Math.atan2(z,x))-room; if (r > m) { x *= m/r; z *= m/r; } p.x = CX+x; p.z = CZ+z; return p; },
     free(x, z) { const q = { x, z }; this.keep(q); return Math.hypot(q.x-x,q.z-z) < .01; },
     // the open space above the ground joins the water the diver may swim in
@@ -38,11 +45,11 @@ class Heap {
   mesh(mat) { const g = new THREE.BufferGeometry(), at = (n, a, s) => g.setAttribute(n,new THREE.Float32BufferAttribute(a,s)); at('position',this.p,3); at('normal',this.n,3); at('aCol',this.c,3); at('aK',this.k,3); g.setIndex(this.i); g.computeBoundingSphere(); this.p = this.n = this.c = this.k = this.i = null; return new THREE.Mesh(g,mat); }
 }
 const mix3 = (a, b, t) => a.map((v,i) => lerp(v,b[i],t)), V3 = a => new THREE.Vector3(...a);
-function tube(h, pts, r0, r1, { seg = 10, sides = 7, col = [.30,.22,.15], moss = 0, sway = () => 0, lump = .1, sun = -1 } = {}) {
+function tube(h, pts, r0, r1, { seg = 10, sides = 7, col = [.30,.22,.15], moss = 0, sway = () => 0, lump = .1, sun = -1, seed = pts[0][0] } = {}) {
   const cu = new THREE.CatmullRomCurve3(pts.map(V3)), up = new THREE.Vector3(0,0,1), x = new THREE.Vector3(), y = new THREE.Vector3(), from = h.p.length/3;
   for (let j = 0; j <= seg; j++) { const t = j/seg, c = cu.getPoint(t), d = cu.getTangent(t); if (Math.abs(d.dot(up)) > .9) up.set(1,0,0); x.crossVectors(d,up).normalize(); y.crossVectors(x,d).normalize(); up.copy(y);
     for (let s = 0; s <= sides; s++) { const a = s/sides*TAU, w = Math.cos(a), v = Math.sin(a), k = 1+lump*(Math.sin(a*3+t*7+pts[0][0])+.5*Math.sin(a*5-t*11)), r = lerp(r0,r1,t)*k, n = [x.x*w+y.x*v,x.y*w+y.y*v,x.z*w+y.z*v], g = moss*step(-.1,.8,n[1]+.35*Math.sin(t*9+a*2)), b = .86+.2*Math.sin(a*4+t*3);
-      h.v([c.x+n[0]*r,c.y+n[1]*r,c.z+n[2]*r],n,mix3(col.map(q => q*b),[.17,.27,.06],g),sway(t),sun,pts[0][0]); if (j < seg && s < sides) { const o = from+j*(sides+1)+s; h.i.push(o,o+sides+1,o+1,o+1,o+sides+1,o+sides+2); } } }
+      h.v([c.x+n[0]*r,c.y+n[1]*r,c.z+n[2]*r],n,mix3(col.map(q => q*b),[.17,.27,.06],g),sway(t),sun,seed); if (j < seg && s < sides) { const o = from+j*(sides+1)+s; h.i.push(o,o+sides+1,o+1,o+1,o+sides+1,o+sides+2); } } }
   return cu;
 }
 function leaf(h, p, dir, side, L, W, n, c, sway, sun, seed, slim) {      // folded along the middle; slim: two triangles, otherwise four and a rounder outline
@@ -56,7 +63,8 @@ export function buildTree({ land, chunks, lite, audio, told }) {
   // the shadow picture: the whole canopy seen from the sun, drawn as it is made, laid over the ground
   const PIC = lite ? 512 : 1024, WIDE = 36, pic = document.createElement('canvas'); pic.width = pic.height = PIC; const ink = pic.getContext('2d'), px = PIC/WIDE; ink.fillStyle = '#fff'; ink.fillRect(0,0,PIC,PIC);
   const cast = (x, y, z) => [(x-SUN[0]/SUN[1]*y+WIDE/2)*px,(z-SUN[2]/SUN[1]*y+WIDE/2)*px];
-  const dapple = new THREE.CanvasTexture(pic); dapple.flipY = false; dapple.anisotropy = 4; const own = { uDapple: { value: dapple }, uAwake: { value: 0 } };
+  const wake = Array.from({ length: 5 }, () => new THREE.Vector4(0,0,0,-1));      // for each family of roots: where it was touched, and for how long it has been awake
+  const dapple = new THREE.CanvasTexture(pic); dapple.flipY = false; dapple.anisotropy = 4; const own = { uDapple: { value: dapple }, uAwake: { value: 0 }, uWake: { value: wake } };
   const DAPPLE = /* glsl */`uniform sampler2D uDapple; uniform float uAwake;
     float dapple(vec3 p) { vec2 q = (p.xz - vec2(${CX.toFixed(3)},${CZ.toFixed(3)}) - uSunDir.xz/uSunDir.y*p.y)/${WIDE.toFixed(1)} + .5, w = vec2(sin(uTime*.7+p.x*.3),cos(uTime*.55+p.z*.3))*.0022; return min(1., .5*(texture2D(uDapple,q+w).r + texture2D(uDapple,q-w*1.7).r)); }`;
 
@@ -103,11 +111,11 @@ export function buildTree({ land, chunks, lite, audio, told }) {
 
   // ---------- the hanging roots, in five families ----------
   const FAMILY = [[1,.62,.25],[1,.42,.60],[.55,.80,1],[1,.86,.45],[.78,.58,1]], roots = [], flowers = [], strands = lite ? 1 : 3;
-  const hang = (f, x, z, low) => { const top = 6.6+rr(-.2,.4), bend = [rr(-.35,.35),rr(-.35,.35)], line = y => { const t = clamp((top-y)/(top-low)); const m = .11*Math.sin(t*9+x*3)*t, o = .09*Math.sin(t*13+z*4)*t; return [x+bend[0]*Math.sin(t*2.6)+m,y,z+bend[1]*Math.sin(t*2.6)+o]; }, heap = low < 0 ? under : wood; roots.push({ f, line, low, top });
-    for (let s = 0; s < strands; s++) { const o = s*2.1, w = .035, pts = []; for (let j = 0; j < 10; j++) { const y = lerp(top,low+s*.25,j/9), p = line(y); pts.push([p[0]+Math.cos(o+y*1.4)*w*(s ? 1 : 0),y,p[2]+Math.sin(o+y*1.4)*w*(s ? 1 : 0)]); } tube(heap,pts,s ? .026 : .048,.005,{ seg: lite ? 12 : 20, sides: s ? 4 : 5, col: [.36,.27,.17], sway: t => t*t*1.2, lump: .18 }); }
-    for (let k = 0, y = Math.max(low,1.1)+rr(.5,.8); y < top-.3; k++, y += rr(1.0,1.9)) flowers.push({ f, p: line(y), y, side: R()*TAU }); };
+  const hang = (f, x, z, low) => { const top = 6.6+rr(-.2,.4), bend = [rr(-.35,.35),rr(-.35,.35)], line = y => { const t = clamp((top-y)/(top-low)); const m = .11*Math.sin(t*9+x*3)*t, o = .09*Math.sin(t*13+z*4)*t; return [x+bend[0]*Math.sin(t*2.6)+m,y,z+bend[1]*Math.sin(t*2.6)+o]; }, heap = low < 0 ? under : wood; roots.push({ f, line, low, top }); land.hangs.push(roots.at(-1));
+    for (let s = 0; s < strands; s++) { const o = s*2.1, w = .035, pts = []; for (let j = 0; j < 10; j++) { const y = lerp(top,low+s*.25,j/9), p = line(y); pts.push([p[0]+Math.cos(o+y*1.4)*w*(s ? 1 : 0),y,p[2]+Math.sin(o+y*1.4)*w*(s ? 1 : 0)]); } tube(heap,pts,s ? .026 : .048,.005,{ seg: lite ? 12 : 20, sides: s ? 4 : 5, col: [.36,.27,.17], sway: t => t*t*.7, lump: .18, seed: 100+10*f }); }
+    for (let k = 0, y = Math.max(low,1.1)+rr(.5,.8); y < top-.3; k++, y += rr(1.0,1.9)) flowers.push({ f, p: line(y), y, side: R()*TAU }); if (low > 0) flowers.push({ f, p: line(low+.06), y: low, side: R()*TAU }); };      // one bud at the very tip, where a hand finds it
   const FEET = [[.55,1],[1.65,2],[2.75,3],[3.85,4],[5.2,5]];      // where each family hangs, by direction from the middle of the pool
-  FEET.forEach(([a0],f) => { for (let i = 0; i < 7; i++) { const a = a0+rr(-.42,.42), e = edge(a), shore = i > 2, r = shore ? e+rr(2.3,4.4) : rr(1.3,e-.4), x = Math.cos(a)*r, z = Math.sin(a)*r; if (Math.hypot(x-T[0],z-T[1]) < 3) continue; hang(f,x,z,shore ? Math.max(.95,local(x,z)+rr(.65,1.05)) : rr(-3.6,-.9)); } });
+  FEET.forEach(([a0],f) => { for (let i = 0; i < 7; i++) { const a = a0+rr(-.42,.42), e = edge(a), shore = i > 2, r = shore ? Math.max(land.shore(a)+rr(.35,1.9),e+2.3) : rr(1.3,e-.4), x = Math.cos(a)*r, z = Math.sin(a)*r; if (Math.hypot(x-T[0],z-T[1]) < 3) continue; hang(f,x,z,shore ? Math.max(.85,local(x,z)+rr(.5,.85)) : rr(-3.6,-.9)); } });
   // some have reached the ground and grown into slim trunks of their own
   for (const [a,r] of SLIM) { const x = Math.cos(a)*r, z = Math.sin(a)*r, y = local(x,z); land.posts.push([x,z,.42]); for (let i = 0; i < 5; i++) { const b = i/5*TAU, q = [Math.cos(b),Math.sin(b)]; limb([[x+q[0]*.62,y-.6,z+q[1]*.66],[x+q[0]*.2,y+.8,z+q[1]*.2],[x+q[1]*.17,3.4,z-q[0]*.17],[x+q[0]*.35,6.9,z+q[1]*.35]],.17,.14,{ seg: 9, sides: 6 }); } }
 
@@ -129,21 +137,24 @@ export function buildTree({ land, chunks, lite, audio, told }) {
 
   // one light for all that grows: sky and leaves from above, a green glow from the grass, and the sun where the shadow picture lets it through
   const grown = (rough, extra = {}) => material({ uniforms: own, ...extra,
-    vertex: /* glsl */`attribute vec3 aCol, aK; varying vec3 vW, vN, vC; varying float vS;
-      vec3 part(vec3 p, vec4 h, float k) { vec3 d = p-h.xyz; d.y *= .35; return k*vec3(d.x,0.,d.z)*exp(-dot(d,d)*9.)*1.6; }
+    vertex: /* glsl */`attribute vec3 aCol, aK; varying vec3 vW, vN, vC; varying float vS; ${rough ? 'uniform vec4 uWake[5]; varying float vG, vO; varying vec3 vF;' : ''}
+      vec3 part(vec3 p, vec4 h, float k) { vec3 d = p-h.xyz; d.y *= .35; return k*vec3(d.x,0.,d.z)*exp(-dot(d,d)*9.)*.55; }
       void main() { vec3 p = position; float a = uTime*.9 + aK.z + p.x*.35 + p.z*.25; p.xz += aK.x*.11*vec2(sin(a)+.4*sin(a*2.3), cos(a*.83)); ${rough ? 'float hangs = min(1.,aK.x*2.); p += part(p,uHandA,hangs)+part(p,uHandB,hangs);' : 'p.y += aK.x*.03*sin(a*1.7);'}
+        ${rough ? `vG = 0.; vO = 0.; vF = vec3(0.); if (aK.z > 50.) { int f = int((aK.z-95.)/10.); vF = ${FAMILY.slice(0,4).map((c,i) => `f == ${i} ? vec3(${c.map(v => v.toFixed(2))}) : `).join('')}vec3(${FAMILY[4].map(v => v.toFixed(2))}); vO = step(0.,uWake[f].w); vG = smoothstep(9.,2.5,distance(p.xz,uHead.xz)); vec3 a = p-uHandA.xyz, b = p-uHandB.xyz; vG += 1.5*max(exp(-dot(a,a)*5.),exp(-dot(b,b)*5.)); }` : ''}
         vW = p; vN = normal; vC = aCol; vS = aK.y; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }`,
-    fragment: DAPPLE + /* glsl */`varying vec3 vW, vN, vC; varying float vS;
+    fragment: DAPPLE + /* glsl */`varying vec3 vW, vN, vC; varying float vS; ${rough ? 'varying float vG, vO; varying vec3 vF;' : ''}
       void main() { vec3 N = normalize(vN), alb = vC, v = normalize(vW-cameraPosition); float s = vS < -.01 ? dapple(vW) : vS;
         ${rough ? `vec4 t = texture2D(uDetail,vec2(atan(N.x,N.z)*.42,vW.y*.13)+vW.xz*.05), q = texture2D(uDetail,vec2(vW.x+vW.z,vW.y*.35)*.75); alb *= .35+1.1*t.b*(.5+q.b); N = normalize(N+.55*vec3(t.r-.5,0.,t.g-.5)+.5*vec3(q.g-.5,0.,q.r-.5));` : ''}
         float n = max(dot(N,uSunDir),0.); vec3 L = mix(vec3(.55,.72,.30),vec3(1.15,1.62,1.45),N.y*.5+.5)*${rough ? '.62' : '.80'} + vec3(4.9,4.6,3.7)*s*${rough ? 'n' : '(.30+.70*n)'};
         ${rough ? '' : 'L += vec3(3.6,4.2,.9)*s*pow(max(dot(v,uSunDir),0.),3.);'}      // sun shining through a leaf
         ${rough ? `float d = distance(vW,vec3(${(CX+T[0]).toFixed(2)},1.1,${(CZ+T[1]+.9).toFixed(2)})); L += vec3(3.4,1.7,.55)*exp(-d*d*.9)*(.35+uAwake*1.6);` : ''}
-        L = mix(vol(vW).rgb*.38,L,smoothstep(-.4,.15,vW.y)); gl_FragColor = vec4(finish(applyWater(alb*L,vW)),1.); }` });
+        L = mix(vol(vW).rgb*.38,L,smoothstep(-.4,.15,vW.y)); vec3 c = alb*L;
+        ${rough ? 'float g = pow(.5+.5*sin(vW.y*2.1+uTime*2.2),3.); c += vF*vF*mix(vG*(.25+2.2*g),.7,vO);' : ''}      // asleep: light runs down a hanging root as you come near, and it glows under a hand. Awake: a steady glow
+        gl_FragColor = vec4(finish(applyWater(c,vW)),1.); }` });
   const bark = grown(true), leafy = grown(false,{ side: THREE.DoubleSide }); wet.add(under.mesh(bark)); dry.add(wood.mesh(bark),green.mesh(leafy));
 
   // ---------- lantern flowers ----------
-  const wake = Array.from({ length: 5 }, () => new THREE.Vector4(0,0,0,-1)), glow = { ...own, uWake: { value: wake } };      // for each family: where it was touched, and for how long it has been awake
+  const glow = own;
   { const n = flowers.length, q = new THREE.InstancedBufferGeometry(), P = [], I = [], S = 6, J = 4; for (let s = 0; s < S; s++) for (let j = 0; j <= J; j++) for (const e of [-1,0,1]) P.push(j/J,(s+e*.5)/S*TAU,e); for (let s = 0; s < S; s++) for (let j = 0; j < J; j++) for (let e = 0; e < 2; e++) { const o = s*(J+1)*3+j*3+e; I.push(o,o+1,o+3,o+1,o+4,o+3); }
     q.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); q.setIndex(I); const at = [], co = []; flowers.forEach(({ f, p, side }) => { at.push(p[0]+CX+Math.cos(side)*.05,p[1],p[2]+CZ+Math.sin(side)*.05,f); co.push(...FAMILY[f],side); }); const iAt = new THREE.InstancedBufferAttribute(new Float32Array(at),4), iTint = new THREE.InstancedBufferAttribute(new Float32Array(co),4); q.setAttribute('iAt',iAt); q.setAttribute('iTint',iTint); q.instanceCount = n;
     const OPEN = /* glsl */`uniform vec4 uWake[5]; attribute vec4 iAt, iTint; float opened() { vec4 w = uWake[int(iAt.w+.5)]; if (w.w < 0.) return 0.; float k = clamp((w.w-distance(w.xyz,iAt.xyz)*.42)/.9,0.,1.); return k*k*(3.-2.*k)*(1.+.25*sin(min(k,1.)*3.14)); }
@@ -152,7 +163,7 @@ export function buildTree({ land, chunks, lite, audio, told }) {
       void main() { float k = opened(), t = position.x, a = position.y+iTint.w; vK = k; vT = t; vC = iTint.rgb; float edge = 1.-abs(position.z)*.28*t, r = mix(.042*sin(t*2.7+.25), .022+.045*smoothstep(0.,.35,t)+.085*pow(t,3.), k)*edge, y = -t*mix(.19,.23,k)+k*.035*smoothstep(.75,1.,t); vec3 p = swung(iAt.xyz)+vec3(cos(a)*r,y,sin(a)*r); vW = p; gl_Position = projectionMatrix*viewMatrix*vec4(p,1.); }`,
       fragment: /* glsl */`varying vec3 vC, vW; varying float vK, vT; void main() { vec3 shut = mix(vec3(.18,.32,.08),vC*.55,vT*.8)*1.5, on = vC*vC*mix(4.6,2.3,vT)+vec3(1.1,.8,.4)*(1.-vT)*(1.-vT); gl_FragColor = vec4(finish(applyWater(mix(shut,on,clamp(vK,0.,1.)),vW)),1.); }` })); bell.frustumCulled = false; dry.add(bell);
     const h = new THREE.InstancedBufferGeometry(); h.setAttribute('position',new THREE.Float32BufferAttribute([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3)); h.setIndex([0,1,2,0,2,3]); h.setAttribute('iAt',iAt); h.setAttribute('iTint',iTint); h.instanceCount = n;
-    const halo = new THREE.Mesh(h,material({ uniforms: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertex: OPEN + /* glsl */`varying vec2 vQ; varying vec3 vC; void main() { float k = clamp(opened(),0.,1.); vQ = position.xy; vC = iTint.rgb*k*(.85+.15*sin(uTime*1.7+iTint.w*3.)); vec4 c = viewMatrix*vec4(swung(iAt.xyz)-vec3(0.,.1,0.),1.); c.xyz += normalize(-c.xyz)*.12; c.xy += position.xy*.40*step(.01,k); gl_Position = projectionMatrix*c; }`,
+    const halo = new THREE.Mesh(h,material({ uniforms: glow, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, vertex: OPEN + /* glsl */`varying vec2 vQ; varying vec3 vC; void main() { float k = clamp(opened(),0.,1.); k = max(k,.55*smoothstep(8.,2.,distance(iAt.xz,uHead.xz))*pow(.5+.5*sin(iAt.y*2.1+uTime*2.2),3.)); vQ = position.xy; vC = iTint.rgb*k*(.85+.15*sin(uTime*1.7+iTint.w*3.)); vec4 c = viewMatrix*vec4(swung(iAt.xyz)-vec3(0.,.1,0.),1.); c.xyz += normalize(-c.xyz)*.12; c.xy += position.xy*.40*step(.01,k); gl_Position = projectionMatrix*c; }`,
       fragment: `varying vec2 vQ; varying vec3 vC; void main() { float d = dot(vQ,vQ), a = max(0.,1.-d); gl_FragColor = vec4(vC*a*a*a*.55,1.); }` })); halo.frustumCulled = false; halo.renderOrder = 14; dry.add(halo); }
 
   // ---------- small life: glowing motes, butterflies, and beams of sun ----------
@@ -170,19 +181,23 @@ export function buildTree({ land, chunks, lite, audio, told }) {
   const aim = new THREE.Mesh(new THREE.RingGeometry(.24,.34,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: .9, depthWrite: false, toneMapped: false })), ray = new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,1,5).translate(0,.5,0).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({ color: 0xfff0b8, transparent: true, opacity: .5, depthWrite: false, toneMapped: false })); aim.renderOrder = ray.renderOrder = 16; aim.visible = ray.visible = false; dry.add(aim,ray);
 
   let awake = false, cheer = 0, met = false; const bells = [], p = new THREE.Vector3();
-  function touch(f, at, i) { wake[f].set(at.x,at.y,at.z,0); for (let k = 0; k < 4; k++) bells.push([k*.42,f*2+k]); told.touched(i); }
+  let still = 0, asked = 0; const held = [], count = () => wake.filter(w => w.w >= 0).length;
+  function touch(f, at, i) { still = 0; wake[f].set(at.x,at.y,at.z,0); for (let k = 0; k < 4; k++) bells.push([k*.42,f*2+k]); told.touched(i,count()); if (count() === 5) cheer = 4.2; }
   function update(dt, head, fwd, hands, player) {
     const d = Math.hypot(head.x-CX,head.z-CZ), up = head.y > 0 && d < OUT; dry.visible = up; wet.visible = d < 34; if (up) for (const m of cut) m.visible = true;
-    if (!up) { met = false; }
+    if (!up) { met = false; still = asked = 0; }
     for (const w of wake) if (w.w >= 0) w.w += dt; for (let i = bells.length; i--;) if ((bells[i][0] -= dt) < 0) audio.chime(Math.min(11,bells.splice(i,1)[0][1]));
     if (cheer > 0 && (cheer -= dt) <= 0) { awake = true; told.awake(); } own.uAwake.value += ((awake ? 1 : 0)-own.uAwake.value)*Math.min(1,dt*.5);
     aim.visible = ray.visible = !!player.aim; if (player.aim) { const { from, to, ok } = player.aim; aim.position.set(to.x,to.y+.04,to.z); ray.position.copy(from); ray.scale.z = from.distanceTo(to); ray.lookAt(to); for (const m of [aim,ray]) m.material.color.setHex(ok ? 0xfff0b8 : 0x8a9aa0); }
     if (!up && head.y < -4) return;
     if (player.ashore && !met) { met = true; told.ashore(); }
-    // a hand on a root; without hands, the face right up against one
-    const feel = (q, reach, i) => { for (const { f, line, low, top } of roots) { if (wake[f].w >= 0 || q.y < low-.1 || q.y > top) continue; const l = line(q.y); if (Math.hypot(q.x-CX-l[0],q.z-CZ-l[2]) < reach) { touch(f,q,i); if (wake.every(w => w.w >= 0)) cheer = 4.2; } } };
-    if (hands) hands.forEach((h,i) => { if (h.y > -90) feel(h,.17,i); }); else feel(p.copy(head).addScaledVector(fwd,.45),.42,-1);
+    if (player.ashore && !awake && !(cheer > 0) && (still += dt) > (asked ? 50 : 22) && asked < 3) { still = 0; asked++; told.stuck(); }
+    // A hand on a hanging root wakes its family. A hand on the trunk, its roots on the ground or a slim trunk counts too, for the nearest family still asleep: one for each touch. Without hands: walk right up to it.
+    const feel = (q, reach, i) => { const x = q.x-CX, z = q.z-CZ; let best = null, far = reach; for (const r of roots) { if (wake[r.f].w >= 0 || q.y < r.low-reach || q.y > r.top) continue; const l = r.line(Math.max(q.y,r.low)), d = Math.hypot(x-l[0],z-l[2],Math.max(0,r.low-q.y)); if (d < far) { far = d; best = r.f; } }
+      const wood = q.y > 0 && (land.posts.some(([a,b,r],n) => Math.hypot(x-a,z-b) < r+(n ? .15 : .10)) || (q.y < local(x,z)+.45 && Math.hypot(x-T[0],z-T[1]) < 5)); if (best === null && wood && !held[i+1]) { far = 99; for (const r of roots) { if (wake[r.f].w >= 0) continue; const l = r.line(Math.max(1.5,r.low)), d = Math.hypot(x-l[0],z-l[2]); if (d < far) { far = d; best = r.f; } } } held[i+1] = wood;
+      if (best !== null) touch(best,q,i); };
+    if (up && !player.hop) { if (hands) hands.forEach((h,i) => { if (h.y > -90) feel(h,.34,i); }); else feel(p.copy(head).addScaledVector(fwd,.45),.45,-1); }
   }
-  update.reset = () => { for (const w of wake) w.w = -1; awake = false; cheer = 0; bells.length = 0; };
+  update.reset = () => { for (const w of wake) w.w = -1; awake = false; cheer = 0; still = asked = 0; bells.length = 0; };
   return { group, wet, dry, cut, roots, flowers, wake, update, reset: update.reset, here: h => h.y > 0 && Math.hypot(h.x-CX,h.z-CZ) < OUT, get awake() { return awake; } };
 }
