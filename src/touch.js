@@ -5,9 +5,9 @@ const CSS = `#touch{display:none}.playing.touch #touch{display:block}#touch *{to
 #acts{position:fixed;right:calc(14px + env(safe-area-inset-right));bottom:calc(22px + env(safe-area-inset-bottom));display:grid;grid-template-columns:1fr 1fr;gap:10px}#acts button{min-width:76px;min-height:48px;padding:8px 14px;font-size:15px;background:rgba(3,32,45,.5)}#acts [aria-pressed=true]{border-color:var(--pearl);color:var(--pearl)}
 .touch #hud{bottom:auto;top:calc(12px + env(safe-area-inset-top))}.touch #keys{display:none}.touch #toast{bottom:calc(172px + env(safe-area-inset-bottom));width:max-content;max-width:calc(100vw - 32px)}`;
 
-export function buildTouch({ player, canvas, act, state, hello }) {
+export function buildTouch({ player, canvas, act, state, hello, look }) {
   const style = document.createElement('style'); style.textContent = CSS; document.head.append(style); const root = document.createElement('div'); root.id = 'touch';
-  root.innerHTML = '<div id="pad" role="application" aria-label="Swim: push the way you want to go"><div id="knob"></div></div><div id="acts"><button data-do="drift">Drift</button><button data-do="torch">Torch</button><button data-do="book">Book</button><button data-do="start">Exit</button></div>'; document.body.append(root);
+  root.innerHTML = '<div id="pad" role="application" aria-label="Swim: push the way you want to go"><div id="knob"></div></div><div id="acts"><button data-do="drift">Drift</button><button data-do="torch">Torch</button><button data-do="book">Book</button>'+(look ? '<button data-do="look">Look</button>' : '')+'<button data-do="start">Exit</button></div>'; document.body.append(root);
   const pad = root.querySelector('#pad'), knob = root.querySelector('#knob'), buttons = [...root.querySelectorAll('button')], R = 46; let finger = null;
   const move = (x, y) => { const l = Math.hypot(x,y), k = l > R ? R/l : 1, f = Math.max(0,Math.min(1,(l-6)/(R-6))); knob.style.transform = `translate(${x*k}px,${y*k}px)`; player.stick.x = l ? x/l*f : 0; player.stick.y = l ? y/l*f : 0; };
   const from = e => { const r = pad.getBoundingClientRect(); move(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2); }, letGo = () => { finger = null; move(0,0); };

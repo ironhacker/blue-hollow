@@ -2,14 +2,16 @@
 // Opened by the menu button on the left controller, a palm-up pinch with the bare left hand, or a tap on the wrist display.
 import * as THREE from 'three';
 
-const W = 880, H = 900, INK = '#f2fbff', SOFT = '#a9dbe6', PEARL = '#ffd48a', DIM = '#6f9fac';
+const W = 880, INK = '#f2fbff', SOFT = '#a9dbe6', PEARL = '#ffd48a', DIM = '#6f9fac';
 const CREDIT = 'Includes Rain Rig \u00a9 Blender Foundation | studio.blender.org (CC BY 4.0, changed)';
 const HELP = [['Trigger or pinch','Glide where you point'],['Grip and pull','Swim with your arms'],['Left stick','Swim where you look'],['Right stick','Turn, rise and sink'],['Right stick click','Smooth or snap turning'],['A','Drift with the current'],['B','Torch'],['Left stick click','Creature book'],['X','Sound on or off'],['Y','Back to the start']];
 const HANDS = [['Pinch','Glide where you point'],['Swipe thumb','Turn'],['Tap thumb','Drift, or stop drifting'],['Left palm pinch','This menu'],['Reach out','Touch and collect']], HOW = ['Swipe or tap your thumb on the side of your','index finger. For the menu, turn your left palm','to your face and pinch.'];      // with bare hands
 
 // state(): { met, of, sound, snap, torch, drift, places, found, pearls, best, owns, buy, code, hands }; use(id) is called for a pressed row, with 'go0', 'go1'... for a place, with 'hunt' to hide the pearls again, and with 'fresh' to start completely over.
 // places: [{ i, name, seen }], or none while only the first place is open: then the row returns to the start. most: the longest that list can be. seven: leave room for a seventh row, last so that the others never move: the full game for whoever hasn't got it, or the buyer's own code (website only)
-export function buildMenu({ state, use, seven, most }) {
+// look: the game has a page for your look (src/look.js), which gets a row of its own
+export function buildMenu({ state, use, seven, most, look }) {
+  const H = look ? seven ? 1004 : 1022 : 900;
   const ROW = { x: 48, y: 138, w: W-96, h: seven ? 90 : 104, step: seven ? 104 : 122 }, SPOT = { ...ROW, y: 124, h: most > 9 ? 58 : most > 7 ? 64 : 80, step: most > 9 ? 66 : most > 7 ? 72 : 92 };
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = 4;
   const size = [.80,.80*H/W], mesh = new THREE.Mesh(new THREE.PlaneGeometry(...size), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, depthWrite: false, toneMapped: false })); mesh.renderOrder = 60; mesh.visible = false;
@@ -28,7 +30,7 @@ export function buildMenu({ state, use, seven, most }) {
   const rows = () => { const s = state();
     if (page === 'places') return (s.places ?? []).map(p => ['go'+p.i,p.name,p.seen ? '' : 'Not visited yet',!p.seen]);
     if (page === 'settings') return [['sound','Sound',on(s.sound)],['turn','Turning',s.snap ? 'Snap' : 'Smooth'],['reset','Reset','\u203a']];
-    return [['book','Creature book',`${s.met} of ${s.of}`],['torch','Torch',on(s.torch)],['drift','Drift with the current',on(s.drift)],s.places ? ['places','Go to a place','\u203a'] : ['go0','Return to the start',''],['settings','Settings','\u203a'],['help','Controls','\u203a'],...(s.buy ? [['buy','Get the full game','\u203a']] : s.code ? [['code','My code','\u203a']] : [])]; };
+    return [['book','Creature book',`${s.met} of ${s.of}`],['torch','Torch',on(s.torch)],['drift','Drift with the current',on(s.drift)],s.places ? ['places','Go to a place','\u203a'] : ['go0','Return to the start',''],['settings','Settings','\u203a'],['help','Controls','\u203a'],...(look ? [['look','Your look','\u203a']] : []),...(s.buy ? [['buy','Get the full game','\u203a']] : s.code ? [['code','My code','\u203a']] : [])]; };
   const text = (s, X, Y, font, fill, align = 'left') => { x.font = font; x.fillStyle = fill; x.textAlign = align; x.fillText(s,X,Y); }, box = (X, Y, w, h, r, fill, line, lw = 2) => { x.beginPath(); x.roundRect(X,Y,w,h,r); if (fill) { x.fillStyle = fill; x.fill(); } if (line) { x.strokeStyle = line; x.lineWidth = lw; x.stroke(); } };
   const off = n => { const s = state(); return n === 'hunt' ? !s.found : n === 'over' && !s.found && !s.met && !s.best; };      // nothing to reset yet
   function at(px, py) {
@@ -49,7 +51,7 @@ export function buildMenu({ state, use, seven, most }) {
     else { const g = grid(), small = page === 'places' ? 4 : 0; rows().forEach(([,name,value,off],i) => { const y = g.y+i*g.step; box(g.x,y,g.w,g.h,26,off ? '#062a38' : '#0c4256'); text(name,g.x+36,y+g.h/2+15,`600 ${42-small}px system-ui, sans-serif`,off ? DIM : INK); text(value,g.x+g.w-36,y+g.h/2+15,`400 ${40-small*2}px system-ui, sans-serif`,off ? DIM : PEARL,'right'); }); }
     tex.needsUpdate = true;
   }
-  return { mesh, dot, W, H, size, spot: i => SPOT.y+i*SPOT.step+SPOT.h/2, draw, open(to = 'main') { page = to; hover = null; light(); draw(); },
+  return { mesh, dot, W, H, size, row: i => ROW.y+i*ROW.step+ROW.h/2, spot: i => SPOT.y+i*SPOT.step+SPOT.h/2, draw, open(to = 'main') { page = to; hover = null; light(); draw(); },
     point(px, py) { const h = px === null ? null : at(px,py); if (h !== hover) { hover = h; light(); } return h; },
     press(what) { if (what === 'ok') return 'close'; if (what === 'hunt' || what === 'fresh') { use(what); return 'close'; } const to = what === 'back' ? BACK[page] : what === 'keep' ? 'reset' : ['help','code','settings','places','reset','over'].includes(what) && what; if (to) { page = to; hover = null; light(); } else if (!what || what === 'close') return what; else use(what); draw(); return what; } };
 }
